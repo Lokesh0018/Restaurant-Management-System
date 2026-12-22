@@ -1,0 +1,174 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="910" viewBox="0 0 1400 910" font-family="Segoe UI, Arial, sans-serif">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#475569"/>
+    </marker>
+  </defs>
+  <rect width="1400" height="910" fill="#ffffff"/>
+
+  <text x="700" y="38" text-anchor="middle" font-size="26" font-weight="700" fill="#0f172a">Restaurant Management System — System Architecture</text>
+  <text x="700" y="60" text-anchor="middle" font-size="14" fill="#475569">QR ordering for 17 tables · Kitchen Display · Auto waiter assignment · Real-time order status</text>
+
+  <!-- CLIENT LAYER -->
+  <rect x="40" y="75" width="1320" height="170" rx="14" fill="#eff6ff" stroke="#93c5fd"/>
+  <text x="56" y="96" font-size="12" font-weight="700" fill="#1d4ed8" letter-spacing="1.5">CLIENT LAYER (web apps / PWA)</text>
+
+  <g>
+    <rect x="60" y="108" width="290" height="122" rx="10" fill="#ffffff" stroke="#2563eb" stroke-width="2"/>
+    <text x="205" y="134" text-anchor="middle" font-size="17" font-weight="700" fill="#1e3a8a">📱 Customer Web App</text>
+    <text x="205" y="158" text-anchor="middle" font-size="13" fill="#334155">Scan QR (table 1–17) · menu · order</text>
+    <text x="205" y="177" text-anchor="middle" font-size="13" fill="#334155">Order more · Request bill</text>
+    <text x="205" y="196" text-anchor="middle" font-size="13" fill="#334155">Live order &amp; table status</text>
+    <text x="205" y="218" text-anchor="middle" font-size="11" fill="#64748b">Phone browser · no app install</text>
+  </g>
+  <g>
+    <rect x="390" y="108" width="290" height="122" rx="10" fill="#ffffff" stroke="#ea580c" stroke-width="2"/>
+    <text x="535" y="134" text-anchor="middle" font-size="17" font-weight="700" fill="#9a3412">🖥 Kitchen Display (KDS)</text>
+    <text x="535" y="158" text-anchor="middle" font-size="13" fill="#334155">Monitor / TV in kitchen</text>
+    <text x="535" y="177" text-anchor="middle" font-size="13" fill="#334155">Orders with items + Table no.</text>
+    <text x="535" y="196" text-anchor="middle" font-size="13" fill="#334155">Start (after waiter confirm) · Ready</text>
+    <text x="535" y="218" text-anchor="middle" font-size="11" fill="#64748b">Touch screen or bump bar</text>
+  </g>
+  <g>
+    <rect x="720" y="108" width="290" height="122" rx="10" fill="#ffffff" stroke="#16a34a" stroke-width="2"/>
+    <text x="865" y="134" text-anchor="middle" font-size="17" font-weight="700" fill="#14532d">🧑‍🍳 Waiter App</text>
+    <text x="865" y="158" text-anchor="middle" font-size="13" fill="#334155">Confirm orders → kitchen</text>
+    <text x="865" y="177" text-anchor="middle" font-size="13" fill="#334155">Open table Active · Serve</text>
+    <text x="865" y="196" text-anchor="middle" font-size="13" fill="#334155">Give bill · Close table</text>
+    <text x="865" y="218" text-anchor="middle" font-size="11" fill="#64748b">Auto-assigned · push alerts · Phone PWA</text>
+  </g>
+  <g>
+    <rect x="1050" y="108" width="290" height="122" rx="10" fill="#ffffff" stroke="#7c3aed" stroke-width="2"/>
+    <text x="1195" y="134" text-anchor="middle" font-size="17" font-weight="700" fill="#4c1d95">📊 Admin Dashboard</text>
+    <text x="1195" y="158" text-anchor="middle" font-size="13" fill="#334155">Menu, tables, staff, shifts</text>
+    <text x="1195" y="177" text-anchor="middle" font-size="13" fill="#334155">Sections &amp; assignment rules</text>
+    <text x="1195" y="196" text-anchor="middle" font-size="13" fill="#334155">Live floor view · reports</text>
+    <text x="1195" y="218" text-anchor="middle" font-size="11" fill="#64748b">Manager / owner · desktop</text>
+  </g>
+
+  <!-- client -> gateway arrows -->
+  <g stroke="#475569" stroke-width="2" fill="none">
+    <path d="M205,232 V298" marker-start="url(#arr)" marker-end="url(#arr)"/>
+    <path d="M535,232 V298" marker-start="url(#arr)" marker-end="url(#arr)"/>
+    <path d="M865,232 V298" marker-start="url(#arr)" marker-end="url(#arr)"/>
+    <path d="M1195,232 V298" marker-start="url(#arr)" marker-end="url(#arr)"/>
+  </g>
+  <text x="215" y="270" font-size="11" fill="#475569">HTTPS + WebSocket</text>
+  <text x="545" y="270" font-size="11" fill="#475569">WebSocket</text>
+  <text x="875" y="270" font-size="11" fill="#475569">HTTPS + WS + Push</text>
+  <text x="1205" y="270" font-size="11" fill="#475569">HTTPS + WebSocket</text>
+
+  <!-- GATEWAY -->
+  <rect x="40" y="290" width="1320" height="105" rx="14" fill="#f1f5f9" stroke="#94a3b8"/>
+  <text x="56" y="311" font-size="12" font-weight="700" fill="#334155" letter-spacing="1.5">API LAYER</text>
+  <rect x="60" y="318" width="610" height="64" rx="10" fill="#ffffff" stroke="#334155" stroke-width="2"/>
+  <text x="365" y="344" text-anchor="middle" font-size="16" font-weight="700" fill="#0f172a">REST API  (Node.js · Express / NestJS)</text>
+  <text x="365" y="366" text-anchor="middle" font-size="12" fill="#475569">JWT auth for staff · signed QR token for tables · rate limiting · validation</text>
+  <rect x="730" y="318" width="610" height="64" rx="10" fill="#ffffff" stroke="#334155" stroke-width="2"/>
+  <text x="1035" y="344" text-anchor="middle" font-size="16" font-weight="700" fill="#0f172a">Real-time Gateway  (Socket.IO)</text>
+  <text x="1035" y="366" text-anchor="middle" font-size="12" fill="#475569">Rooms: kitchen · waiter:{id} · table:{n} · admin  — pushes every status change</text>
+
+
+  <!-- SERVICES -->
+  <rect x="40" y="425" width="1320" height="205" rx="14" fill="#fefce8" stroke="#facc15"/>
+  <text x="56" y="446" font-size="12" font-weight="700" fill="#854d0e" letter-spacing="1.5">BACKEND SERVICES (modules of one app to start — split later if needed)</text>
+
+  <g font-size="12" fill="#334155" text-anchor="middle">
+    <rect x="60" y="468" width="170" height="146" rx="10" fill="#ffffff" stroke="#ca8a04" stroke-width="2"/>
+    <text x="145" y="494" font-size="14" font-weight="700" fill="#713f12">Auth &amp; Table</text>
+    <text x="145" y="512" font-size="14" font-weight="700" fill="#713f12">Session</text>
+    <text x="145" y="538">Verify QR · staff JWT</text>
+    <text x="145" y="556">Table state:</text>
+    <text x="145" y="574">Inactive → Opened →</text>
+    <text x="145" y="592">Active → Bill → Inactive</text>
+
+    <rect x="245" y="468" width="170" height="146" rx="10" fill="#ffffff" stroke="#ca8a04" stroke-width="2"/>
+    <text x="330" y="494" font-size="14" font-weight="700" fill="#713f12">Menu Service</text>
+    <text x="330" y="538">Categories &amp; items</text>
+    <text x="330" y="556">Prices &amp; add-ons</text>
+    <text x="330" y="574">Out-of-stock toggle</text>
+    <text x="330" y="592">Veg / spice tags</text>
+
+    <rect x="430" y="468" width="170" height="146" rx="10" fill="#ffffff" stroke="#ca8a04" stroke-width="2"/>
+    <text x="515" y="494" font-size="14" font-weight="700" fill="#713f12">Order Service</text>
+    <text x="515" y="538">Create / add items</text>
+    <text x="515" y="556">Validate &amp; price</text>
+    <text x="515" y="574">Order number</text>
+    <text x="515" y="592">Order history</text>
+
+    <rect x="615" y="468" width="170" height="146" rx="10" fill="#ffffff" stroke="#dc2626" stroke-width="2.5"/>
+    <text x="700" y="494" font-size="14" font-weight="700" fill="#7f1d1d">Status Engine</text>
+    <text x="700" y="512" font-size="11" fill="#b91c1c">(state machine)</text>
+    <text x="700" y="538">Pending → Served</text>
+    <text x="700" y="556">Allowed transitions</text>
+    <text x="700" y="574">Auto timestamps</text>
+    <text x="700" y="592">SLA timers &amp; alerts</text>
+
+    <rect x="800" y="468" width="170" height="146" rx="10" fill="#ffffff" stroke="#dc2626" stroke-width="2.5"/>
+    <text x="885" y="494" font-size="14" font-weight="700" fill="#7f1d1d">Waiter</text>
+    <text x="885" y="512" font-size="14" font-weight="700" fill="#7f1d1d">Assignment Engine</text>
+    <text x="885" y="538">Section owner first</text>
+    <text x="885" y="556">Least-load scoring</text>
+    <text x="885" y="574">Sticky per table</text>
+    <text x="885" y="592">Re-assign on timeout</text>
+
+    <rect x="985" y="468" width="170" height="146" rx="10" fill="#ffffff" stroke="#ca8a04" stroke-width="2"/>
+    <text x="1070" y="494" font-size="14" font-weight="700" fill="#713f12">Notification</text>
+    <text x="1070" y="538">KDS sound + flash</text>
+    <text x="1070" y="556">Waiter push alerts</text>
+    <text x="1070" y="574">Customer live status</text>
+    <text x="1070" y="592">Manager escalations</text>
+
+    <rect x="1170" y="468" width="170" height="146" rx="10" fill="#ffffff" stroke="#ca8a04" stroke-width="2"/>
+    <text x="1255" y="494" font-size="14" font-weight="700" fill="#713f12">Billing &amp; Reports</text>
+    <text x="1255" y="538">Bill on request via QR</text>
+    <text x="1255" y="556">Taxes &amp; payments</text>
+    <text x="1255" y="574">Prep-time analytics</text>
+    <text x="1255" y="592">Waiter performance</text>
+  </g>
+
+  <text x="270" y="674" font-size="11" fill="#475569">SQL (read / write)</text>
+  <text x="700" y="674" font-size="11" fill="#475569">publish events · cache · timers</text>
+  <text x="1140" y="674" font-size="11" fill="#475569">API calls</text>
+
+  <!-- DATA -->
+  <rect x="40" y="665" width="1320" height="185" rx="14" fill="#f0fdf4" stroke="#86efac"/>
+  <text x="56" y="686" font-size="12" font-weight="700" fill="#166534" letter-spacing="1.5">DATA &amp; EXTERNAL</text>
+
+  <rect x="60" y="708" width="400" height="128" rx="10" fill="#ffffff" stroke="#15803d" stroke-width="2"/>
+  <text x="260" y="734" text-anchor="middle" font-size="16" font-weight="700" fill="#14532d">🗄 PostgreSQL</text>
+  <text x="260" y="758" text-anchor="middle" font-size="12" fill="#334155">restaurant_tables (17) · table_sessions</text>
+  <text x="260" y="777" text-anchor="middle" font-size="12" fill="#334155">menu_items · orders · order_items</text>
+  <text x="260" y="796" text-anchor="middle" font-size="12" fill="#334155">staff · shifts · sections · waiter_assignments</text>
+  <text x="260" y="815" text-anchor="middle" font-size="12" fill="#334155">order_status_history (audit + analytics)</text>
+
+  <rect x="490" y="708" width="400" height="128" rx="10" fill="#ffffff" stroke="#b91c1c" stroke-width="2"/>
+  <text x="690" y="734" text-anchor="middle" font-size="16" font-weight="700" fill="#7f1d1d">⚡ Redis</text>
+  <text x="690" y="758" text-anchor="middle" font-size="12" fill="#334155">Pub/Sub → fans events to Real-time Gateway</text>
+  <text x="690" y="777" text-anchor="middle" font-size="12" fill="#334155">Live waiter load counters</text>
+  <text x="690" y="796" text-anchor="middle" font-size="12" fill="#334155">Delayed jobs: SLA + 60 s ack timers (BullMQ)</text>
+  <text x="690" y="815" text-anchor="middle" font-size="12" fill="#334155">Socket.IO adapter (multi-instance)</text>
+
+  <rect x="920" y="708" width="420" height="128" rx="10" fill="#ffffff" stroke="#64748b" stroke-width="2" stroke-dasharray="6 4"/>
+  <text x="1130" y="734" text-anchor="middle" font-size="16" font-weight="700" fill="#334155">🌐 External Services</text>
+  <text x="1130" y="758" text-anchor="middle" font-size="12" fill="#334155">Web Push / FCM → waiter phones</text>
+  <text x="1130" y="777" text-anchor="middle" font-size="12" fill="#334155">Payment gateway (UPI / card) — optional</text>
+  <text x="1130" y="796" text-anchor="middle" font-size="12" fill="#334155">WhatsApp / SMS e-bill — optional</text>
+  <text x="1130" y="815" text-anchor="middle" font-size="12" fill="#334155">Object storage for menu photos</text>
+
+  <text x="700" y="880" text-anchor="middle" font-size="13" fill="#475569">Event flow: Order / Status / Assignment services → Redis Pub/Sub → Real-time Gateway → KDS · Waiter App · Customer page · Admin (all update instantly, no refresh)</text>
+
+  <!-- arrows drawn last so the layer bands don't cover them -->
+  <g stroke="#475569" stroke-width="2" fill="none" marker-end="url(#arr)">
+    <path d="M145,384 V423"/>
+    <path d="M330,384 V423"/>
+    <path d="M515,384 V423"/>
+    <path d="M700,384 V423"/>
+    <path d="M885,384 V423"/>
+    <path d="M1070,384 V423"/>
+    <path d="M1255,384 V423"/>
+    <path d="M260,616 V706"/>
+    <path d="M690,616 V706"/>
+    <path d="M1130,616 V706"/>
+  </g>
+</svg>

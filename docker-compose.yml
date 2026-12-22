@@ -1,0 +1,26 @@
+# PostgreSQL for the restaurant system.
+# Port 5433 on this PC (5432 is already used by the PostgreSQL 18 installed on Windows).
+# Password comes from POSTGRES_PASSWORD in .env (not committed).
+# Redis runs separately in the existing "my-redis" container on port 6379.
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: rms-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: restaurant
+      POSTGRES_USER: rms
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      TZ: Asia/Kolkata
+    ports:
+      - "5433:5432"
+    volumes:
+      - rms-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rms -d restaurant"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  rms-pgdata:

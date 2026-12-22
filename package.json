@@ -1,0 +1,20 @@
+{
+  "name": "restaurant-management-system",
+  "private": true,
+  "version": "1.0.0",
+  "description": "QR ordering, kitchen display, waiter confirmation, auto waiter assignment and table billing for 17 tables",
+  "workspaces": [
+    "server",
+    "web"
+  ],
+  "scripts": {
+    "build": "npm run build -w web",
+    "start": "npm start -w server",
+    "dev:server": "npm run dev -w server",
+    "dev:web": "npm run dev -w web",
+    "seed:menu": "npm run seed:menu -w server",
+    "seed:demo": "npm run seed:demo -w server",
+    "set-pin": "npm run set-pin -w server --",
+    "import-photos": "npm run import-photos -w server --"
+  }
+}

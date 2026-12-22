@@ -1,0 +1,480 @@
+import express from 'express';
+import { config } from '../config.js';
+import bcrypt from 'bcryptjs';
+import QRCode from 'qrcode';
+import { db } from '../db.js';
+import { emit } from '../realtime.js';
+import { requireRole, requireTable, signStaff, tableUrl, ROLES } from '../auth.js';
+import {
+  HttpError, getSettings, ordersWhere, sessionsWhere, openSessionForTable, ACTIVE_STATUSES,
+} from '../services/common.js';
+import { placeOrder, changeStatus, tickItem, cancelByCustomer } from '../services/orders.js';
+import { requestBill, issueBill, recordPayment, closeTable, reassignManually, unlockOrdering, claimUpiPaid } from '../services/tables.js';
+import { cleanOptions } from '../services/menu-rules.js';
+import { runningOffers, offerInput, describeOffer } from '../services/offers.js';
+import { buildReport } from '../services/reports.js';
+import { acknowledge, assignUnassignedTables, reassignTablesOf, rotationFor } from '../services/assignment.js';
+import { saveMenuImage, deleteMenuImage, readMenuImage, MAX_IMAGE_BYTES } from '../services/menu-images.js';
+
+export const api = express.Router();
+const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res)).then((out) => res.json(out ?? { ok: true }), next);
+
+// small in-memory rate limit for public order endpoints (per table)
+const hits = new Map();
+function rateLimit(req, res, next) {
+  const key = `${req.tableNo}:${Math.floor(Date.now() / 60000)}`;
+  const n = (hits.get(key) || 0) + 1;
+  hits.set(key, n);
+  if (hits.size > 5000) hits.clear();
+  if (n > 20) return res.status(429).json({ error: 'Too many requests, please wait a minute' });
+  next();
+}
+
+// ================= public / customer (QR) =================
+api.get('/public/info', wrap(async () => {
+  const s = await getSettings();
+  return {
+    restaurantName: s.restaurant_name, currency: s.currency, taxPercent: Number(s.tax_percent), demo: config.demoMode,
+    address: s.address, phone: s.phone, gstin: s.gstin, fssai: s.fssai, upi: !!s.upi_id,
+  };
+}));
+
+// Offers running right now, for the banner on the menu.
+api.get('/public/offers', wrap(async () => {
+  const s = await getSettings();
+  return (await runningOffers(s)).map((o) => ({ id: o.id, title: o.title, detail: describeOffer(o, s.currency) }));
+}));
+
+api.get('/public/menu', wrap(async () => {
+  const cats = await db.many('SELECT id, name FROM menu_categories ORDER BY sort_order, id');
+  const items = await db.many(`SELECT m.id, m.category_id, m.name, m.description, m.price, m.is_veg, m.is_available, m.options, m.stock_left,
+      floor(extract(epoch FROM im.updated_at))::bigint AS image_v, im.credit AS image_credit, im.source_url AS image_source,
+      COALESCE(pop.qty, 0)::int AS ordered   -- how many were ordered in the last 60 days ("Popular right now")
+    FROM menu_items m
+    LEFT JOIN menu_images im ON im.menu_item_id = m.id
+    LEFT JOIN (SELECT oi.menu_item_id, SUM(oi.qty) AS qty FROM order_items oi JOIN orders o ON o.id = oi.order_id
+               WHERE o.created_at > now() - interval '60 days' AND o.status NOT IN ('REJECTED', 'CANCELLED')
+               GROUP BY oi.menu_item_id) pop ON pop.menu_item_id = m.id
+    WHERE NOT m.is_archived ORDER BY m.id`);
+  return cats.map((c) => ({ ...c, items: items.filter((i) => i.category_id === c.id) })).filter((c) => c.items.length);
+}));
+
+// Dish photo, straight from the database. The URL carries ?v=<last change>, so browsers may cache it for a year.
+api.get('/public/menu/:id/image', async (req, res, next) => {
+  try {
+    const img = await readMenuImage(Number(req.params.id));
+    if (!img) return res.status(404).json({ error: 'No photo' });
+    const etag = `"img-${Number(req.params.id)}-${img.v}"`;
+    res.set({ 'Cache-Control': 'public, max-age=31536000, immutable', ETag: etag, 'X-Content-Type-Options': 'nosniff' });
+    if (req.get('If-None-Match') === etag) return res.status(304).end();
+    return res.type(img.mime).send(img.data);
+  } catch (e) {
+    return next(e);
+  }
+});
+
+api.get('/public/tables/:no', requireTable, wrap(async (req) => {
+  const s = await openSessionForTable(req.tableNo);
+  if (!s) return { tableNo: req.tableNo, status: 'INACTIVE', orders: [] };
+  return {
+    tableNo: req.tableNo, status: s.status, sessionId: s.id, waiterName: s.waiter_name,
+    orders: s.orders, bill: s.bill, upiClaimedAt: s.upi_claimed_at,
+  };
+}));
+
+api.post('/public/tables/:no/orders', requireTable, rateLimit, wrap((req) => placeOrder(req.tableNo, req.body)));
+api.post('/public/tables/:no/request-bill', requireTable, rateLimit, wrap(async (req) => {
+  await requestBill(req.tableNo);
+}));
+api.post('/public/tables/:no/call-waiter', requireTable, rateLimit, wrap(async (req) => {
+  const s = await openSessionForTable(req.tableNo);
+  if (!s) throw new HttpError(409, 'Place an order first');
+  emit('table.call_waiter', { tableNo: req.tableNo }, ['admin', s.waiter_id && `waiter:${s.waiter_id}`]);
+}));
+// UPI payment link + QR for the exact bill amount (paid straight to the restaurant's UPI ID, no gateway).
+api.get('/public/tables/:no/upi', requireTable, wrap(async (req) => {
+  const st = await getSettings();
+  if (!st.upi_id) throw new HttpError(404, 'UPI payment is not set up');
+  const s = await openSessionForTable(req.tableNo);
+  if (!s?.bill || s.bill.status !== 'ISSUED') throw new HttpError(409, 'There is no unpaid bill on this table');
+  const params = new URLSearchParams({
+    pa: st.upi_id, pn: st.upi_name || st.restaurant_name, am: Number(s.bill.total).toFixed(2), cu: 'INR',
+    tn: `Bill ${s.bill.bill_no} Table ${req.tableNo}`,
+  });
+  const link = `upi://pay?${params.toString().replace(/\+/g, '%20')}`;
+  return { link, qr: await QRCode.toDataURL(link, { margin: 1, width: 320 }), upiId: st.upi_id, payee: st.upi_name || st.restaurant_name };
+}));
+api.post('/public/tables/:no/upi-paid', requireTable, rateLimit, wrap((req) => claimUpiPaid(req.tableNo)));
+
+// Star rating from the thank-you screen: belongs to this table's visit that closed in the last 3 hours.
+api.post('/public/tables/:no/feedback', requireTable, rateLimit, wrap(async (req) => {
+  const stars = Number(req.body?.stars);
+  if (!Number.isInteger(stars) || stars < 1 || stars > 5) throw new HttpError(400, 'Tap 1 to 5 stars');
+  const comment = String(req.body?.comment || '').trim().slice(0, 500) || null;
+  const visit = await db.one(
+    `SELECT ts.id, ts.waiter_id FROM table_sessions ts JOIN restaurant_tables t ON t.id = ts.table_id
+     WHERE t.table_no = $1 AND ts.closed_at > now() - interval '3 hours'
+       AND EXISTS (SELECT 1 FROM bills b WHERE b.table_session_id = ts.id AND b.status = 'PAID')
+     ORDER BY ts.closed_at DESC LIMIT 1`, [req.tableNo]);
+  if (!visit) throw new HttpError(409, 'Thanks! There is no recent visit on this table to rate.');
+  const saved = await db.one(
+    `INSERT INTO feedback(table_session_id, table_no, waiter_id, stars, comment) VALUES ($1,$2,$3,$4,$5)
+     ON CONFLICT (table_session_id) DO NOTHING RETURNING id`, [visit.id, req.tableNo, visit.waiter_id, stars, comment]);
+  if (!saved) throw new HttpError(409, 'You already rated this visit. Thank you!');
+  emit('feedback', { tableNo: req.tableNo, stars }, ['admin']);
+  if (stars <= 2) {
+    emit('alert', { level: 'warn', text: `Table ${req.tableNo} rated their visit ${stars}★${comment ? `: "${comment.slice(0, 80)}"` : ''}` }, ['admin']);
+  }
+}));
+
+api.post('/public/tables/:no/orders/:id/cancel', requireTable, wrap(async (req) => {
+  await cancelByCustomer(req.tableNo, req.params.id);
+}));
+
+// ================= staff auth =================
+api.get('/auth/staff', wrap(() => db.many(`SELECT id, name, role FROM staff WHERE is_active ORDER BY role, name`)));
+
+// Wrong-PIN limits, so a PIN can't be guessed by trying them all:
+// 5 wrong tries for one staff member, or 20 from one device / network, lock for 15 minutes.
+const LOCK_MS = 15 * 60000;
+const failures = new Map(); // key -> { n, until, first }
+function lockedFor(key) {
+  const f = failures.get(key);
+  if (!f) return 0;
+  if (f.until > Date.now()) return f.until - Date.now();
+  if (Date.now() - f.first > LOCK_MS) failures.delete(key);
+  return 0;
+}
+function failed(key, max) {
+  const now = Date.now();
+  const f = failures.get(key);
+  const cur = f && now - f.first < LOCK_MS ? f : { n: 0, until: 0, first: now };
+  cur.n++;
+  if (cur.n >= max) cur.until = now + LOCK_MS;
+  failures.set(key, cur);
+  if (failures.size > 10000) failures.clear();
+}
+
+api.post('/auth/login', wrap(async (req) => {
+  const { staffId, pin } = req.body || {};
+  const keys = [[`staff:${Number(staffId)}`, 5], [`ip:${req.ip}`, 20]];
+  const wait = Math.max(...keys.map(([key]) => lockedFor(key)));
+  if (wait) throw new HttpError(429, `Too many wrong PINs. Try again in ${Math.ceil(wait / 60000)} min.`);
+  const s = await db.one('SELECT * FROM staff WHERE id = $1 AND is_active', [Number(staffId)]);
+  if (!s || !bcrypt.compareSync(String(pin || ''), s.pin_hash)) {
+    for (const [key, max] of keys) failed(key, max);
+    throw new HttpError(401, 'Wrong PIN');
+  }
+  failures.delete(`staff:${s.id}`);
+  return { token: signStaff(s), user: { id: s.id, name: s.name, role: s.role } };
+}));
+
+// ================= kitchen (KDS) =================
+api.get('/kitchen/orders', requireRole(ROLES.kitchen), wrap(() =>
+  ordersWhere('o.status::text = ANY($1::text[])', [ACTIVE_STATUSES])));
+
+api.post('/orders/:id/status', requireRole(ROLES.staff), wrap((req) =>
+  changeStatus(req.params.id, String(req.body.to), req.user, { reason: req.body.reason, expectedFrom: req.body.expectedFrom })));
+
+api.post('/order-items/:id/done', requireRole(ROLES.kitchen), wrap((req) =>
+  tickItem(Number(req.params.id), req.body.done !== false, req.user)));
+
+// ================= waiter =================
+api.get('/waiter/board', requireRole(ROLES.waiter), wrap(async (req) => {
+  const mine = req.user.role === 'WAITER';
+  const sessions = mine
+    ? await sessionsWhere('ts.closed_at IS NULL AND ts.waiter_id = $1', [req.user.id])
+    : await sessionsWhere('ts.closed_at IS NULL', []);
+  const shift = await db.one('SELECT * FROM shifts WHERE staff_id = $1 AND clock_out_at IS NULL', [req.user.id]);
+  const st = await getSettings();
+  return { onShift: !!shift, sessions, currency: st.currency, taxPercent: Number(st.tax_percent), restaurantName: st.restaurant_name,
+    details: { restaurantName: st.restaurant_name, address: st.address, phone: st.phone, gstin: st.gstin, fssai: st.fssai } };
+}));
+
+api.post('/orders/:id/confirm', requireRole(ROLES.waiter), wrap((req) =>
+  changeStatus(req.params.id, 'ACCEPTED', req.user, { expectedFrom: 'PENDING' })));
+api.post('/orders/:id/serve', requireRole(ROLES.waiter), wrap((req) =>
+  changeStatus(req.params.id, 'SERVED', req.user, { expectedFrom: 'READY' })));
+api.post('/assignments/:id/ack', requireRole(ROLES.waiter), wrap(async (req) => {
+  if (!(await acknowledge(Number(req.params.id), req.user))) throw new HttpError(404, 'Assignment not found');
+}));
+api.post('/sessions/:id/bill', requireRole(ROLES.waiter), wrap((req) => issueBill(req.params.id, req.user)));
+api.post('/sessions/:id/payment', requireRole(ROLES.waiter), wrap((req) => recordPayment(req.params.id, req.body || {}, req.user)));
+api.post('/sessions/:id/close', requireRole(ROLES.waiter), wrap((req) => closeTable(req.params.id, req.user)));
+api.post('/sessions/:id/unlock', requireRole(ROLES.waiter), wrap((req) => unlockOrdering(req.params.id, req.user)));
+
+async function clockIn(staffId) {
+  await db.query(
+    `INSERT INTO shifts(staff_id) SELECT $1::int WHERE NOT EXISTS (SELECT 1 FROM shifts WHERE staff_id = $1 AND clock_out_at IS NULL)`,
+    [staffId]);
+  await assignUnassignedTables();
+  emit('admin.changed', {}, ['admin']);
+}
+async function clockOut(staffId) {
+  await db.query('UPDATE shifts SET clock_out_at = now() WHERE staff_id = $1 AND clock_out_at IS NULL', [staffId]);
+  await reassignTablesOf(staffId);
+  emit('admin.changed', {}, ['admin']);
+}
+api.post('/shifts/clock-in', requireRole(ROLES.staff), wrap((req) => clockIn(req.user.id)));
+api.post('/shifts/clock-out', requireRole(ROLES.staff), wrap((req) => clockOut(req.user.id)));
+
+// ================= admin / manager =================
+api.get('/admin/overview', requireRole(ROLES.manager), wrap(async () => {
+  const tables = await db.many(
+    `SELECT t.table_no, t.seats, s.name AS section FROM restaurant_tables t LEFT JOIN sections s ON s.id = t.section_id
+     WHERE t.is_active ORDER BY t.table_no`);
+  const sessions = await sessionsWhere('ts.closed_at IS NULL', []);
+  const waiters = await db.many(
+    `SELECT s.id, s.name,
+            EXISTS (SELECT 1 FROM shifts sh WHERE sh.staff_id = s.id AND sh.clock_out_at IS NULL) AS on_shift,
+            COALESCE(wl.active_orders, 0) AS active_orders, COALESCE(wl.ready_not_served, 0) AS ready_not_served,
+            (SELECT COUNT(*)::int FROM table_sessions ts WHERE ts.waiter_id = s.id AND ts.closed_at IS NULL) AS open_tables,
+            (SELECT string_agg(sec.name, ', ' ORDER BY sec.name) FROM section_owners so JOIN sections sec ON sec.id = so.section_id
+              WHERE so.staff_id = s.id) AS sections,
+            COALESCE((SELECT json_agg(so.section_id ORDER BY so.section_id) FROM section_owners so WHERE so.staff_id = s.id), '[]'::json) AS section_ids,
+            (SELECT COUNT(DISTINCT wa.table_session_id)::int FROM waiter_assignments wa
+              WHERE wa.waiter_id = s.id AND wa.assigned_at::date = current_date) AS tables_today
+     FROM staff s LEFT JOIN waiter_load wl ON wl.waiter_id = s.id
+     WHERE s.role = 'WAITER' AND s.is_active ORDER BY s.name`);
+  const today = await db.one(
+    `SELECT COUNT(*)::int AS orders,
+            COALESCE(AVG(EXTRACT(EPOCH FROM (prepared_at - preparing_at)) / 60), 0)::numeric(6,1) AS avg_prep_min,
+            (SELECT COALESCE(SUM(total), 0) FROM bills WHERE status = 'PAID' AND paid_at::date = current_date) AS revenue
+     FROM orders WHERE created_at::date = current_date`);
+  const st = await getSettings();
+  // who gets the next new table in each section (round robin)
+  const sections = await db.many('SELECT id, name, color FROM sections ORDER BY name');
+  for (const sec of sections) {
+    const { order, inSection } = await rotationFor(db, sec.id);
+    sec.rotation = order.map((w) => w.name);
+    sec.overflow = order.length > 0 && !inSection;
+  }
+  return {
+    tables: tables.map((t) => ({ ...t, session: sessions.find((s) => s.table_no === t.table_no) || null })),
+    waiters, sections, today, currency: st.currency,
+  };
+}));
+
+api.get('/admin/qr', requireRole(ROLES.manager), wrap(async () => {
+  const tables = await db.many('SELECT table_no FROM restaurant_tables WHERE is_active ORDER BY table_no');
+  return Promise.all(tables.map(async ({ table_no }) => {
+    const url = tableUrl(table_no);
+    return { tableNo: table_no, url, qr: await QRCode.toDataURL(url, { margin: 1, width: 360 }) };
+  }));
+}));
+
+api.post('/admin/sessions/:id/reassign', requireRole(ROLES.manager), wrap((req) =>
+  reassignManually(req.params.id, Number(req.body.waiterId), req.user)));
+// Which sections a waiter covers. The round robin rotates among a section's waiters who are on shift.
+api.put('/admin/staff/:id/sections', requireRole(ROLES.manager), wrap(async (req) => {
+  const staffId = Number(req.params.id);
+  const ids = [...new Set((Array.isArray(req.body?.sectionIds) ? req.body.sectionIds : []).map(Number))];
+  if (ids.some((x) => !Number.isInteger(x))) throw new HttpError(400, 'Invalid section');
+  const w = await db.one("SELECT id, name FROM staff WHERE id = $1 AND role = 'WAITER' AND is_active", [staffId]);
+  if (!w) throw new HttpError(404, 'Waiter not found');
+  const found = await db.many('SELECT id FROM sections WHERE id = ANY($1::int[])', [ids]);
+  if (found.length !== ids.length) throw new HttpError(400, 'Section not found');
+  await db.tx(async (q) => {
+    await q.query('DELETE FROM section_owners WHERE staff_id = $1', [staffId]);
+    for (const id of ids) await q.query('INSERT INTO section_owners(section_id, staff_id) VALUES ($1, $2)', [id, staffId]);
+  });
+  emit('admin.changed', {}, ['admin']);
+  return { ok: true };
+}));
+api.post('/admin/staff/:id/clock-in', requireRole(ROLES.manager), wrap((req) => clockIn(Number(req.params.id))));
+api.post('/admin/staff/:id/clock-out', requireRole(ROLES.manager), wrap((req) => clockOut(Number(req.params.id))));
+
+// ---- restaurant settings (details on the bill, UPI, tax) ----
+const SETTING_FIELDS = { restaurantName: 'restaurant_name', address: 'address', phone: 'phone', gstin: 'gstin', fssai: 'fssai',
+  upiId: 'upi_id', upiName: 'upi_name', taxPercent: 'tax_percent' };
+api.get('/admin/settings', requireRole(ROLES.manager), wrap(async () => {
+  const s = await getSettings();
+  return Object.fromEntries(Object.entries(SETTING_FIELDS).map(([k, col]) => [k, s[col] ?? '']));
+}));
+api.put('/admin/settings', requireRole(ROLES.manager), wrap(async (req) => {
+  const b = req.body || {};
+  const v = {};
+  const text = (k, max) => { if (b[k] !== undefined) v[SETTING_FIELDS[k]] = String(b[k] || '').trim().slice(0, max) || null; };
+  text('address', 200); text('phone', 40); text('gstin', 20); text('fssai', 20); text('upiId', 80); text('upiName', 60);
+  if (b.restaurantName !== undefined) {
+    const n = String(b.restaurantName).trim();
+    if (n.length < 2 || n.length > 60) throw new HttpError(400, 'Restaurant name must be 2 to 60 characters');
+    v.restaurant_name = n;
+  }
+  if (v.gstin && !/^[0-9A-Z]{15}$/i.test(v.gstin)) throw new HttpError(400, 'GSTIN is 15 letters and digits, e.g. 29ABCDE1234F1Z5');
+  if (v.gstin) v.gstin = v.gstin.toUpperCase();
+  if (v.fssai && !/^\d{14}$/.test(v.fssai)) throw new HttpError(400, 'FSSAI licence number is 14 digits');
+  if (v.upi_id && !/^[\w.\-]{2,256}@[a-zA-Z][a-zA-Z0-9.]{1,64}$/.test(v.upi_id)) throw new HttpError(400, 'UPI ID looks like name@bank, e.g. myrestaurant@okhdfcbank');
+  if (b.taxPercent !== undefined) {
+    const t = Number(b.taxPercent);
+    if (!Number.isFinite(t) || t < 0 || t > 40) throw new HttpError(400, 'Tax must be between 0 and 40%');
+    v.tax_percent = t;
+  }
+  const cols = Object.keys(v);
+  if (cols.length) await db.query(`UPDATE settings SET ${cols.map((c, i) => `${c} = $${i + 1}`).join(', ')} WHERE id = 1`, cols.map((c) => v[c]));
+  emit('menu.changed', {}, ['admin', 'kitchen', 'customers']);
+  return { ok: true };
+}));
+
+// ---- offers ----
+const offersChanged = () => emit('menu.changed', {}, ['admin', 'customers']);
+api.get('/admin/offers', requireRole(ROLES.manager), wrap(async () => {
+  const s = await getSettings();
+  const running = new Set((await runningOffers(s)).map((o) => o.id));
+  const list = await db.many(`SELECT o.*, c.name AS category FROM offers o LEFT JOIN menu_categories c ON c.id = o.category_id ORDER BY o.is_active DESC, o.id DESC`);
+  return list.map((o) => ({ ...o, running: running.has(o.id), detail: describeOffer(o, s.currency) }));
+}));
+const OFFER_COLS = ['title', 'kind', 'value', 'min_bill', 'days', 'start_time', 'end_time', 'category_id', 'is_active'];
+api.post('/admin/offers', requireRole(ROLES.manager), wrap(async (req) => {
+  const o = offerInput(req.body);
+  const r = await db.one(`INSERT INTO offers(${OFFER_COLS.join(', ')}) VALUES (${OFFER_COLS.map((_, i) => `$${i + 1}`).join(', ')}) RETURNING *`,
+    OFFER_COLS.map((c) => o[c]));
+  offersChanged();
+  return r;
+}));
+api.put('/admin/offers/:id', requireRole(ROLES.manager), wrap(async (req) => {
+  const o = offerInput(req.body);
+  const r = await db.one(`UPDATE offers SET ${OFFER_COLS.map((c, i) => `${c} = $${i + 2}`).join(', ')} WHERE id = $1 RETURNING *`,
+    [Number(req.params.id), ...OFFER_COLS.map((c) => o[c])]);
+  if (!r) throw new HttpError(404, 'Offer not found');
+  offersChanged();
+  return r;
+}));
+api.delete('/admin/offers/:id', requireRole(ROLES.manager), wrap(async (req) => {
+  const r = await db.one('DELETE FROM offers WHERE id = $1 RETURNING id', [Number(req.params.id)]);
+  if (!r) throw new HttpError(404, 'Offer not found');
+  offersChanged();
+}));
+
+// ---- reports ----
+api.get('/admin/reports', requireRole(ROLES.manager), wrap((req) => buildReport({ from: String(req.query.from || ''), to: String(req.query.to || '') })));
+
+// ---- menu management (manager adds / edits / removes; chef can mark sold out) ----
+const STATIONS = ['kitchen', 'bar'];
+const menuChanged = () => emit('menu.changed', {}, ['admin', 'kitchen', 'customers']);
+
+/** Validate the item form. partial = only check the fields that were sent (for edits). */
+function menuItemInput(b = {}, partial = false) {
+  const has = (k) => b[k] !== undefined;
+  const out = {};
+  if (!partial || has('name')) {
+    const name = String(b.name ?? '').trim();
+    if (name.length < 2 || name.length > 60) throw new HttpError(400, 'Name must be 2 to 60 characters');
+    out.name = name;
+  }
+  if (!partial || has('categoryId')) {
+    out.category_id = Number(b.categoryId);
+    if (!Number.isInteger(out.category_id)) throw new HttpError(400, 'Pick a category');
+  }
+  if (!partial || has('price')) {
+    const price = Number(b.price);
+    if (!Number.isFinite(price) || price < 0 || price > 100000) throw new HttpError(400, 'Enter a valid price');
+    out.price = Math.round(price * 100) / 100;
+  }
+  if (has('description')) out.description = String(b.description || '').trim().slice(0, 200) || null;
+  if (has('isVeg')) out.is_veg = Boolean(b.isVeg);
+  if (has('isAvailable')) out.is_available = Boolean(b.isAvailable);
+  if (has('station')) {
+    if (!STATIONS.includes(b.station)) throw new HttpError(400, 'Station must be kitchen or bar');
+    out.station = b.station;
+  }
+  if (has('options')) out.options = JSON.stringify(cleanOptions(b.options));
+  if (has('stockLeft')) {
+    if (b.stockLeft === null || b.stockLeft === '') out.stock_left = null;
+    else {
+      out.stock_left = Number(b.stockLeft);
+      if (!Number.isInteger(out.stock_left) || out.stock_left < 0 || out.stock_left > 10000) throw new HttpError(400, 'Portions left must be 0 to 10000, or empty for no limit');
+      // setting a count decides availability: 0 = sold out, more = back on
+      if (!has('isAvailable')) out.is_available = out.stock_left > 0;
+    }
+  }
+  if (has('prepMinutes')) {
+    out.prep_minutes = Number(b.prepMinutes);
+    if (!Number.isInteger(out.prep_minutes) || out.prep_minutes < 1 || out.prep_minutes > 180) throw new HttpError(400, 'Prep time must be 1 to 180 minutes');
+  }
+  return out;
+}
+
+async function assertCategory(id) {
+  if (id !== undefined && !(await db.one('SELECT 1 FROM menu_categories WHERE id = $1', [id]))) throw new HttpError(400, 'Category not found');
+}
+
+api.get('/admin/menu', requireRole([...ROLES.manager, 'CHEF']), wrap(() =>
+  db.many(`SELECT m.*, c.name AS category, floor(extract(epoch FROM im.updated_at))::bigint AS image_v
+           FROM menu_items m JOIN menu_categories c ON c.id = m.category_id
+           LEFT JOIN menu_images im ON im.menu_item_id = m.id
+           WHERE NOT m.is_archived ORDER BY c.sort_order, c.id, m.name`)));
+
+api.get('/admin/categories', requireRole([...ROLES.manager, 'CHEF']), wrap(() =>
+  db.many(`SELECT c.id, c.name, c.sort_order, COUNT(m.id) FILTER (WHERE NOT m.is_archived)::int AS items
+           FROM menu_categories c LEFT JOIN menu_items m ON m.category_id = c.id GROUP BY c.id ORDER BY c.sort_order, c.id`)));
+
+api.post('/admin/categories', requireRole(ROLES.manager), wrap(async (req) => {
+  const name = String(req.body?.name ?? '').trim();
+  if (name.length < 2 || name.length > 40) throw new HttpError(400, 'Category name must be 2 to 40 characters');
+  if (await db.one('SELECT 1 FROM menu_categories WHERE lower(name) = lower($1)', [name])) throw new HttpError(409, `${name} already exists`);
+  const c = await db.one(`INSERT INTO menu_categories(name, sort_order)
+    VALUES ($1, (SELECT COALESCE(MAX(sort_order), 0) + 1 FROM menu_categories)) RETURNING *`, [name]);
+  menuChanged();
+  return c;
+}));
+
+api.post('/admin/menu', requireRole(ROLES.manager), wrap(async (req) => {
+  const f = { is_veg: true, is_available: true, station: 'kitchen', prep_minutes: 15, description: null, options: '[]', stock_left: null, ...menuItemInput(req.body) };
+  await assertCategory(f.category_id);
+  if (await db.one('SELECT 1 FROM menu_items WHERE lower(name) = lower($1) AND NOT is_archived', [f.name])) {
+    throw new HttpError(409, `${f.name} is already on the menu`);
+  }
+  const m = await db.one(`INSERT INTO menu_items(category_id, name, description, price, is_veg, prep_minutes, station, is_available, options, stock_left)
+    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10) RETURNING *`,
+    [f.category_id, f.name, f.description, f.price, f.is_veg, f.prep_minutes, f.station, f.is_available, f.options, f.stock_left]);
+  menuChanged();
+  return m;
+}));
+
+api.patch('/admin/menu/:id', requireRole([...ROLES.manager, 'CHEF']), wrap(async (req) => {
+  const isChef = req.user.role === 'CHEF';
+  const f = menuItemInput(isChef ? { isAvailable: req.body?.isAvailable, stockLeft: req.body?.stockLeft } : req.body, true);
+  if (!Object.keys(f).length) throw new HttpError(400, 'Nothing to change');
+  await assertCategory(f.category_id);
+  if (f.name && await db.one('SELECT 1 FROM menu_items WHERE lower(name) = lower($1) AND id <> $2 AND NOT is_archived', [f.name, Number(req.params.id)])) {
+    throw new HttpError(409, `${f.name} is already on the menu`);
+  }
+  const cols = Object.keys(f);
+  const m = await db.one(
+    `UPDATE menu_items SET ${cols.map((c, i) => `${c} = $${i + 2}${c === 'options' ? '::jsonb' : ''}`).join(', ')} WHERE id = $1 AND NOT is_archived RETURNING *`,
+    [Number(req.params.id), ...cols.map((c) => f[c])]);
+  if (!m) throw new HttpError(404, 'Item not found');
+  menuChanged();
+  return m;
+}));
+
+// Dish photo upload: the raw image file is the request body (the admin page shrinks it first).
+api.put('/admin/menu/:id/image', requireRole(ROLES.manager),
+  express.raw({ type: ['image/jpeg', 'image/png', 'image/webp'], limit: MAX_IMAGE_BYTES }),
+  wrap(async (req) => {
+    const r = await saveMenuImage(Number(req.params.id), req.body);
+    menuChanged();
+    return r;
+  }));
+
+api.delete('/admin/menu/:id/image', requireRole(ROLES.manager), wrap(async (req) => {
+  const r = await deleteMenuImage(Number(req.params.id));
+  menuChanged();
+  return r;
+}));
+
+// Remove from the menu. Archived, not deleted, so past orders and bills keep their item.
+api.delete('/admin/menu/:id', requireRole(ROLES.manager), wrap(async (req) => {
+  const m = await db.one('UPDATE menu_items SET is_archived = true, is_available = false WHERE id = $1 AND NOT is_archived RETURNING id, name', [Number(req.params.id)]);
+  if (!m) throw new HttpError(404, 'Item not found');
+  menuChanged();
+  return m;
+}));
+
+// ================= errors =================
+api.use((err, req, res, _next) => {
+  const status = err.status || 500;
+  if (status === 500) console.error(err);
+  res.status(status).json({ error: status === 500 ? 'Something went wrong' : err.message });
+});

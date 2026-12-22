@@ -1,0 +1,219 @@
+import { useEffect, useRef, useState, useCallback } from 'react';
+import { io } from 'socket.io-client';
+
+export const ORDER_STEPS = ['PENDING', 'ACCEPTED', 'PREPARING', 'PREPARED', 'READY', 'SERVED'];
+
+export const ORDER_LABEL = {
+  PENDING: 'Pending', ACCEPTED: 'Accepted', PREPARING: 'Preparing', PREPARED: 'Prepared',
+  READY: 'Ready', SERVED: 'Served', REJECTED: 'Rejected', CANCELLED: 'Cancelled',
+};
+
+export const ORDER_HINT = {
+  PENDING: 'Order received, waiting for your waiter to confirm',
+  ACCEPTED: 'Confirmed, sent to the kitchen',
+  PREPARING: 'The kitchen is preparing your food',
+  PREPARED: 'Food preparation completed',
+  READY: 'Ready, your waiter is bringing it',
+  SERVED: 'Served. Enjoy your meal!',
+  REJECTED: 'Sorry, the kitchen could not make this order',
+  CANCELLED: 'Cancelled',
+};
+
+export const TABLE_LABEL = {
+  INACTIVE: 'Inactive', OPENED: 'Opened', ACTIVE: 'Active', BILL_REQUESTED: 'Bill requested', PAID: 'Paid', CLOSED: 'Inactive',
+};
+
+export async function api(path, { method = 'GET', body, token } = {}) {
+  const res = await fetch(`/api${path}`, {
+    method,
+    headers: {
+      ...(body ? { 'Content-Type': 'application/json' } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(data.error || `Request failed (${res.status})`);
+    err.status = res.status;
+    throw err;
+  }
+  return data;
+}
+
+// Dish photos are stored in the database; image_v changes whenever the photo does, so the URL can be cached.
+export const menuImageUrl = (item) => (item?.image_v ? `/api/public/menu/${item.id}/image?v=${item.image_v}` : null);
+
+// Shrink a photo in the browser before upload (long side max 1000 px, JPEG), so the database stays small.
+export async function shrinkImage(file, maxSide = 1000, quality = 0.82) {
+  const bmp = await createImageBitmap(file);
+  const scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(bmp.width * scale);
+  canvas.height = Math.round(bmp.height * scale);
+  canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
+  bmp.close?.();
+  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not read this photo'))), 'image/jpeg', quality));
+}
+
+export async function uploadMenuImage(itemId, blob, token) {
+  const res = await fetch(`/api/admin/menu/${itemId}/image`, {
+    method: 'PUT', headers: { 'Content-Type': blob.type || 'image/jpeg', Authorization: `Bearer ${token}` }, body: blob,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `Upload failed (${res.status})`);
+  return data;
+}
+
+const RESYNC_MS = 20000; // live connection up: safety re-check every 20 s
+const OFFLINE_RESYNC_MS = 4000; // live connection down: re-check every 4 s until it is back
+
+/**
+ * Connect to the real-time gateway and call onEvent(name, payload) for every event.
+ * Besides live events the screen is told to re-sync ('connect' / 'resync'):
+ *  - after every (re)connect, every 20 s (every 4 s while the live connection is down),
+ *    when the network comes back, and when the tab or phone screen comes back into view,
+ *    so a screen can never keep showing an old state (e.g. a closed table as Active).
+ * A refused login gives onEvent('auth_error'): staff screens log out, the customer page shows an error.
+ */
+export function useSocket(auth, onEvent) {
+  const handler = useRef(onEvent);
+  handler.current = onEvent;
+  const [connected, setConnected] = useState(false);
+  const key = JSON.stringify(auth || null);
+
+  useEffect(() => {
+    if (!auth) return undefined;
+    const socket = io({ auth, transports: ['websocket', 'polling'] });
+    socket.on('connect', () => {
+      setConnected(true);
+      handler.current('connect', {}); // re-sync after (re)connect so no event is ever missed
+    });
+    socket.on('disconnect', (reason) => {
+      setConnected(false);
+      if (reason === 'io server disconnect') socket.connect(); // the client won't retry this case by itself
+    });
+    socket.on('connect_error', (err) => {
+      if (err?.message === 'unauthorized') handler.current('auth_error', {});
+    });
+    socket.onAny((name, payload) => handler.current(name, payload));
+
+    const resync = () => handler.current('resync', {});
+    const onVisible = () => { if (document.visibilityState === 'visible') resync(); };
+    let last = Date.now();
+    const timer = setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      const every = socket.connected ? RESYNC_MS : OFFLINE_RESYNC_MS;
+      if (Date.now() - last >= every) { last = Date.now(); resync(); }
+    }, 1000);
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', onVisible);
+    window.addEventListener('online', resync);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', onVisible);
+      window.removeEventListener('online', resync);
+      socket.disconnect();
+    };
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  return connected;
+}
+
+/** Staff login stored per app (kds / waiter / admin). */
+export function useStaffAuth(app) {
+  const storageKey = `rms.auth.${app}`;
+  const [auth, setAuth] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem(storageKey)) || null;
+    } catch {
+      return null;
+    }
+  });
+  const login = useCallback((a) => {
+    localStorage.setItem(storageKey, JSON.stringify(a));
+    setAuth(a);
+  }, [storageKey]);
+  const logout = useCallback(() => {
+    localStorage.removeItem(storageKey);
+    setAuth(null);
+  }, [storageKey]);
+  return { auth, login, logout };
+}
+
+/** Re-render every `ms` (for live timers). */
+export function useNow(ms = 1000) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), ms);
+    return () => clearInterval(t);
+  }, [ms]);
+  return now;
+}
+
+export function elapsed(from, now = Date.now()) {
+  if (!from) return '';
+  const s = Math.max(0, Math.floor((now - new Date(from).getTime()) / 1000));
+  const m = Math.floor(s / 60);
+  return `${String(m).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+}
+
+export function minutesSince(from, now = Date.now()) {
+  return from ? (now - new Date(from).getTime()) / 60000 : 0;
+}
+
+export function clock(d) {
+  return d ? new Date(d).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+}
+
+export function money(n, cur = '₹') {
+  return `${cur}${Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+}
+
+/** Time the order entered its current status. */
+export function statusSince(o) {
+  return { PENDING: o.created_at, ACCEPTED: o.accepted_at, PREPARING: o.preparing_at, PREPARED: o.prepared_at,
+    READY: o.ready_at, SERVED: o.served_at }[o.status] || o.created_at;
+}
+
+// ---- sound: browsers allow audio only after a user click, so screens show an "enable sound" button ----
+let audioCtx = null;
+export function enableSound() {
+  audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+  audioCtx.resume();
+  chime('soft');
+}
+export function soundEnabled() {
+  return !!audioCtx && audioCtx.state === 'running';
+}
+export function chime(kind = 'new') {
+  if (!audioCtx) return;
+  const notes = { new: [880, 1175, 1568], confirm: [660, 990], ready: [988, 1319, 988], soft: [740] }[kind] || [880];
+  notes.forEach((f, i) => {
+    const o = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    o.frequency.value = f;
+    o.type = 'sine';
+    const t = audioCtx.currentTime + i * 0.16;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.35, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.15);
+    o.connect(g).connect(audioCtx.destination);
+    o.start(t);
+    o.stop(t + 0.16);
+  });
+  if (navigator.vibrate && kind !== 'soft') navigator.vibrate([120, 60, 120]);
+}
+
+/** Small toast list. */
+export function useToasts() {
+  const [toasts, setToasts] = useState([]);
+  const push = useCallback((text, tone = 'info', ms = 5000) => {
+    const id = Math.random().toString(36).slice(2);
+    setToasts((t) => [...t, { id, text, tone }]);
+    if (ms) setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), ms);
+  }, []);
+  const dismiss = useCallback((id) => setToasts((t) => t.filter((x) => x.id !== id)), []);
+  return { toasts, push, dismiss };
+}

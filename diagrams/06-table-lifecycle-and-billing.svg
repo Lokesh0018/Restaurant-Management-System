@@ -1,0 +1,161 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="850" viewBox="0 0 1500 850" font-family="Segoe UI, Arial, sans-serif">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#334155"/>
+    </marker>
+    <marker id="arrG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#16a34a"/>
+    </marker>
+  </defs>
+  <rect width="1500" height="850" fill="#ffffff"/>
+
+  <text x="750" y="38" text-anchor="middle" font-size="26" font-weight="700" fill="#0f172a">Table Lifecycle &amp; Billing</text>
+  <text x="750" y="62" text-anchor="middle" font-size="14" fill="#475569">Each of the 17 tables cycles Inactive → Opened → Active → Bill requested → Paid → Inactive (one cycle = one group's visit)</text>
+
+  <!-- ===== STATE MACHINE ===== -->
+  <!-- transition labels -->
+  <g font-size="12" text-anchor="middle" fill="#334155">
+    <text x="322" y="118" font-weight="700">First order placed</text>
+    <text x="322" y="134" font-size="11" fill="#64748b">via table QR (system)</text>
+    <text x="607" y="118" font-weight="700">Waiter confirms</text>
+    <text x="607" y="134" font-size="11" fill="#64748b">first order (waiter)</text>
+    <text x="892" y="118" font-weight="700">Request bill</text>
+    <text x="892" y="134" font-size="11" fill="#64748b">on QR page (customer)</text>
+    <text x="1177" y="118" font-weight="700">Bill given + paid</text>
+    <text x="1177" y="134" font-size="11" fill="#64748b">waiter records payment</text>
+  </g>
+
+  <g text-anchor="middle" fill="#ffffff">
+    <rect x="80" y="150" width="200" height="86" rx="14" fill="#64748b"/>
+    <text x="180" y="182" font-size="19" font-weight="800">INACTIVE</text>
+    <text x="180" y="205" font-size="12">Table free</text>
+    <text x="180" y="222" font-size="12">no open session</text>
+
+    <rect x="365" y="150" width="200" height="86" rx="14" fill="#d97706"/>
+    <text x="465" y="182" font-size="19" font-weight="800">OPENED</text>
+    <text x="465" y="205" font-size="12">First order placed</text>
+    <text x="465" y="222" font-size="12">waiter auto-assigned</text>
+
+    <rect x="650" y="150" width="200" height="86" rx="14" fill="#16a34a"/>
+    <text x="750" y="182" font-size="19" font-weight="800">ACTIVE</text>
+    <text x="750" y="205" font-size="12">Waiter confirmed</text>
+    <text x="750" y="222" font-size="12">guests ordering / eating</text>
+
+    <rect x="935" y="150" width="200" height="86" rx="14" fill="#7c3aed"/>
+    <text x="1035" y="182" font-size="19" font-weight="800">BILL REQUESTED</text>
+    <text x="1035" y="205" font-size="12">Customer asked for bill</text>
+    <text x="1035" y="222" font-size="12">new orders blocked</text>
+
+    <rect x="1220" y="150" width="200" height="86" rx="14" fill="#2563eb"/>
+    <text x="1320" y="182" font-size="19" font-weight="800">PAID</text>
+    <text x="1320" y="205" font-size="12">Bill settled</text>
+    <text x="1320" y="222" font-size="12">cash / UPI / card</text>
+  </g>
+
+  <!-- QR page row -->
+  <g font-size="12" text-anchor="middle" fill="#334155">
+    <text x="40" y="266" text-anchor="start" font-size="10" font-weight="700" fill="#64748b">QR PAGE</text>
+    <text x="180" y="266">Menu · place order</text>
+    <text x="465" y="266">Order more · live status</text>
+    <text x="750" y="266">Order more · Request bill</text>
+    <text x="1035" y="266">Bill amount · ordering off</text>
+    <text x="1320" y="266">Thank you · receipt</text>
+    <text x="40" y="286" text-anchor="start" font-size="10" font-weight="700" fill="#64748b">WAITER</text>
+    <text x="180" y="286">—</text>
+    <text x="465" y="286">Confirm order at table</text>
+    <text x="750" y="286">Confirm new orders · serve</text>
+    <text x="1035" y="286">Give bill (all served)</text>
+    <text x="1320" y="286">Close table</text>
+  </g>
+
+  <!-- self loop on ACTIVE -->
+  <path d="M725,148 V100 H775 V146" stroke="#16a34a" stroke-width="2" stroke-dasharray="5 4" fill="none" marker-end="url(#arrG)"/>
+  <text x="750" y="88" text-anchor="middle" font-size="11" font-weight="700" fill="#15803d">order more (each → waiter confirm)</text>
+
+  <!-- close loop -->
+  <path d="M1400,238 V320 H100 V240" stroke="#334155" stroke-width="2.5" fill="none" marker-end="url(#arr)"/>
+  <rect x="520" y="306" width="460" height="28" rx="14" fill="#ffffff" stroke="#334155"/>
+  <text x="750" y="325" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">Waiter taps "Close table" → session archived, QR ready for next guests</text>
+
+  <g stroke="#334155" stroke-width="3" fill="none" marker-end="url(#arr)">
+    <path d="M282,193 H361"/>
+    <path d="M567,193 H646"/>
+    <path d="M852,193 H931"/>
+    <path d="M1137,193 H1216"/>
+  </g>
+
+  <!-- ===== BILLING SWIMLANE ===== -->
+  <text x="20" y="370" font-size="16" font-weight="700" fill="#0f172a">Billing flow</text>
+  <rect x="20" y="380" width="1460" height="130" fill="#eff6ff" stroke="#bfdbfe"/>
+  <rect x="20" y="510" width="1460" height="130" fill="#f8fafc" stroke="#cbd5e1"/>
+  <rect x="20" y="640" width="1460" height="130" fill="#f0fdf4" stroke="#bbf7d0"/>
+  <g font-size="16" font-weight="700" text-anchor="middle">
+    <rect x="20" y="380" width="150" height="130" fill="#dbeafe"/>
+    <text x="95" y="450" fill="#1e3a8a">Customer</text>
+    <rect x="20" y="510" width="150" height="130" fill="#e2e8f0"/>
+    <text x="95" y="580" fill="#0f172a">System</text>
+    <rect x="20" y="640" width="150" height="130" fill="#dcfce7"/>
+    <text x="95" y="710" fill="#14532d">Waiter</text>
+  </g>
+
+  <g font-size="13" text-anchor="middle">
+    <!-- c1 customer -->
+    <rect x="200" y="412" width="160" height="66" rx="8" fill="#fff" stroke="#2563eb" stroke-width="2"/>
+    <text x="280" y="436" font-weight="700" fill="#0f172a">① Request bill</text>
+    <text x="280" y="455" font-size="11" fill="#475569">tap button on QR page</text>
+    <!-- c2 system -->
+    <rect x="385" y="542" width="160" height="66" rx="8" fill="#fff" stroke="#7c3aed" stroke-width="2"/>
+    <text x="465" y="563" font-weight="700" fill="#0f172a">② Lock ordering</text>
+    <text x="465" y="581" font-size="11" font-weight="700" fill="#7c3aed">table → BILL REQUESTED</text>
+    <text x="465" y="598" font-size="11" fill="#475569">notify assigned waiter</text>
+    <!-- c3 waiter -->
+    <rect x="570" y="672" width="160" height="66" rx="8" fill="#fff" stroke="#16a34a" stroke-width="2"/>
+    <text x="650" y="694" font-weight="700" fill="#0f172a">③ Check orders</text>
+    <text x="650" y="712" font-size="11" fill="#475569">all SERVED / cancelled</text>
+    <text x="650" y="728" font-size="11" fill="#475569">→ tap "Give bill"</text>
+    <!-- c4 system -->
+    <rect x="755" y="542" width="160" height="66" rx="8" fill="#fff" stroke="#334155" stroke-width="2"/>
+    <text x="835" y="563" font-weight="700" fill="#0f172a">④ Create bill</text>
+    <text x="835" y="581" font-size="11" fill="#475569">items + tax = total</text>
+    <text x="835" y="598" font-size="11" font-weight="700" fill="#334155">bill: ISSUED</text>
+    <!-- c5 customer -->
+    <rect x="940" y="412" width="160" height="66" rx="8" fill="#fff" stroke="#2563eb" stroke-width="2"/>
+    <text x="1020" y="433" font-weight="700" fill="#0f172a">⑤ See bill &amp; pay</text>
+    <text x="1020" y="451" font-size="11" fill="#475569">on phone or printed</text>
+    <text x="1020" y="467" font-size="11" fill="#475569">cash / UPI / card</text>
+    <!-- c6 waiter -->
+    <rect x="1125" y="672" width="160" height="66" rx="8" fill="#fff" stroke="#16a34a" stroke-width="2"/>
+    <text x="1205" y="694" font-weight="700" fill="#0f172a">⑥ Record payment</text>
+    <text x="1205" y="712" font-size="11" font-weight="700" fill="#2563eb">bill PAID · table PAID</text>
+    <text x="1205" y="728" font-size="11" fill="#475569">method + reference</text>
+    <!-- c7 waiter -->
+    <rect x="1310" y="672" width="160" height="66" rx="8" fill="#ecfdf5" stroke="#16a34a" stroke-width="3"/>
+    <text x="1390" y="694" font-weight="700" fill="#0f172a">⑦ Close table</text>
+    <text x="1390" y="712" font-size="11" font-weight="700" fill="#475569">→ INACTIVE</text>
+    <text x="1390" y="728" font-size="11" fill="#475569">guests leave</text>
+    <!-- c7 system -->
+    <rect x="1310" y="542" width="160" height="66" rx="8" fill="#fff" stroke="#334155" stroke-width="2"/>
+    <text x="1390" y="566" font-weight="700" fill="#0f172a">Session archived</text>
+    <text x="1390" y="586" font-size="11" fill="#475569">QR ready for next guests</text>
+  </g>
+
+  <g stroke="#334155" stroke-width="2" fill="none" marker-end="url(#arr)">
+    <path d="M280,478 V575 H383"/>
+    <path d="M465,608 V705 H568"/>
+    <path d="M650,672 V575 H753"/>
+    <path d="M835,542 V445 H938"/>
+    <path d="M1020,478 V705 H1123"/>
+    <path d="M1285,705 H1308"/>
+    <path d="M1390,672 V610"/>
+  </g>
+  <g font-size="11" fill="#475569">
+    <text x="288" y="530">POST bill request</text>
+    <text x="473" y="660">push + sound</text>
+    <text x="658" y="630">Give bill</text>
+    <text x="843" y="500">bill on phone</text>
+    <text x="1028" y="530">payment</text>
+  </g>
+
+  <text x="750" y="805" text-anchor="middle" font-size="13" fill="#334155">Rules: the bill can be given only when every order is SERVED or CANCELLED · ordering is locked after "Request bill" (waiter can unlock if guests want more)</text>
+  <text x="750" y="828" text-anchor="middle" font-size="13" fill="#334155">Only the assigned waiter (or a manager) can give the bill, record payment and close the table</text>
+</svg>

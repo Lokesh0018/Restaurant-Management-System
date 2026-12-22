@@ -1,0 +1,153 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1620" height="790" viewBox="0 0 1620 790" font-family="Segoe UI, Arial, sans-serif">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#334155"/>
+    </marker>
+    <marker id="arrB" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arrG" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#16a34a"/>
+    </marker>
+  </defs>
+  <rect width="1620" height="790" fill="#ffffff"/>
+
+  <text x="810" y="38" text-anchor="middle" font-size="26" font-weight="700" fill="#0f172a">End-to-End Order Workflow (QR → Waiter confirm → Kitchen → Served)</text>
+  <text x="810" y="62" text-anchor="middle" font-size="14" fill="#475569">The kitchen starts cooking only after the assigned waiter confirms the order at the table · every arrow is a real-time update</text>
+
+  <!-- lanes -->
+  <rect x="20" y="85" width="1580" height="150" fill="#eff6ff" stroke="#bfdbfe"/>
+  <rect x="20" y="235" width="1580" height="150" fill="#f8fafc" stroke="#cbd5e1"/>
+  <rect x="20" y="385" width="1580" height="150" fill="#fff7ed" stroke="#fed7aa"/>
+  <rect x="20" y="535" width="1580" height="150" fill="#f0fdf4" stroke="#bbf7d0"/>
+  <g font-size="16" font-weight="700" text-anchor="middle">
+    <rect x="20" y="85" width="150" height="150" fill="#dbeafe"/>
+    <text x="95" y="155" fill="#1e3a8a">Customer</text>
+    <text x="95" y="176" font-size="12" font-weight="400" fill="#1e40af">(phone at table)</text>
+    <rect x="20" y="235" width="150" height="150" fill="#e2e8f0"/>
+    <text x="95" y="305" fill="#0f172a">System</text>
+    <text x="95" y="326" font-size="12" font-weight="400" fill="#334155">(backend, automatic)</text>
+    <rect x="20" y="385" width="150" height="150" fill="#ffedd5"/>
+    <text x="95" y="455" fill="#9a3412">Kitchen</text>
+    <text x="95" y="476" font-size="12" font-weight="400" fill="#9a3412">(KDS monitor)</text>
+    <rect x="20" y="535" width="150" height="150" fill="#dcfce7"/>
+    <text x="95" y="605" fill="#14532d">Waiter</text>
+    <text x="95" y="626" font-size="12" font-weight="400" fill="#166534">(waiter app)</text>
+  </g>
+
+  <!-- step boxes: col x = 190 + (i-1)*142, w=118 -->
+  <g font-size="13" text-anchor="middle">
+    <!-- 1 customer -->
+    <rect x="190" y="135" width="118" height="62" rx="8" fill="#fff" stroke="#2563eb" stroke-width="2"/>
+    <text x="249" y="160" font-weight="700" fill="#0f172a">① Scan QR</text>
+    <text x="249" y="180" font-size="11" fill="#475569">on Table 1–17</text>
+    <!-- 2 customer -->
+    <rect x="332" y="135" width="118" height="62" rx="8" fill="#fff" stroke="#2563eb" stroke-width="2"/>
+    <text x="391" y="160" font-weight="700" fill="#0f172a">② Place order</text>
+    <text x="391" y="180" font-size="11" fill="#475569">menu → cart → submit</text>
+    <!-- 3 system -->
+    <rect x="474" y="280" width="118" height="70" rx="8" fill="#fff" stroke="#334155" stroke-width="2"/>
+    <text x="533" y="301" font-weight="700" fill="#0f172a">③ Create order</text>
+    <text x="533" y="320" font-size="11" font-weight="700" fill="#d97706">status: PENDING</text>
+    <text x="533" y="338" font-size="11" font-weight="700" fill="#0f766e">table: OPENED</text>
+    <!-- 3 kitchen -->
+    <rect x="474" y="430" width="118" height="70" rx="8" fill="#f1f5f9" stroke="#94a3b8" stroke-width="2" stroke-dasharray="5 3"/>
+    <text x="533" y="452" font-weight="700" fill="#475569">Order card</text>
+    <text x="533" y="470" font-size="11" fill="#64748b">items + Table N</text>
+    <text x="533" y="487" font-size="11" fill="#64748b">⏳ waiting confirm</text>
+    <!-- 4 system -->
+    <rect x="616" y="285" width="118" height="62" rx="8" fill="#fff" stroke="#dc2626" stroke-width="2"/>
+    <text x="675" y="308" font-weight="700" fill="#0f172a">④ Auto-assign</text>
+    <text x="675" y="328" font-size="11" fill="#475569">waiter (section/load)</text>
+    <!-- 4 waiter -->
+    <rect x="616" y="585" width="118" height="62" rx="8" fill="#fff" stroke="#16a34a" stroke-width="2"/>
+    <text x="675" y="608" font-weight="700" fill="#0f172a">Gets Table N</text>
+    <text x="675" y="628" font-size="11" fill="#475569">items + table no.</text>
+    <!-- 5 waiter -->
+    <rect x="758" y="578" width="118" height="76" rx="8" fill="#ecfdf5" stroke="#16a34a" stroke-width="3"/>
+    <text x="817" y="598" font-weight="700" fill="#0f172a">⑤ Confirm</text>
+    <text x="817" y="615" font-size="11" fill="#475569">re-check at table</text>
+    <text x="817" y="632" font-size="11" font-weight="700" fill="#2563eb">→ ACCEPTED</text>
+    <text x="817" y="648" font-size="11" font-weight="700" fill="#0f766e">table → ACTIVE</text>
+    <!-- 6 kitchen -->
+    <rect x="900" y="435" width="118" height="62" rx="8" fill="#fff" stroke="#ea580c" stroke-width="2"/>
+    <text x="959" y="458" font-weight="700" fill="#0f172a">⑥ Start cooking</text>
+    <text x="959" y="478" font-size="11" font-weight="700" fill="#7c3aed">→ PREPARING</text>
+    <!-- 7 kitchen -->
+    <rect x="1042" y="435" width="118" height="62" rx="8" fill="#fff" stroke="#ea580c" stroke-width="2"/>
+    <text x="1101" y="458" font-weight="700" fill="#0f172a">⑦ Cooking done</text>
+    <text x="1101" y="478" font-size="11" font-weight="700" fill="#0891b2">→ PREPARED</text>
+    <!-- 8 kitchen -->
+    <rect x="1184" y="435" width="118" height="62" rx="8" fill="#fff" stroke="#ea580c" stroke-width="2"/>
+    <text x="1243" y="458" font-weight="700" fill="#0f172a">⑧ Plated at pass</text>
+    <text x="1243" y="478" font-size="11" font-weight="700" fill="#16a34a">→ READY</text>
+    <!-- 8 system -->
+    <rect x="1184" y="285" width="118" height="62" rx="8" fill="#fff" stroke="#334155" stroke-width="2"/>
+    <text x="1243" y="308" font-weight="700" fill="#0f172a">Pickup alert</text>
+    <text x="1243" y="328" font-size="11" fill="#475569">to assigned waiter</text>
+    <!-- 9 waiter -->
+    <rect x="1326" y="585" width="118" height="62" rx="8" fill="#fff" stroke="#16a34a" stroke-width="2"/>
+    <text x="1385" y="608" font-weight="700" fill="#0f172a">⑨ Serve food</text>
+    <text x="1385" y="628" font-size="11" font-weight="700" fill="#475569">→ SERVED</text>
+    <!-- 10 customer -->
+    <rect x="1468" y="130" width="118" height="72" rx="8" fill="#fff" stroke="#2563eb" stroke-width="2"/>
+    <text x="1527" y="151" font-weight="700" fill="#0f172a">⑩ Order more</text>
+    <text x="1527" y="170" font-weight="700" fill="#0f172a">/ Request bill</text>
+    <text x="1527" y="190" font-size="11" fill="#475569">→ see diagram 06</text>
+  </g>
+
+  <!-- order-more loop -->
+  <path d="M1527,130 V104 H391 V133" stroke="#16a34a" stroke-width="2" stroke-dasharray="6 5" fill="none" marker-end="url(#arrG)"/>
+  <text x="959" y="99" text-anchor="middle" font-size="12" font-weight="700" fill="#15803d">Order more anytime (same table, same waiter) — every new order is PENDING again and needs the waiter's confirm</text>
+
+  <!-- arrows -->
+  <g stroke="#334155" stroke-width="2" fill="none" marker-end="url(#arr)">
+    <path d="M308,166 H330"/>
+    <path d="M391,197 V316 H472"/>
+    <path d="M533,350 V428"/>
+    <path d="M592,316 H614"/>
+    <path d="M675,347 V583"/>
+    <path d="M734,616 H756"/>
+    <path d="M817,578 V466 H898"/>
+    <path d="M1018,466 H1040"/>
+    <path d="M1160,466 H1182"/>
+    <path d="M1243,435 V349"/>
+    <path d="M1302,316 H1385 V583"/>
+    <path d="M1444,616 H1527 V204"/>
+  </g>
+  <g font-size="11" fill="#475569">
+    <text x="399" y="260">POST /orders</text>
+    <text x="541" y="400">WebSocket</text>
+    <text x="683" y="565">push</text>
+    <text x="825" y="530" font-weight="700" fill="#15803d">confirmed →</text>
+    <text x="825" y="545" font-weight="700" fill="#15803d">kitchen unlocked</text>
+    <text x="1251" y="400">status event</text>
+    <text x="1535" y="400">"Served ✓"</text>
+    <text x="474" y="514" fill="#64748b">no Start button until the</text>
+    <text x="474" y="527" fill="#64748b">waiter confirms</text>
+  </g>
+
+  <!-- live status dashed line -->
+  <path d="M474,218 H1440" stroke="#2563eb" stroke-width="2" stroke-dasharray="6 5" fill="none" marker-end="url(#arrB)"/>
+  <text x="957" y="211" text-anchor="middle" font-size="12" font-weight="600" fill="#1d4ed8">Customer's screen updates live:  Pending → Accepted → Preparing → Prepared → Ready → Served</text>
+
+  <!-- status chips row -->
+  <text x="95" y="726" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">Status set</text>
+  <text x="95" y="744" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">at this step</text>
+  <g font-size="12" font-weight="700" fill="#ffffff" text-anchor="middle">
+    <rect x="474" y="712" width="118" height="30" rx="15" fill="#d97706"/><text x="533" y="732">PENDING</text>
+    <rect x="758" y="712" width="118" height="30" rx="15" fill="#2563eb"/><text x="817" y="732">ACCEPTED</text>
+    <rect x="900" y="712" width="118" height="30" rx="15" fill="#7c3aed"/><text x="959" y="732">PREPARING</text>
+    <rect x="1042" y="712" width="118" height="30" rx="15" fill="#0891b2"/><text x="1101" y="732">PREPARED</text>
+    <rect x="1184" y="712" width="118" height="30" rx="15" fill="#16a34a"/><text x="1243" y="732">READY</text>
+    <rect x="1326" y="712" width="118" height="30" rx="15" fill="#475569"/><text x="1385" y="732">SERVED</text>
+  </g>
+  <g font-size="11" fill="#475569" text-anchor="middle">
+    <text x="533" y="760">by system</text>
+    <text x="817" y="760">waiter confirms</text>
+    <text x="959" y="760">chef</text>
+    <text x="1101" y="760">chef</text>
+    <text x="1243" y="760">head chef / expo</text>
+    <text x="1385" y="760">assigned waiter</text>
+  </g>
+</svg>

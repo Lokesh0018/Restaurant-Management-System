@@ -1,0 +1,154 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="1000" viewBox="0 0 1400 1000" font-family="Segoe UI, Arial, sans-serif">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#334155"/>
+    </marker>
+    <marker id="arrR" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#b91c1c"/>
+    </marker>
+  </defs>
+  <rect width="1400" height="1000" fill="#ffffff"/>
+
+  <text x="700" y="38" text-anchor="middle" font-size="26" font-weight="700" fill="#0f172a">Automatic Waiter Assignment (round robin per section)</text>
+  <text x="700" y="62" text-anchor="middle" font-size="14" fill="#475569">Runs the moment an order is created — no manager action needed (manager can still override)</text>
+
+  <!-- ========== FLOWCHART ========== -->
+  <g font-size="13" text-anchor="middle" fill="#0f172a">
+    <!-- start -->
+    <rect x="170" y="90" width="260" height="46" rx="23" fill="#d97706"/>
+    <text x="300" y="119" fill="#fff" font-weight="700" font-size="14">Table N opened (first order)</text>
+
+    <!-- D1 -->
+    <polygon points="300,162 432,217 300,272 168,217" fill="#fef9c3" stroke="#ca8a04" stroke-width="2"/>
+    <text x="300" y="212" font-weight="600">Table already has a</text>
+    <text x="300" y="230" font-weight="600">waiter this visit?</text>
+
+    <!-- B1 yes -->
+    <rect x="520" y="187" width="230" height="60" rx="8" fill="#ecfdf5" stroke="#16a34a" stroke-width="2"/>
+    <text x="635" y="212" font-weight="700">Keep same waiter</text>
+    <text x="635" y="231" font-size="11" fill="#475569">one waiter per table visit (sticky)</text>
+
+    <!-- P1 -->
+    <rect x="170" y="302" width="260" height="56" rx="8" fill="#fff" stroke="#334155" stroke-width="2"/>
+    <text x="300" y="326" font-weight="700">Get clocked-in waiters</text>
+    <text x="300" y="345" font-size="12" fill="#475569">who own Table N's section</text>
+
+    <!-- D2 -->
+    <polygon points="300,382 432,437 300,492 168,437" fill="#fef9c3" stroke="#ca8a04" stroke-width="2"/>
+    <text x="300" y="432" font-weight="600">Anyone available</text>
+    <text x="300" y="450" font-weight="600">in this section?</text>
+
+    <!-- B2 no -->
+    <rect x="520" y="400" width="230" height="74" rx="8" fill="#fff7ed" stroke="#ea580c" stroke-width="2"/>
+    <text x="635" y="423" font-weight="700">Widen to ALL on-shift</text>
+    <text x="635" y="442" font-size="11" fill="#475569">waiters (overflow)</text>
+    <text x="635" y="461" font-size="11" fill="#b91c1c">nobody on shift → queue + alert manager</text>
+
+    <!-- P2 -->
+    <rect x="120" y="522" width="360" height="82" rx="8" fill="#fff" stroke="#dc2626" stroke-width="2.5"/>
+    <text x="300" y="546" font-weight="700">Line them up by turn (round robin)</text>
+    <text x="300" y="568" font-size="12" font-family="Consolas, monospace" fill="#7f1d1d">oldest "last table given" first</text>
+    <text x="300" y="588" font-size="12" font-family="Consolas, monospace" fill="#7f1d1d">W1 → W4 → W1 → W4 …</text>
+
+    <!-- P3 -->
+    <rect x="120" y="628" width="360" height="56" rx="8" fill="#fff" stroke="#334155" stroke-width="2"/>
+    <text x="300" y="652" font-weight="700">Pick the next waiter in turn</text>
+    <text x="300" y="671" font-size="12" fill="#475569">never had a table yet → goes first</text>
+
+    <!-- P4 -->
+    <rect x="120" y="708" width="360" height="56" rx="8" fill="#ecfdf5" stroke="#16a34a" stroke-width="2"/>
+    <text x="300" y="732" font-weight="700">Assign → save + push to waiter's phone</text>
+    <text x="300" y="751" font-size="12" fill="#475569">waiter name shown on KDS card &amp; admin floor</text>
+
+    <!-- D3 -->
+    <polygon points="300,790 425,845 300,900 175,845" fill="#fef9c3" stroke="#ca8a04" stroke-width="2"/>
+    <text x="300" y="840" font-weight="600">Acknowledged</text>
+    <text x="300" y="858" font-weight="600">within 60 s?</text>
+
+    <!-- end -->
+    <rect x="200" y="928" width="200" height="44" rx="22" fill="#16a34a"/>
+    <text x="300" y="956" fill="#fff" font-weight="700" font-size="14">Assigned ✓</text>
+  </g>
+
+  <!-- flow arrows -->
+  <g stroke="#334155" stroke-width="2" fill="none" marker-end="url(#arr)">
+    <path d="M300,136 V160"/>
+    <path d="M432,217 H518"/>
+    <path d="M300,272 V300"/>
+    <path d="M300,358 V380"/>
+    <path d="M432,437 H518"/>
+    <path d="M300,492 V520"/>
+    <path d="M300,604 V626"/>
+    <path d="M300,684 V706"/>
+    <path d="M300,764 V788"/>
+    <path d="M300,900 V926"/>
+    <path d="M750,217 H790 V736 H482"/>
+    <path d="M635,474 V563 H482"/>
+  </g>
+  <path d="M175,845 H60 V656 H118" stroke="#b91c1c" stroke-width="2" fill="none" stroke-dasharray="6 4" marker-end="url(#arrR)"/>
+  <g font-size="12" font-weight="700">
+    <text x="452" y="209" fill="#16a34a">Yes</text>
+    <text x="308" y="290" fill="#b91c1c">No</text>
+    <text x="452" y="429" fill="#b91c1c">No</text>
+    <text x="308" y="512" fill="#16a34a">Yes</text>
+    <text x="308" y="918" fill="#16a34a">Yes</text>
+    <text x="140" y="837" fill="#b91c1c">No</text>
+  </g>
+  <text x="48" y="750" font-size="11" fill="#b91c1c" transform="rotate(-90 48 750)" text-anchor="middle">re-assign to next in turn + alert manager</text>
+
+  <!-- ========== FLOOR PLAN ========== -->
+  <rect x="850" y="80" width="520" height="560" rx="14" fill="#f8fafc" stroke="#94a3b8"/>
+  <text x="1110" y="108" text-anchor="middle" font-size="16" font-weight="700" fill="#0f172a">Floor: 17 tables in 3 sections (editable)</text>
+
+  <!-- Section A -->
+  <rect x="868" y="125" width="484" height="155" rx="10" fill="#dbeafe" stroke="#2563eb"/>
+  <text x="884" y="150" font-size="14" font-weight="700" fill="#1e3a8a">Section A · Tables 1–6 · waiters: W1, W4</text>
+  <g font-size="16" font-weight="700" text-anchor="middle" fill="#1e3a8a">
+    <rect x="885" y="175" width="60" height="60" rx="8" fill="#fff" stroke="#2563eb" stroke-width="2"/><text x="915" y="211">T1</text>
+    <rect x="963" y="175" width="60" height="60" rx="8" fill="#fff" stroke="#2563eb" stroke-width="2"/><text x="993" y="211">T2</text>
+    <rect x="1041" y="175" width="60" height="60" rx="8" fill="#fff" stroke="#2563eb" stroke-width="2"/><text x="1071" y="211">T3</text>
+    <rect x="1119" y="175" width="60" height="60" rx="8" fill="#fff" stroke="#2563eb" stroke-width="2"/><text x="1149" y="211">T4</text>
+    <rect x="1197" y="175" width="60" height="60" rx="8" fill="#fff" stroke="#2563eb" stroke-width="2"/><text x="1227" y="211">T5</text>
+    <rect x="1275" y="175" width="60" height="60" rx="8" fill="#fff" stroke="#2563eb" stroke-width="2"/><text x="1305" y="211">T6</text>
+  </g>
+  <text x="884" y="262" font-size="11" fill="#1e40af">Each table has its own QR sticker → opens /t/&lt;table&gt;?k=&lt;signed key&gt;</text>
+
+  <!-- Section B -->
+  <rect x="868" y="298" width="484" height="155" rx="10" fill="#dcfce7" stroke="#16a34a"/>
+  <text x="884" y="323" font-size="14" font-weight="700" fill="#14532d">Section B · Tables 7–12 · waiters: W2, W5</text>
+  <g font-size="16" font-weight="700" text-anchor="middle" fill="#14532d">
+    <rect x="885" y="348" width="60" height="60" rx="8" fill="#fff" stroke="#16a34a" stroke-width="2"/><text x="915" y="384">T7</text>
+    <rect x="963" y="348" width="60" height="60" rx="8" fill="#fff" stroke="#16a34a" stroke-width="2"/><text x="993" y="384">T8</text>
+    <rect x="1041" y="348" width="60" height="60" rx="8" fill="#fff" stroke="#16a34a" stroke-width="2"/><text x="1071" y="384">T9</text>
+    <rect x="1119" y="348" width="60" height="60" rx="8" fill="#fff" stroke="#16a34a" stroke-width="2"/><text x="1149" y="384">T10</text>
+    <rect x="1197" y="348" width="60" height="60" rx="8" fill="#fff" stroke="#16a34a" stroke-width="2"/><text x="1227" y="384">T11</text>
+    <rect x="1275" y="348" width="60" height="60" rx="8" fill="#fff" stroke="#16a34a" stroke-width="2"/><text x="1305" y="384">T12</text>
+  </g>
+  <text x="884" y="435" font-size="11" fill="#166534">Tables 7, 8, 9, 10 … → W2, W5, W2, W5 … (equal share)</text>
+
+  <!-- Section C -->
+  <rect x="868" y="471" width="484" height="155" rx="10" fill="#ffedd5" stroke="#ea580c"/>
+  <text x="884" y="496" font-size="14" font-weight="700" fill="#9a3412">Section C · Tables 13–17 · waiters: W3, W6</text>
+  <g font-size="16" font-weight="700" text-anchor="middle" fill="#9a3412">
+    <rect x="885" y="521" width="60" height="60" rx="8" fill="#fff" stroke="#ea580c" stroke-width="2"/><text x="915" y="557">T13</text>
+    <rect x="963" y="521" width="60" height="60" rx="8" fill="#fff" stroke="#ea580c" stroke-width="2"/><text x="993" y="557">T14</text>
+    <rect x="1041" y="521" width="60" height="60" rx="8" fill="#fff" stroke="#ea580c" stroke-width="2"/><text x="1071" y="557">T15</text>
+    <rect x="1119" y="521" width="60" height="60" rx="8" fill="#fff" stroke="#ea580c" stroke-width="2"/><text x="1149" y="557">T16</text>
+    <rect x="1197" y="521" width="60" height="60" rx="8" fill="#fff" stroke="#ea580c" stroke-width="2"/><text x="1227" y="557">T17</text>
+  </g>
+  <text x="884" y="608" font-size="11" fill="#9a3412">W3 and W6 both off? Section C tables rotate among all on-shift waiters</text>
+
+  <!-- rules -->
+  <rect x="850" y="668" width="520" height="304" rx="14" fill="#fff" stroke="#dc2626" stroke-width="2"/>
+  <text x="1110" y="700" text-anchor="middle" font-size="16" font-weight="700" fill="#7f1d1d">Assignment rules</text>
+  <g font-size="13" fill="#334155">
+    <text x="872" y="734">1. Only waiters who are clocked in can be assigned</text>
+    <text x="872" y="766">2. Same waiter keeps the table for the whole visit</text>
+    <text x="872" y="798">3. Round robin among the section's on-shift waiters</text>
+    <text x="872" y="830">4. Nobody from the section on shift → round robin over all</text>
+    <text x="872" y="862">5. Every waiter gets an equal share of new tables</text>
+    <text x="872" y="894">6. No acknowledge in 60 s → next waiter in turn</text>
+    <text x="872" y="926">7. Manager can drag-drop to override anytime</text>
+    <text x="872" y="958">8. Waiters per section editable in Admin → Waiters</text>
+  </g>
+</svg>

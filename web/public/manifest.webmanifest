@@ -1,0 +1,9 @@
+{
+  "name": "Restaurant Management",
+  "short_name": "Restaurant",
+  "start_url": "/waiter",
+  "display": "standalone",
+  "background_color": "#0a0e27",
+  "theme_color": "#0a0e27",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

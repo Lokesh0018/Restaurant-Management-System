@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="830" viewBox="0 0 1600 830" font-family="Segoe UI, Arial, sans-serif">
+  <rect width="1600" height="830" fill="#0b1120"/>
+
+  <!-- header -->
+  <rect x="0" y="0" width="1600" height="70" fill="#111827"/>
+  <text x="40" y="44" font-size="26" font-weight="800" fill="#f8fafc">🍳 Kitchen Display</text>
+  <text x="300" y="43" font-size="15" fill="#94a3b8">8 active orders · avg prep 11 min · 2 awaiting waiter confirm</text>
+  <rect x="1180" y="20" width="150" height="32" rx="16" fill="#1f2937" stroke="#374151"/>
+  <text x="1255" y="41" text-anchor="middle" font-size="13" fill="#e5e7eb">🔊 Sound ON</text>
+  <text x="1560" y="45" text-anchor="end" font-size="24" font-weight="700" fill="#f8fafc" font-family="Consolas, monospace">19:42</text>
+
+  <!-- column headers -->
+  <g font-size="16" font-weight="800" fill="#ffffff">
+    <rect x="40" y="95" width="288" height="50" rx="10" fill="#d97706"/><text x="60" y="127">PENDING</text><text x="308" y="127" text-anchor="end">2</text>
+    <rect x="348" y="95" width="288" height="50" rx="10" fill="#2563eb"/><text x="368" y="127">ACCEPTED</text><text x="616" y="127" text-anchor="end">1</text>
+    <rect x="656" y="95" width="288" height="50" rx="10" fill="#7c3aed"/><text x="676" y="127">PREPARING</text><text x="924" y="127" text-anchor="end">3</text>
+    <rect x="964" y="95" width="288" height="50" rx="10" fill="#0891b2"/><text x="984" y="127">PREPARED</text><text x="1232" y="127" text-anchor="end">1</text>
+    <rect x="1272" y="95" width="288" height="50" rx="10" fill="#16a34a"/><text x="1292" y="127">READY</text><text x="1540" y="127" text-anchor="end">1</text>
+  </g>
+
+  <!-- ===== PENDING ===== -->
+  <g>
+    <rect x="50" y="165" width="268" height="172" rx="10" fill="#161e2b" stroke="#f59e0b" stroke-width="2" stroke-dasharray="7 5"/>
+    <text x="66" y="199" font-size="24" font-weight="800" fill="#fff">T07</text>
+    <text x="122" y="198" font-size="13" fill="#9ca3af">#1046 · NEW</text>
+    <text x="302" y="198" text-anchor="end" font-size="18" fill="#fbbf24" font-family="Consolas, monospace">00:40</text>
+    <text x="66" y="229" font-size="15" fill="#e5e7eb">2× Paneer Butter Masala</text>
+    <text x="66" y="251" font-size="15" fill="#e5e7eb">3× Butter Naan</text>
+    <text x="66" y="273" font-size="15" fill="#e5e7eb">1× Sweet Lassi</text>
+    <text x="66" y="294" font-size="12" fill="#9ca3af">Waiter: W2 · table opened</text>
+    <rect x="66" y="302" width="236" height="26" rx="13" fill="#374151"/>
+    <text x="184" y="320" text-anchor="middle" font-size="12" font-weight="700" fill="#fcd34d">⏳ Waiting for waiter confirm</text>
+  </g>
+  <g>
+    <rect x="50" y="355" width="268" height="172" rx="10" fill="#161e2b" stroke="#f59e0b" stroke-width="2" stroke-dasharray="7 5"/>
+    <text x="66" y="389" font-size="24" font-weight="800" fill="#fff">T15</text>
+    <text x="122" y="388" font-size="13" fill="#9ca3af">#1047 · NEW</text>
+    <text x="302" y="388" text-anchor="end" font-size="18" fill="#fbbf24" font-family="Consolas, monospace">00:12</text>
+    <text x="66" y="419" font-size="15" fill="#e5e7eb">1× Veg Biryani</text>
+    <text x="66" y="441" font-size="15" fill="#e5e7eb">1× Raita</text>
+    <text x="66" y="463" font-size="13" fill="#fca5a5">⚠ Note: no onion</text>
+    <text x="66" y="484" font-size="12" fill="#9ca3af">Waiter: W3 · table opened</text>
+    <rect x="66" y="492" width="236" height="26" rx="13" fill="#374151"/>
+    <text x="184" y="510" text-anchor="middle" font-size="12" font-weight="700" fill="#fcd34d">⏳ Waiting for waiter confirm</text>
+  </g>
+
+  <!-- ===== ACCEPTED ===== -->
+  <g>
+    <rect x="358" y="165" width="268" height="172" rx="10" fill="#1f2937" stroke="#3b82f6" stroke-width="2"/>
+    <text x="374" y="199" font-size="24" font-weight="800" fill="#fff">T03</text>
+    <text x="430" y="198" font-size="13" fill="#9ca3af">#1045</text>
+    <text x="610" y="198" text-anchor="end" font-size="18" fill="#93c5fd" font-family="Consolas, monospace">03:10</text>
+    <text x="374" y="229" font-size="15" fill="#e5e7eb">2× Chicken 65</text>
+    <text x="374" y="251" font-size="15" fill="#e5e7eb">1× Veg Fried Rice</text>
+    <text x="374" y="281" font-size="13" fill="#93c5fd">✔ Confirmed by W1</text><text x="374" y="318" font-size="12" fill="#9ca3af">Waiter: W1</text>
+    <rect x="508" y="292" width="104" height="34" rx="8" fill="#2563eb"/>
+    <text x="560" y="314" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">START</text>
+  </g>
+
+  <!-- ===== PREPARING ===== -->
+  <g>
+    <rect x="666" y="165" width="268" height="172" rx="10" fill="#1f2937" stroke="#8b5cf6" stroke-width="2"/>
+    <text x="682" y="199" font-size="24" font-weight="800" fill="#fff">T11</text>
+    <text x="738" y="198" font-size="13" fill="#9ca3af">#1043</text>
+    <text x="918" y="198" text-anchor="end" font-size="18" fill="#c4b5fd" font-family="Consolas, monospace">08:30</text>
+    <text x="682" y="229" font-size="15" fill="#e5e7eb">☑ 1× Masala Dosa</text>
+    <text x="682" y="251" font-size="15" fill="#e5e7eb">☐ 2× Idli Sambar</text>
+    <text x="682" y="318" font-size="12" fill="#9ca3af">Waiter: W2</text>
+    <rect x="816" y="292" width="104" height="34" rx="8" fill="#7c3aed"/>
+    <text x="868" y="314" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">DONE</text>
+  </g>
+  <g>
+    <rect x="666" y="355" width="268" height="172" rx="10" fill="#1f2937" stroke="#8b5cf6" stroke-width="2"/>
+    <text x="682" y="389" font-size="24" font-weight="800" fill="#fff">T01</text>
+    <text x="738" y="388" font-size="13" fill="#9ca3af">#1044</text>
+    <text x="918" y="388" text-anchor="end" font-size="18" fill="#c4b5fd" font-family="Consolas, monospace">06:05</text>
+    <text x="682" y="419" font-size="15" fill="#e5e7eb">☐ 4× Chicken Biryani</text>
+    <text x="682" y="441" font-size="15" fill="#e5e7eb">☑ 2× Lime Soda</text>
+    <text x="682" y="508" font-size="12" fill="#9ca3af">Waiter: W1</text>
+    <rect x="816" y="482" width="104" height="34" rx="8" fill="#7c3aed"/>
+    <text x="868" y="504" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">DONE</text>
+  </g>
+  <g>
+    <rect x="666" y="545" width="268" height="172" rx="10" fill="#3b0d0d" stroke="#ef4444" stroke-width="3"/>
+    <text x="682" y="579" font-size="24" font-weight="800" fill="#fff">T16</text>
+    <text x="738" y="578" font-size="13" fill="#fca5a5">#1040 · LATE</text>
+    <text x="918" y="578" text-anchor="end" font-size="18" fill="#f87171" font-weight="700" font-family="Consolas, monospace">22:40</text>
+    <text x="682" y="609" font-size="15" fill="#e5e7eb">☐ 2× Gobi Manchurian</text>
+    <text x="682" y="631" font-size="15" fill="#e5e7eb">☑ 1× Hakka Noodles</text>
+    <text x="682" y="653" font-size="12" fill="#fca5a5">over 20 min SLA · manager alerted</text>
+    <text x="682" y="698" font-size="12" fill="#9ca3af">Waiter: W3</text>
+    <rect x="816" y="672" width="104" height="34" rx="8" fill="#dc2626"/>
+    <text x="868" y="694" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">DONE</text>
+  </g>
+
+  <!-- ===== PREPARED ===== -->
+  <g>
+    <rect x="974" y="165" width="268" height="172" rx="10" fill="#1f2937" stroke="#06b6d4" stroke-width="2"/>
+    <text x="990" y="199" font-size="24" font-weight="800" fill="#fff">T09</text>
+    <text x="1046" y="198" font-size="13" fill="#9ca3af">#1041</text>
+    <text x="1226" y="198" text-anchor="end" font-size="18" fill="#67e8f9" font-family="Consolas, monospace">00:50</text>
+    <text x="990" y="229" font-size="15" fill="#e5e7eb">☑ 2× Veg Thali</text>
+    <text x="990" y="251" font-size="15" fill="#e5e7eb">☑ 1× Gulab Jamun</text>
+    <text x="990" y="318" font-size="12" fill="#9ca3af">Waiter: W2</text>
+    <rect x="1124" y="292" width="104" height="34" rx="8" fill="#0891b2"/>
+    <text x="1176" y="314" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">READY</text>
+  </g>
+
+  <!-- ===== READY ===== -->
+  <g>
+    <rect x="1282" y="165" width="268" height="172" rx="10" fill="#1f2937" stroke="#22c55e" stroke-width="2"/>
+    <text x="1298" y="199" font-size="24" font-weight="800" fill="#fff">T05</text>
+    <text x="1354" y="198" font-size="13" fill="#9ca3af">#1039</text>
+    <text x="1534" y="198" text-anchor="end" font-size="18" fill="#86efac" font-family="Consolas, monospace">01:20</text>
+    <text x="1298" y="229" font-size="15" fill="#e5e7eb">1× Fish Curry</text>
+    <text x="1298" y="251" font-size="15" fill="#e5e7eb">2× Steamed Rice</text>
+    <text x="1298" y="281" font-size="13" fill="#86efac">📲 W1 notified — pick up</text>
+    <text x="1298" y="318" font-size="12" fill="#9ca3af">Waiter: W1</text>
+    <text x="1534" y="318" text-anchor="end" font-size="11" fill="#9ca3af">leaves screen when Served</text>
+  </g>
+
+  <!-- footer -->
+  <rect x="0" y="770" width="1600" height="60" fill="#111827"/>
+  <text x="800" y="806" text-anchor="middle" font-size="14" fill="#9ca3af">New order = chime + flashing card · pending orders wait for the waiter's confirm · tap item to tick it · one tap moves the card to the next column · red = over SLA · works on any TV/monitor with a browser</text>
+</svg>
