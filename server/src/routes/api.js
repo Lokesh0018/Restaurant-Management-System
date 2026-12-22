@@ -6,9 +6,8 @@ import { db } from '../db.js';
 import { emit } from '../realtime.js';
 import { requireRole, requireTable, signStaff, tableUrl, ROLES } from '../auth.js';
 import {
-  HttpError, getSettings, ordersWhere, sessionsWhere, openSessionForTable, ACTIVE_STATUSES,
-} from '../services/common.js';
-import { placeOrder, changeStatus, tickItem, cancelByCustomer } from '../services/orders.js';
+  HttpError, getSettings, ordersWhere, sessionsWhere, openSessionForTable, ACTIVE_STATUSES, tzOffsetMinutes, isLocalToday,
+} from '../services/common.js';import { placeOrder, changeStatus, tickItem, cancelByCustomer } from '../services/orders.js';
 import { requestBill, issueBill, recordPayment, closeTable, reassignManually, unlockOrdering, claimUpiPaid } from '../services/tables.js';
 import { cleanOptions } from '../services/menu-rules.js';
 import { runningOffers, offerInput, describeOffer } from '../services/offers.js';
@@ -48,12 +47,12 @@ api.get('/public/offers', wrap(async () => {
 api.get('/public/menu', wrap(async () => {
   const cats = await db.many('SELECT id, name FROM menu_categories ORDER BY sort_order, id');
   const items = await db.many(`SELECT m.id, m.category_id, m.name, m.description, m.price, m.is_veg, m.is_available, m.options, m.stock_left,
-      floor(extract(epoch FROM im.updated_at))::bigint AS image_v, im.credit AS image_credit, im.source_url AS image_source,
-      COALESCE(pop.qty, 0)::int AS ordered   -- how many were ordered in the last 60 days ("Popular right now")
+      FLOOR(UNIX_TIMESTAMP(im.updated_at)) AS image_v, im.credit AS image_credit, im.source_url AS image_source,
+      COALESCE(pop.qty, 0) AS ordered   -- how many were ordered in the last 60 days ("Popular right now")
     FROM menu_items m
     LEFT JOIN menu_images im ON im.menu_item_id = m.id
     LEFT JOIN (SELECT oi.menu_item_id, SUM(oi.qty) AS qty FROM order_items oi JOIN orders o ON o.id = oi.order_id
-               WHERE o.created_at > now() - interval '60 days' AND o.status NOT IN ('REJECTED', 'CANCELLED')
+               WHERE o.created_at > UTC_TIMESTAMP(6) - INTERVAL 60 DAY AND o.status NOT IN ('REJECTED', 'CANCELLED')
                GROUP BY oi.menu_item_id) pop ON pop.menu_item_id = m.id
     WHERE NOT m.is_archived ORDER BY m.id`);
   return cats.map((c) => ({ ...c, items: items.filter((i) => i.category_id === c.id) })).filter((c) => c.items.length);
@@ -113,14 +112,14 @@ api.post('/public/tables/:no/feedback', requireTable, rateLimit, wrap(async (req
   const comment = String(req.body?.comment || '').trim().slice(0, 500) || null;
   const visit = await db.one(
     `SELECT ts.id, ts.waiter_id FROM table_sessions ts JOIN restaurant_tables t ON t.id = ts.table_id
-     WHERE t.table_no = $1 AND ts.closed_at > now() - interval '3 hours'
+     WHERE t.table_no = $1 AND ts.closed_at > UTC_TIMESTAMP(6) - INTERVAL 3 HOUR
        AND EXISTS (SELECT 1 FROM bills b WHERE b.table_session_id = ts.id AND b.status = 'PAID')
      ORDER BY ts.closed_at DESC LIMIT 1`, [req.tableNo]);
   if (!visit) throw new HttpError(409, 'Thanks! There is no recent visit on this table to rate.');
-  const saved = await db.one(
-    `INSERT INTO feedback(table_session_id, table_no, waiter_id, stars, comment) VALUES ($1,$2,$3,$4,$5)
-     ON CONFLICT (table_session_id) DO NOTHING RETURNING id`, [visit.id, req.tableNo, visit.waiter_id, stars, comment]);
-  if (!saved) throw new HttpError(409, 'You already rated this visit. Thank you!');
+  const saved = await db.query(
+    `INSERT IGNORE INTO feedback(table_session_id, table_no, waiter_id, stars, comment) VALUES ($1,$2,$3,$4,$5)`,
+    [visit.id, req.tableNo, visit.waiter_id, stars, comment]);
+  if (!saved.rowCount) throw new HttpError(409, 'You already rated this visit. Thank you!');
   emit('feedback', { tableNo: req.tableNo, stars }, ['admin']);
   if (stars <= 2) {
     emit('alert', { level: 'warn', text: `Table ${req.tableNo} rated their visit ${stars}★${comment ? `: "${comment.slice(0, 80)}"` : ''}` }, ['admin']);
@@ -171,7 +170,7 @@ api.post('/auth/login', wrap(async (req) => {
 
 // ================= kitchen (KDS) =================
 api.get('/kitchen/orders', requireRole(ROLES.kitchen), wrap(() =>
-  ordersWhere('o.status::text = ANY($1::text[])', [ACTIVE_STATUSES])));
+  ordersWhere('o.status IN ($1)', [ACTIVE_STATUSES])));
 
 api.post('/orders/:id/status', requireRole(ROLES.staff), wrap((req) =>
   changeStatus(req.params.id, String(req.body.to), req.user, { reason: req.body.reason, expectedFrom: req.body.expectedFrom })));
@@ -205,7 +204,7 @@ api.post('/sessions/:id/unlock', requireRole(ROLES.waiter), wrap((req) => unlock
 
 async function clockIn(staffId) {
   await db.query(
-    `INSERT INTO shifts(staff_id) SELECT $1::int WHERE NOT EXISTS (SELECT 1 FROM shifts WHERE staff_id = $1 AND clock_out_at IS NULL)`,
+    `INSERT INTO shifts(staff_id) SELECT $1 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM shifts WHERE staff_id = $1 AND clock_out_at IS NULL)`,
     [staffId]);
   await assignUnassignedTables();
   emit('admin.changed', {}, ['admin']);
@@ -220,6 +219,8 @@ api.post('/shifts/clock-out', requireRole(ROLES.staff), wrap((req) => clockOut(r
 
 // ================= admin / manager =================
 api.get('/admin/overview', requireRole(ROLES.manager), wrap(async () => {
+  const st = await getSettings();
+  const tz = tzOffsetMinutes(st.timezone);
   const tables = await db.many(
     `SELECT t.table_no, t.seats, s.name AS section FROM restaurant_tables t LEFT JOIN sections s ON s.id = t.section_id
      WHERE t.is_active ORDER BY t.table_no`);
@@ -228,20 +229,23 @@ api.get('/admin/overview', requireRole(ROLES.manager), wrap(async () => {
     `SELECT s.id, s.name,
             EXISTS (SELECT 1 FROM shifts sh WHERE sh.staff_id = s.id AND sh.clock_out_at IS NULL) AS on_shift,
             COALESCE(wl.active_orders, 0) AS active_orders, COALESCE(wl.ready_not_served, 0) AS ready_not_served,
-            (SELECT COUNT(*)::int FROM table_sessions ts WHERE ts.waiter_id = s.id AND ts.closed_at IS NULL) AS open_tables,
-            (SELECT string_agg(sec.name, ', ' ORDER BY sec.name) FROM section_owners so JOIN sections sec ON sec.id = so.section_id
+            (SELECT COUNT(*) FROM table_sessions ts WHERE ts.waiter_id = s.id AND ts.closed_at IS NULL) AS open_tables,
+            (SELECT GROUP_CONCAT(sec.name ORDER BY sec.name SEPARATOR ', ') FROM section_owners so JOIN sections sec ON sec.id = so.section_id
               WHERE so.staff_id = s.id) AS sections,
-            COALESCE((SELECT json_agg(so.section_id ORDER BY so.section_id) FROM section_owners so WHERE so.staff_id = s.id), '[]'::json) AS section_ids,
-            (SELECT COUNT(DISTINCT wa.table_session_id)::int FROM waiter_assignments wa
-              WHERE wa.waiter_id = s.id AND wa.assigned_at::date = current_date) AS tables_today
+            (SELECT GROUP_CONCAT(so.section_id ORDER BY so.section_id) FROM section_owners so WHERE so.staff_id = s.id) AS section_ids,
+            (SELECT COUNT(DISTINCT wa.table_session_id) FROM waiter_assignments wa
+              WHERE wa.waiter_id = s.id AND ${isLocalToday('wa.assigned_at', 1)}) AS tables_today
      FROM staff s LEFT JOIN waiter_load wl ON wl.waiter_id = s.id
-     WHERE s.role = 'WAITER' AND s.is_active ORDER BY s.name`);
+     WHERE s.role = 'WAITER' AND s.is_active ORDER BY s.name`, [tz]);
+  for (const w of waiters) {
+    w.on_shift = !!w.on_shift;
+    w.section_ids = w.section_ids ? String(w.section_ids).split(',').map(Number) : [];
+  }
   const today = await db.one(
-    `SELECT COUNT(*)::int AS orders,
-            COALESCE(AVG(EXTRACT(EPOCH FROM (prepared_at - preparing_at)) / 60), 0)::numeric(6,1) AS avg_prep_min,
-            (SELECT COALESCE(SUM(total), 0) FROM bills WHERE status = 'PAID' AND paid_at::date = current_date) AS revenue
-     FROM orders WHERE created_at::date = current_date`);
-  const st = await getSettings();
+    `SELECT COUNT(*) AS orders,
+            ROUND(COALESCE(AVG(TIMESTAMPDIFF(SECOND, preparing_at, prepared_at)) / 60, 0), 1) AS avg_prep_min,
+            (SELECT COALESCE(SUM(total), 0) FROM bills WHERE status = 'PAID' AND ${isLocalToday('paid_at', 1)}) AS revenue
+     FROM orders WHERE ${isLocalToday('created_at', 1)}`, [tz]);
   // who gets the next new table in each section (round robin)
   const sections = await db.many('SELECT id, name, color FROM sections ORDER BY name');
   for (const sec of sections) {
@@ -272,7 +276,7 @@ api.put('/admin/staff/:id/sections', requireRole(ROLES.manager), wrap(async (req
   if (ids.some((x) => !Number.isInteger(x))) throw new HttpError(400, 'Invalid section');
   const w = await db.one("SELECT id, name FROM staff WHERE id = $1 AND role = 'WAITER' AND is_active", [staffId]);
   if (!w) throw new HttpError(404, 'Waiter not found');
-  const found = await db.many('SELECT id FROM sections WHERE id = ANY($1::int[])', [ids]);
+  const found = await db.many('SELECT id FROM sections WHERE id IN ($1)', [ids]);
   if (found.length !== ids.length) throw new HttpError(400, 'Section not found');
   await db.tx(async (q) => {
     await q.query('DELETE FROM section_owners WHERE staff_id = $1', [staffId]);
@@ -327,22 +331,24 @@ api.get('/admin/offers', requireRole(ROLES.manager), wrap(async () => {
 const OFFER_COLS = ['title', 'kind', 'value', 'min_bill', 'days', 'start_time', 'end_time', 'category_id', 'is_active'];
 api.post('/admin/offers', requireRole(ROLES.manager), wrap(async (req) => {
   const o = offerInput(req.body);
-  const r = await db.one(`INSERT INTO offers(${OFFER_COLS.join(', ')}) VALUES (${OFFER_COLS.map((_, i) => `$${i + 1}`).join(', ')}) RETURNING *`,
-    OFFER_COLS.map((c) => o[c]));
+  const ins = await db.query(`INSERT INTO offers(${OFFER_COLS.join(', ')}) VALUES (${OFFER_COLS.map((_, i) => `$${i + 1}`).join(', ')})`,
+    OFFER_COLS.map((c) => (c === 'days' ? JSON.stringify(o[c]) : o[c])));
+  const r = await db.one('SELECT * FROM offers WHERE id = $1', [ins.insertId]);
   offersChanged();
   return r;
 }));
 api.put('/admin/offers/:id', requireRole(ROLES.manager), wrap(async (req) => {
   const o = offerInput(req.body);
-  const r = await db.one(`UPDATE offers SET ${OFFER_COLS.map((c, i) => `${c} = $${i + 2}`).join(', ')} WHERE id = $1 RETURNING *`,
-    [Number(req.params.id), ...OFFER_COLS.map((c) => o[c])]);
+  const upd = await db.query(`UPDATE offers SET ${OFFER_COLS.map((c, i) => `${c} = $${i + 2}`).join(', ')} WHERE id = $1`,
+    [Number(req.params.id), ...OFFER_COLS.map((c) => (c === 'days' ? JSON.stringify(o[c]) : o[c]))]);
+  const r = upd.rowCount ? await db.one('SELECT * FROM offers WHERE id = $1', [Number(req.params.id)]) : null;
   if (!r) throw new HttpError(404, 'Offer not found');
   offersChanged();
   return r;
 }));
 api.delete('/admin/offers/:id', requireRole(ROLES.manager), wrap(async (req) => {
-  const r = await db.one('DELETE FROM offers WHERE id = $1 RETURNING id', [Number(req.params.id)]);
-  if (!r) throw new HttpError(404, 'Offer not found');
+  const r = await db.query('DELETE FROM offers WHERE id = $1', [Number(req.params.id)]);
+  if (!r.rowCount) throw new HttpError(404, 'Offer not found');
   offersChanged();
 }));
 
@@ -400,21 +406,22 @@ async function assertCategory(id) {
 }
 
 api.get('/admin/menu', requireRole([...ROLES.manager, 'CHEF']), wrap(() =>
-  db.many(`SELECT m.*, c.name AS category, floor(extract(epoch FROM im.updated_at))::bigint AS image_v
+  db.many(`SELECT m.*, c.name AS category, FLOOR(UNIX_TIMESTAMP(im.updated_at)) AS image_v
            FROM menu_items m JOIN menu_categories c ON c.id = m.category_id
            LEFT JOIN menu_images im ON im.menu_item_id = m.id
            WHERE NOT m.is_archived ORDER BY c.sort_order, c.id, m.name`)));
 
 api.get('/admin/categories', requireRole([...ROLES.manager, 'CHEF']), wrap(() =>
-  db.many(`SELECT c.id, c.name, c.sort_order, COUNT(m.id) FILTER (WHERE NOT m.is_archived)::int AS items
+  db.many(`SELECT c.id, c.name, c.sort_order, SUM(CASE WHEN m.id IS NOT NULL AND NOT m.is_archived THEN 1 ELSE 0 END) AS items
            FROM menu_categories c LEFT JOIN menu_items m ON m.category_id = c.id GROUP BY c.id ORDER BY c.sort_order, c.id`)));
 
 api.post('/admin/categories', requireRole(ROLES.manager), wrap(async (req) => {
   const name = String(req.body?.name ?? '').trim();
   if (name.length < 2 || name.length > 40) throw new HttpError(400, 'Category name must be 2 to 40 characters');
   if (await db.one('SELECT 1 FROM menu_categories WHERE lower(name) = lower($1)', [name])) throw new HttpError(409, `${name} already exists`);
-  const c = await db.one(`INSERT INTO menu_categories(name, sort_order)
-    VALUES ($1, (SELECT COALESCE(MAX(sort_order), 0) + 1 FROM menu_categories)) RETURNING *`, [name]);
+  const { next } = await db.one('SELECT COALESCE(MAX(sort_order), 0) + 1 AS next FROM menu_categories');
+  const ins = await db.query('INSERT INTO menu_categories(name, sort_order) VALUES ($1, $2)', [name, next]);
+  const c = await db.one('SELECT * FROM menu_categories WHERE id = $1', [ins.insertId]);
   menuChanged();
   return c;
 }));
@@ -425,9 +432,10 @@ api.post('/admin/menu', requireRole(ROLES.manager), wrap(async (req) => {
   if (await db.one('SELECT 1 FROM menu_items WHERE lower(name) = lower($1) AND NOT is_archived', [f.name])) {
     throw new HttpError(409, `${f.name} is already on the menu`);
   }
-  const m = await db.one(`INSERT INTO menu_items(category_id, name, description, price, is_veg, prep_minutes, station, is_available, options, stock_left)
-    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10) RETURNING *`,
+  const ins = await db.query(`INSERT INTO menu_items(category_id, name, description, price, is_veg, prep_minutes, station, is_available, options, stock_left)
+    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
     [f.category_id, f.name, f.description, f.price, f.is_veg, f.prep_minutes, f.station, f.is_available, f.options, f.stock_left]);
+  const m = await db.one('SELECT * FROM menu_items WHERE id = $1', [ins.insertId]);
   menuChanged();
   return m;
 }));
@@ -441,9 +449,10 @@ api.patch('/admin/menu/:id', requireRole([...ROLES.manager, 'CHEF']), wrap(async
     throw new HttpError(409, `${f.name} is already on the menu`);
   }
   const cols = Object.keys(f);
-  const m = await db.one(
-    `UPDATE menu_items SET ${cols.map((c, i) => `${c} = $${i + 2}${c === 'options' ? '::jsonb' : ''}`).join(', ')} WHERE id = $1 AND NOT is_archived RETURNING *`,
+  const upd = await db.query(
+    `UPDATE menu_items SET ${cols.map((c, i) => `${c} = $${i + 2}`).join(', ')} WHERE id = $1 AND NOT is_archived`,
     [Number(req.params.id), ...cols.map((c) => f[c])]);
+  const m = upd.rowCount ? await db.one('SELECT * FROM menu_items WHERE id = $1', [Number(req.params.id)]) : null;
   if (!m) throw new HttpError(404, 'Item not found');
   menuChanged();
   return m;
@@ -466,7 +475,8 @@ api.delete('/admin/menu/:id/image', requireRole(ROLES.manager), wrap(async (req)
 
 // Remove from the menu. Archived, not deleted, so past orders and bills keep their item.
 api.delete('/admin/menu/:id', requireRole(ROLES.manager), wrap(async (req) => {
-  const m = await db.one('UPDATE menu_items SET is_archived = true, is_available = false WHERE id = $1 AND NOT is_archived RETURNING id, name', [Number(req.params.id)]);
+  const m = await db.one('SELECT id, name FROM menu_items WHERE id = $1 AND NOT is_archived', [Number(req.params.id)]);
+  if (m) await db.query('UPDATE menu_items SET is_archived = true, is_available = false WHERE id = $1', [m.id]);
   if (!m) throw new HttpError(404, 'Item not found');
   menuChanged();
   return m;

@@ -16,7 +16,8 @@ try {
   } else {
     const pin = pinArg === 'random' ? randomPin() : String(pinArg || '');
     if (!/^\d{4,8}$/.test(pin)) throw new Error('The PIN must be 4 to 8 digits (or the word random).');
-    const s = await db.one('UPDATE staff SET pin_hash = $2 WHERE lower(name) = lower($1) RETURNING name', [name, bcrypt.hashSync(pin, 10)]);
+    const s = await db.one('SELECT id, name FROM staff WHERE lower(name) = lower($1)', [name]);
+    if (s) await db.query('UPDATE staff SET pin_hash = $2 WHERE id = $1', [s.id, bcrypt.hashSync(pin, 10)]);
     if (!s) throw new Error(`No staff member called "${name}". Use --list to see the names.`);
     console.log(pinArg === 'random' ? `New PIN for ${s.name}: ${pin}` : `PIN changed for ${s.name}.`);
   }

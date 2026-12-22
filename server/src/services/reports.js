@@ -1,6 +1,6 @@
 // Sales, dish, staff and kitchen reports for a date range (dates in the restaurant's time zone).
 import { db } from '../db.js';
-import { HttpError, getSettings } from './common.js';
+import { HttpError, getSettings, tzOffsetMinutes } from './common.js';
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -10,43 +10,46 @@ export async function buildReport({ from, to }) {
   if ((new Date(to) - new Date(from)) / 86400000 > 370) throw new HttpError(400, 'Pick at most one year');
   const st = await getSettings();
   const tz = st.timezone || 'Asia/Kolkata';
-  const p = [from, to, tz];
+  // times are stored in UTC; $3 = minutes the restaurant's time zone is ahead of UTC
+  const p = [from, to, tzOffsetMinutes(tz)];
+  const local = (col) => `(${col} + INTERVAL $3 MINUTE)`;
   // a timestamp column falls in the range (local dates, both ends included)
-  const inRange = (col) => `(${col} AT TIME ZONE $3)::date BETWEEN $1::date AND $2::date`;
+  const inRange = (col) => `DATE(${local(col)}) BETWEEN $1 AND $2`;
+  const mins = (a, b) => `TIMESTAMPDIFF(SECOND, ${a}, ${b}) / 60`;
 
   const summary = await db.one(
-    `SELECT COUNT(*)::int AS bills,
-            COALESCE(SUM(total), 0)::float AS revenue,
-            COALESCE(SUM(subtotal), 0)::float AS food,
-            COALESCE(SUM(discount), 0)::float AS discounts,
-            COALESCE(SUM(tax), 0)::float AS tax,
-            COALESCE(AVG(total), 0)::float AS avg_bill
+    `SELECT COUNT(*) AS bills,
+            COALESCE(SUM(total), 0) AS revenue,
+            COALESCE(SUM(subtotal), 0) AS food,
+            COALESCE(SUM(discount), 0) AS discounts,
+            COALESCE(SUM(tax), 0) AS tax,
+            COALESCE(AVG(total), 0) AS avg_bill
      FROM bills WHERE status = 'PAID' AND ${inRange('paid_at')}`, p);
   const orderStats = await db.one(
-    `SELECT COUNT(*)::int AS orders,
-            COUNT(*) FILTER (WHERE status = 'CANCELLED')::int AS cancelled,
-            COUNT(*) FILTER (WHERE status = 'REJECTED')::int AS rejected,
-            COUNT(*) FILTER (WHERE cardinality(sla_alerted) > 0)::int AS late,
-            COALESCE(SUM((SELECT SUM(qty) FROM order_items oi WHERE oi.order_id = o.id)) FILTER (WHERE status = 'SERVED'), 0)::int AS items_sold
+    `SELECT COUNT(*) AS orders,
+            SUM(status = 'CANCELLED') AS cancelled,
+            SUM(status = 'REJECTED') AS rejected,
+            SUM(JSON_LENGTH(sla_alerted) > 0) AS late,
+            COALESCE(SUM(CASE WHEN status = 'SERVED' THEN (SELECT SUM(qty) FROM order_items oi WHERE oi.order_id = o.id) END), 0) AS items_sold
      FROM orders o WHERE ${inRange('created_at')}`, p);
   const payments = await db.many(
-    `SELECT COALESCE(payment_method, 'other') AS method, COUNT(*)::int AS bills, SUM(total)::float AS amount
+    `SELECT COALESCE(payment_method, 'other') AS method, COUNT(*) AS bills, SUM(total) AS amount
      FROM bills WHERE status = 'PAID' AND ${inRange('paid_at')} GROUP BY 1 ORDER BY amount DESC`, p);
   const days = await db.many(
-    `SELECT to_char((paid_at AT TIME ZONE $3)::date, 'YYYY-MM-DD') AS day, COUNT(*)::int AS bills, SUM(total)::float AS revenue
+    `SELECT DATE_FORMAT(${local('paid_at')}, '%Y-%m-%d') AS "day", COUNT(*) AS bills, SUM(total) AS revenue
      FROM bills WHERE status = 'PAID' AND ${inRange('paid_at')} GROUP BY 1 ORDER BY 1`, p);
   const hours = await db.many(
-    `SELECT EXTRACT(HOUR FROM created_at AT TIME ZONE $3)::int AS hour, COUNT(*)::int AS orders,
-            COALESCE(SUM(subtotal) FILTER (WHERE status = 'SERVED'), 0)::float AS sales
+    `SELECT HOUR(${local('created_at')}) AS "hour", COUNT(*) AS orders,
+            COALESCE(SUM(CASE WHEN status = 'SERVED' THEN subtotal END), 0) AS sales
      FROM orders WHERE ${inRange('created_at')} AND status NOT IN ('REJECTED', 'CANCELLED') GROUP BY 1 ORDER BY 1`, p);
   // every dish on the menu, so dishes nobody ordered show up at the bottom too
   const dishes = await db.many(
-    `SELECT m.id, m.name, c.name AS category, COALESCE(x.qty, 0)::int AS qty, COALESCE(x.sales, 0)::float AS sales,
+    `SELECT m.id, m.name, c.name AS category, COALESCE(x.qty, 0) AS qty, COALESCE(x.sales, 0) AS sales,
             x.avg_prep_min
      FROM menu_items m JOIN menu_categories c ON c.id = m.category_id
      LEFT JOIN (
        SELECT oi.menu_item_id, SUM(oi.qty) AS qty, SUM(oi.qty * oi.unit_price) AS sales,
-              ROUND(AVG(EXTRACT(EPOCH FROM (o.prepared_at - o.preparing_at)) / 60)::numeric, 1)::float AS avg_prep_min
+              ROUND(AVG(${mins('o.preparing_at', 'o.prepared_at')}), 1) AS avg_prep_min
        FROM order_items oi JOIN orders o ON o.id = oi.order_id
        WHERE o.status = 'SERVED' AND ${inRange('o.created_at')}
        GROUP BY oi.menu_item_id) x ON x.menu_item_id = m.id
@@ -54,27 +57,27 @@ export async function buildReport({ from, to }) {
      ORDER BY qty DESC, sales DESC, m.name`, p);
   const waiters = await db.many(
     `SELECT s.id, s.name,
-            COUNT(DISTINCT ts.id)::int AS tables,
-            COUNT(o.id) FILTER (WHERE o.status = 'SERVED')::int AS orders_served,
-            ROUND(AVG(EXTRACT(EPOCH FROM (o.accepted_at - o.created_at)) / 60)::numeric, 1)::float AS avg_confirm_min,
-            ROUND(AVG(EXTRACT(EPOCH FROM (o.served_at - o.ready_at)) / 60)::numeric, 1)::float AS avg_pickup_min,
-            COUNT(o.id) FILTER (WHERE cardinality(o.sla_alerted) > 0)::int AS late_orders,
+            COUNT(DISTINCT ts.id) AS "tables",
+            SUM(o.status = 'SERVED') AS orders_served,
+            ROUND(AVG(${mins('o.created_at', 'o.accepted_at')}), 1) AS avg_confirm_min,
+            ROUND(AVG(${mins('o.ready_at', 'o.served_at')}), 1) AS avg_pickup_min,
+            COALESCE(SUM(JSON_LENGTH(o.sla_alerted) > 0), 0) AS late_orders,
             (SELECT COALESCE(SUM(b.total), 0) FROM bills b JOIN table_sessions t2 ON t2.id = b.table_session_id
-              WHERE t2.waiter_id = s.id AND b.status = 'PAID' AND ${inRange('b.paid_at')})::float AS revenue,
-            (SELECT ROUND(AVG(f.stars)::numeric, 1) FROM feedback f WHERE f.waiter_id = s.id AND ${inRange('f.created_at')})::float AS rating
+              WHERE t2.waiter_id = s.id AND b.status = 'PAID' AND ${inRange('b.paid_at')}) AS revenue,
+            (SELECT ROUND(AVG(f.stars), 1) FROM feedback f WHERE f.waiter_id = s.id AND ${inRange('f.created_at')}) AS rating
      FROM staff s
      LEFT JOIN table_sessions ts ON ts.waiter_id = s.id AND ${inRange('ts.opened_at')}
      LEFT JOIN orders o ON o.table_session_id = ts.id
      WHERE s.role = 'WAITER'
-     GROUP BY s.id HAVING COUNT(DISTINCT ts.id) > 0 OR bool_or(s.is_active) ORDER BY revenue DESC, s.name`, p);
+     GROUP BY s.id HAVING COUNT(DISTINCT ts.id) > 0 OR MAX(s.is_active) ORDER BY revenue DESC, s.name`, p);
   const kitchen = await db.one(
-    `SELECT ROUND(AVG(EXTRACT(EPOCH FROM (prepared_at - preparing_at)) / 60)::numeric, 1)::float AS avg_prep_min,
-            ROUND(AVG(EXTRACT(EPOCH FROM (preparing_at - accepted_at)) / 60)::numeric, 1)::float AS avg_start_min,
-            COUNT(*) FILTER (WHERE 'PREPARING' = ANY(sla_alerted))::int AS late_in_kitchen
+    `SELECT ROUND(AVG(${mins('preparing_at', 'prepared_at')}), 1) AS avg_prep_min,
+            ROUND(AVG(${mins('accepted_at', 'preparing_at')}), 1) AS avg_start_min,
+            COALESCE(SUM(JSON_CONTAINS(sla_alerted, '"PREPARING"')), 0) AS late_in_kitchen
      FROM orders WHERE ${inRange('created_at')} AND prepared_at IS NOT NULL`, p);
   const ratings = await db.one(
-    `SELECT COUNT(*)::int AS count, ROUND(AVG(stars)::numeric, 1)::float AS avg,
-            COUNT(*) FILTER (WHERE stars <= 2)::int AS low
+    `SELECT COUNT(*) AS "count", ROUND(AVG(stars), 1) AS "avg",
+            COALESCE(SUM(stars <= 2), 0) AS low
      FROM feedback WHERE ${inRange('created_at')}`, p);
   const comments = await db.many(
     `SELECT f.stars, f.comment, f.table_no, f.created_at, s.name AS waiter_name

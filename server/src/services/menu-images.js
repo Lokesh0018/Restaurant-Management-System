@@ -20,22 +20,24 @@ export async function saveMenuImage(menuItemId, buf, { credit = null, sourceUrl 
   if (!mime) throw new HttpError(400, 'Only JPG, PNG or WebP photos are allowed');
   const item = await db.one('SELECT id FROM menu_items WHERE id = $1 AND NOT is_archived', [menuItemId]);
   if (!item) throw new HttpError(404, 'Menu item not found');
-  return db.one(
+  await db.query(
     `INSERT INTO menu_images(menu_item_id, mime, data, credit, source_url) VALUES ($1, $2, $3, $4, $5)
-     ON CONFLICT (menu_item_id) DO UPDATE SET mime = EXCLUDED.mime, data = EXCLUDED.data, credit = EXCLUDED.credit,
-       source_url = EXCLUDED.source_url, updated_at = now()
-     RETURNING menu_item_id, mime, octet_length(data) AS bytes, floor(extract(epoch FROM updated_at))::bigint AS image_v`,
+     ON DUPLICATE KEY UPDATE mime = VALUES(mime), data = VALUES(data), credit = VALUES(credit),
+       source_url = VALUES(source_url), updated_at = CURRENT_TIMESTAMP(6)`,
     [menuItemId, mime, buf, credit ? String(credit).slice(0, 300) : null, sourceUrl ? String(sourceUrl).slice(0, 500) : null],
   );
+  return db.one(
+    `SELECT menu_item_id, mime, LENGTH(data) AS bytes, FLOOR(UNIX_TIMESTAMP(updated_at)) AS image_v
+     FROM menu_images WHERE menu_item_id = $1`, [menuItemId]);
 }
 
 export async function deleteMenuImage(menuItemId) {
-  const r = await db.one('DELETE FROM menu_images WHERE menu_item_id = $1 RETURNING menu_item_id', [menuItemId]);
-  if (!r) throw new HttpError(404, 'This item has no photo');
-  return r;
+  const r = await db.query('DELETE FROM menu_images WHERE menu_item_id = $1', [menuItemId]);
+  if (!r.rowCount) throw new HttpError(404, 'This item has no photo');
+  return { menu_item_id: menuItemId };
 }
 
 export async function readMenuImage(menuItemId) {
-  const r = await db.one('SELECT mime, data, floor(extract(epoch FROM updated_at))::bigint AS v FROM menu_images WHERE menu_item_id = $1', [menuItemId]);
+  const r = await db.one('SELECT mime, data, FLOOR(UNIX_TIMESTAMP(updated_at)) AS v FROM menu_images WHERE menu_item_id = $1', [menuItemId]);
   return r && { mime: r.mime, data: Buffer.from(r.data), v: Number(r.v) };
 }

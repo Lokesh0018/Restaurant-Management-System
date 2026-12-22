@@ -56,9 +56,10 @@ if (!config.redisUrl) {
     await schedule('sla', { orderId: o.id, status: o.status }, due(from, min));
   }
   const acks = await db.many(
-    `SELECT DISTINCT ON (wa.table_session_id) wa.id, wa.assigned_at, wa.acknowledged_at, wa.timed_out_at, wa.reason
+    `SELECT wa.id, wa.assigned_at, wa.acknowledged_at, wa.timed_out_at, wa.reason
      FROM waiter_assignments wa JOIN table_sessions ts ON ts.id = wa.table_session_id
-     WHERE ts.closed_at IS NULL ORDER BY wa.table_session_id, wa.id DESC`);
+     WHERE ts.closed_at IS NULL
+       AND wa.id = (SELECT MAX(w2.id) FROM waiter_assignments w2 WHERE w2.table_session_id = wa.table_session_id)`);
   for (const a of acks) {
     if (a.acknowledged_at || a.timed_out_at || a.reason === 'manual') continue;
     await schedule('ackTimeout', { assignmentId: a.id }, due(a.assigned_at, s.ack_timeout_sec / 60));
@@ -71,7 +72,7 @@ server.listen(config.port, () => {
   console.log('  Kitchen display:   /kds      Waiter app: /waiter      Admin: /admin');
 });
 
-// graceful shutdown: close the database cleanly (keeps the embedded DB safe and order numbers in sequence)
+// graceful shutdown: close the database connections cleanly
 for (const sig of ['SIGINT', 'SIGTERM']) {
   process.on(sig, async () => {
     server.close();

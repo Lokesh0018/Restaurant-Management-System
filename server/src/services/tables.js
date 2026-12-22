@@ -43,7 +43,7 @@ export async function issueBill(sessionId, user) {
   const subtotal = round2(served.reduce((sum, o) => sum + Number(o.subtotal), 0));
   // the best offer running right now (category of each line decides category offers)
   const lines = await db.many(
-    `SELECT m.category_id AS "categoryId", (oi.unit_price * oi.qty)::float AS amount
+    `SELECT m.category_id AS categoryId, (oi.unit_price * oi.qty) AS amount
      FROM order_items oi JOIN orders o ON o.id = oi.order_id JOIN menu_items m ON m.id = oi.menu_item_id
      WHERE o.table_session_id = $1 AND o.status = 'SERVED'`, [sessionId]);
   const { discount, offer } = bestDiscount(await runningOffers(st), lines);
@@ -51,9 +51,10 @@ export async function issueBill(sessionId, user) {
   await db.tx(async (q) => {
     await q.query(
       `INSERT INTO bills(table_session_id, subtotal, tax, total, issued_by, discount, offer_text) VALUES ($1,$2,$3,$4,$5,$6,$7)
-       ON CONFLICT (table_session_id) DO UPDATE SET subtotal = $2, tax = $3, total = $4, issued_by = $5, issued_at = now(),
-         discount = $6, offer_text = $7
-       WHERE bills.status = 'ISSUED'`,
+       ON DUPLICATE KEY UPDATE subtotal = IF(status = 'ISSUED', $2, subtotal), tax = IF(status = 'ISSUED', $3, tax),
+         total = IF(status = 'ISSUED', $4, total), issued_by = IF(status = 'ISSUED', $5, issued_by),
+         issued_at = IF(status = 'ISSUED', CURRENT_TIMESTAMP(6), issued_at),
+         discount = IF(status = 'ISSUED', $6, discount), offer_text = IF(status = 'ISSUED', $7, offer_text)`,
       [sessionId, subtotal, tax, round2(subtotal - discount + tax), user.id, discount, offer ? offer.title : null]);
     await q.query(
       `UPDATE table_sessions SET status = 'BILL_REQUESTED', bill_requested_at = COALESCE(bill_requested_at, now())
@@ -144,14 +145,17 @@ export async function autoCloseIfNothingLeft(sessionId, actorId = null) {
     // lock the table row first, like placeOrder does, so a new order can't slip in while we close
     const t = (await q.query(
       `SELECT rt.id, rt.table_no FROM table_sessions ts JOIN restaurant_tables rt ON rt.id = ts.table_id
-       WHERE ts.id = $1 FOR UPDATE OF rt`, [sessionId])).rows[0];
+       WHERE ts.id = $1 FOR UPDATE`, [sessionId])).rows[0];
     if (!t) return null;
     const r = await q.query(
       `UPDATE table_sessions ts SET status = 'CLOSED', closed_at = now(), closed_by = $2
-       WHERE ts.id = $1 AND ts.closed_at IS NULL AND ${NOTHING_LEFT}
-       RETURNING ts.waiter_id,
-         EXISTS (SELECT 1 FROM orders o WHERE o.table_session_id = ts.id AND o.status = 'REJECTED') AS rejected`, [sessionId, actorId]);
-    return r.rows[0] ? { tableNo: t.table_no, waiterId: r.rows[0].waiter_id, rejected: r.rows[0].rejected } : null;
+       WHERE ts.id = $1 AND ts.closed_at IS NULL AND ${NOTHING_LEFT}`, [sessionId, actorId]);
+    if (!r.rowCount) return null;
+    const s = (await q.query(
+      `SELECT ts.waiter_id,
+         EXISTS (SELECT 1 FROM orders o WHERE o.table_session_id = ts.id AND o.status = 'REJECTED') AS rejected
+       FROM table_sessions ts WHERE ts.id = $1`, [sessionId])).rows[0];
+    return { tableNo: t.table_no, waiterId: s.waiter_id, rejected: !!s.rejected };
   });
   if (!closed) return false;
   const text = `Table ${closed.tableNo} closed automatically: all its orders were rejected or cancelled`;

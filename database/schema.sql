@@ -1,20 +1,12 @@
--- Restaurant Management System — PostgreSQL schema (PostgreSQL 13+, also runs on embedded PGlite)
+-- Restaurant Management System: MySQL schema (MySQL 8.0.16 or newer)
 -- 17 tables · QR ordering · waiter confirms orders · KDS statuses · auto waiter assignment · bill via QR
 -- The server runs this file once on an empty database (see server/src/db.js).
-
--- ---------- enums ----------
-CREATE TYPE order_status AS ENUM
-  ('PENDING','ACCEPTED','PREPARING','PREPARED','READY','SERVED','REJECTED','CANCELLED');
--- table "INACTIVE" = no open session for that table
-CREATE TYPE session_status AS ENUM ('OPENED','ACTIVE','BILL_REQUESTED','PAID','CLOSED');
-CREATE TYPE bill_status AS ENUM ('ISSUED','PAID');
-CREATE TYPE staff_role AS ENUM ('ADMIN','MANAGER','CHEF','EXPO','WAITER','CASHIER');
-CREATE TYPE assignment_reason AS ENUM ('auto','manual','reassign_timeout','reassign_clockout','clock_in');
+-- All times are stored in UTC. Booleans are TINYINT(1).
 
 -- ---------- settings (single row) ----------
 CREATE TABLE settings (
   id                      int PRIMARY KEY DEFAULT 1 CHECK (id = 1),
-  restaurant_name         text NOT NULL DEFAULT 'My Restaurant',
+  restaurant_name         varchar(100) NOT NULL DEFAULT 'My Restaurant',
   expo_enabled            boolean NOT NULL DEFAULT true,   -- false: PREPARED moves straight to READY
   sla_pending_min         int NOT NULL DEFAULT 2,          -- waiter hasn't confirmed
   sla_preparing_min       int NOT NULL DEFAULT 20,
@@ -23,158 +15,194 @@ CREATE TABLE settings (
   weight_active_orders    int NOT NULL DEFAULT 3,
   weight_ready_not_served int NOT NULL DEFAULT 2,
   weight_open_tables      int NOT NULL DEFAULT 1,
-  tax_percent             numeric(5,2) NOT NULL DEFAULT 5.00,
-  currency                text NOT NULL DEFAULT '₹'
+  tax_percent             decimal(5,2) NOT NULL DEFAULT 5.00,
+  currency                varchar(8) NOT NULL DEFAULT '₹',
+  -- restaurant details printed on the bill, UPI for paying from the phone, time zone for offers and reports
+  address                 varchar(200),
+  phone                   varchar(40),
+  gstin                   varchar(20),
+  fssai                   varchar(20),
+  upi_id                  varchar(256),
+  upi_name                varchar(100),
+  timezone                varchar(64) NOT NULL DEFAULT 'Asia/Kolkata'
 );
-INSERT INTO settings DEFAULT VALUES;
+INSERT INTO settings () VALUES ();
 
 -- ---------- staff & shifts ----------
 CREATE TABLE staff (
-  id          serial PRIMARY KEY,
-  name        text NOT NULL,
-  role        staff_role NOT NULL,
-  phone       text,
-  pin_hash    text NOT NULL,
+  id          int AUTO_INCREMENT PRIMARY KEY,
+  name        varchar(100) NOT NULL,
+  role        enum('ADMIN','MANAGER','CHEF','EXPO','WAITER','CASHIER') NOT NULL,
+  phone       varchar(40),
+  pin_hash    varchar(100) NOT NULL,
   is_active   boolean NOT NULL DEFAULT true,
-  created_at  timestamptz NOT NULL DEFAULT now()
+  created_at  datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)
 );
 
 CREATE TABLE shifts (
-  id            serial PRIMARY KEY,
-  staff_id      int NOT NULL REFERENCES staff(id),
-  clock_in_at   timestamptz NOT NULL DEFAULT now(),
-  clock_out_at  timestamptz,
-  on_break      boolean NOT NULL DEFAULT false
+  id            int AUTO_INCREMENT PRIMARY KEY,
+  staff_id      int NOT NULL,
+  clock_in_at   datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  clock_out_at  datetime(6),
+  on_break      boolean NOT NULL DEFAULT false,
+  -- 1 while the shift is open, NULL once closed: the unique key allows one open shift per staff member
+  open_flag     tinyint GENERATED ALWAYS AS (IF(clock_out_at IS NULL, 1, NULL)) STORED,
+  UNIQUE KEY one_open_shift_per_staff (staff_id, open_flag),
+  FOREIGN KEY (staff_id) REFERENCES staff(id)
 );
-CREATE UNIQUE INDEX one_open_shift_per_staff ON shifts(staff_id) WHERE clock_out_at IS NULL;
 
 -- ---------- floor ----------
 CREATE TABLE sections (
-  id     serial PRIMARY KEY,
-  name   text NOT NULL UNIQUE,     -- 'A', 'B', 'C'
-  color  text
+  id     int AUTO_INCREMENT PRIMARY KEY,
+  name   varchar(20) NOT NULL UNIQUE,     -- 'A', 'B', 'C'
+  color  varchar(20)
 );
 
 CREATE TABLE section_owners (
-  section_id  int NOT NULL REFERENCES sections(id) ON DELETE CASCADE,
-  staff_id    int NOT NULL REFERENCES staff(id),
-  PRIMARY KEY (section_id, staff_id)
+  section_id  int NOT NULL,
+  staff_id    int NOT NULL,
+  PRIMARY KEY (section_id, staff_id),
+  FOREIGN KEY (section_id) REFERENCES sections(id) ON DELETE CASCADE,
+  FOREIGN KEY (staff_id) REFERENCES staff(id)
 );
 
 CREATE TABLE restaurant_tables (
-  id          serial PRIMARY KEY,
+  id          int AUTO_INCREMENT PRIMARY KEY,
   table_no    int NOT NULL UNIQUE CHECK (table_no BETWEEN 1 AND 999),
-  section_id  int REFERENCES sections(id),
+  section_id  int,
   seats       int NOT NULL DEFAULT 4,
-  is_active   boolean NOT NULL DEFAULT true
+  is_active   boolean NOT NULL DEFAULT true,
+  FOREIGN KEY (section_id) REFERENCES sections(id)
 );
 
 -- one session = one group's visit: opened by the first QR order, closed by the waiter after payment
 CREATE TABLE table_sessions (
-  id                 uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  table_id           int NOT NULL REFERENCES restaurant_tables(id),
-  status             session_status NOT NULL DEFAULT 'OPENED',
-  waiter_id          int REFERENCES staff(id),          -- sticky waiter for the whole visit
-  opened_at          timestamptz NOT NULL DEFAULT now(),
-  activated_at       timestamptz,                        -- waiter confirmed first order
-  bill_requested_at  timestamptz,
-  paid_at            timestamptz,
-  closed_at          timestamptz,
-  closed_by          int REFERENCES staff(id)
+  id                 char(36) PRIMARY KEY DEFAULT (UUID()),
+  table_id           int NOT NULL,
+  status             enum('OPENED','ACTIVE','BILL_REQUESTED','PAID','CLOSED') NOT NULL DEFAULT 'OPENED',
+  waiter_id          int,                                -- sticky waiter for the whole visit
+  opened_at          datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  activated_at       datetime(6),                        -- waiter confirmed first order
+  bill_requested_at  datetime(6),
+  paid_at            datetime(6),
+  closed_at          datetime(6),
+  closed_by          int,
+  upi_claimed_at     datetime(6),                        -- guest says they paid by UPI; the waiter checks
+  -- 1 while the visit is open: one open session per table
+  open_flag          tinyint GENERATED ALWAYS AS (IF(closed_at IS NULL, 1, NULL)) STORED,
+  UNIQUE KEY one_open_session_per_table (table_id, open_flag),
+  FOREIGN KEY (table_id) REFERENCES restaurant_tables(id),
+  FOREIGN KEY (waiter_id) REFERENCES staff(id),
+  FOREIGN KEY (closed_by) REFERENCES staff(id)
 );
-CREATE UNIQUE INDEX one_open_session_per_table ON table_sessions(table_id) WHERE closed_at IS NULL;
 
 -- ---------- menu ----------
 CREATE TABLE menu_categories (
-  id         serial PRIMARY KEY,
-  name       text NOT NULL,
+  id         int AUTO_INCREMENT PRIMARY KEY,
+  name       varchar(60) NOT NULL,
   sort_order int NOT NULL DEFAULT 0
 );
 
 CREATE TABLE menu_items (
-  id            serial PRIMARY KEY,
-  category_id   int NOT NULL REFERENCES menu_categories(id),
-  name          text NOT NULL,
-  description   text,
-  price         numeric(10,2) NOT NULL CHECK (price >= 0),
+  id            int AUTO_INCREMENT PRIMARY KEY,
+  category_id   int NOT NULL,
+  name          varchar(100) NOT NULL,
+  description   varchar(300),
+  price         decimal(10,2) NOT NULL CHECK (price >= 0),
   is_veg        boolean NOT NULL DEFAULT true,
   prep_minutes  int NOT NULL DEFAULT 15,
-  station       text NOT NULL DEFAULT 'kitchen',
-  image_url     text,
+  station       varchar(20) NOT NULL DEFAULT 'kitchen',
+  image_url     varchar(500),
   is_available  boolean NOT NULL DEFAULT true,
-  is_archived   boolean NOT NULL DEFAULT false   -- removed from the menu; kept for old orders
+  is_archived   boolean NOT NULL DEFAULT false,   -- removed from the menu; kept for old orders
+  -- dish options: [{ "name": "Spice", "required": true, "multi": false, "choices": [{ "label": "Hot", "price": 0 }] }]
+  options       json NOT NULL DEFAULT (JSON_ARRAY()),
+  -- portions left today; NULL = no limit. Reaching 0 marks the dish sold out.
+  stock_left    int CHECK (stock_left IS NULL OR stock_left >= 0),
+  FOREIGN KEY (category_id) REFERENCES menu_categories(id)
 );
 
 -- Dish photos, stored in the database itself (no separate file storage to back up).
 -- One photo per menu item; updated_at doubles as the cache-busting version in image URLs.
 CREATE TABLE menu_images (
-  menu_item_id  int PRIMARY KEY REFERENCES menu_items(id) ON DELETE CASCADE,
-  mime          text NOT NULL CHECK (mime IN ('image/jpeg', 'image/png', 'image/webp')),
-  data          bytea NOT NULL,
-  credit        text,          -- photographer + licence for openly licensed photos, e.g. "Jamie (CC BY 2.0)"
-  source_url    text,          -- where the photo came from (licence page / original)
-  updated_at    timestamptz NOT NULL DEFAULT now()
+  menu_item_id  int PRIMARY KEY,
+  mime          varchar(20) NOT NULL CHECK (mime IN ('image/jpeg', 'image/png', 'image/webp')),
+  data          mediumblob NOT NULL,
+  credit        varchar(300),          -- photographer + licence for openly licensed photos
+  source_url    varchar(500),          -- where the photo came from (licence page / original)
+  updated_at    datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  FOREIGN KEY (menu_item_id) REFERENCES menu_items(id) ON DELETE CASCADE
 );
 
 -- ---------- orders ----------
-CREATE SEQUENCE order_no_seq START 1001;
-
 CREATE TABLE orders (
-  id               uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  order_no         int NOT NULL DEFAULT nextval('order_no_seq') UNIQUE,
-  table_session_id uuid NOT NULL REFERENCES table_sessions(id),
-  table_id         int NOT NULL REFERENCES restaurant_tables(id),
-  status           order_status NOT NULL DEFAULT 'PENDING',
-  customer_note    text,
-  subtotal         numeric(10,2) NOT NULL DEFAULT 0,
-  confirmed_by     int REFERENCES staff(id),           -- waiter who confirmed (PENDING -> ACCEPTED)
-  status_reason    text,
-  sla_alerted      text[] NOT NULL DEFAULT '{}',
-  created_at       timestamptz NOT NULL DEFAULT now(),
-  accepted_at      timestamptz,
-  preparing_at     timestamptz,
-  prepared_at      timestamptz,
-  ready_at         timestamptz,
-  served_at        timestamptz,
-  closed_at        timestamptz
-);
-CREATE INDEX orders_active_idx ON orders(status) WHERE status NOT IN ('SERVED','REJECTED','CANCELLED');
-CREATE INDEX orders_session_idx ON orders(table_session_id);
+  id               char(36) PRIMARY KEY DEFAULT (UUID()),
+  order_no         int NOT NULL AUTO_INCREMENT UNIQUE,   -- starts at 1001 (see AUTO_INCREMENT below)
+  table_session_id char(36) NOT NULL,
+  table_id         int NOT NULL,
+  status           enum('PENDING','ACCEPTED','PREPARING','PREPARED','READY','SERVED','REJECTED','CANCELLED') NOT NULL DEFAULT 'PENDING',
+  customer_note    varchar(300),
+  subtotal         decimal(10,2) NOT NULL DEFAULT 0,
+  confirmed_by     int,                                  -- waiter who confirmed (PENDING -> ACCEPTED)
+  status_reason    varchar(300),
+  sla_alerted      json NOT NULL DEFAULT (JSON_ARRAY()), -- statuses that already raised a "too slow" alert
+  created_at       datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  accepted_at      datetime(6),
+  preparing_at     datetime(6),
+  prepared_at      datetime(6),
+  ready_at         datetime(6),
+  served_at        datetime(6),
+  closed_at        datetime(6),
+  KEY orders_status_idx (status),
+  KEY orders_session_idx (table_session_id),
+  FOREIGN KEY (table_session_id) REFERENCES table_sessions(id),
+  FOREIGN KEY (table_id) REFERENCES restaurant_tables(id),
+  FOREIGN KEY (confirmed_by) REFERENCES staff(id)
+) AUTO_INCREMENT = 1001;
 
 CREATE TABLE order_items (
-  id            bigserial PRIMARY KEY,
-  order_id      uuid NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
-  menu_item_id  int NOT NULL REFERENCES menu_items(id),
-  name_snapshot text NOT NULL,
-  unit_price    numeric(10,2) NOT NULL,
+  id            bigint AUTO_INCREMENT PRIMARY KEY,
+  order_id      char(36) NOT NULL,
+  menu_item_id  int NOT NULL,
+  name_snapshot varchar(100) NOT NULL,
+  unit_price    decimal(10,2) NOT NULL,
   qty           int NOT NULL CHECK (qty > 0 AND qty <= 50),
-  note          text,
-  station       text NOT NULL DEFAULT 'kitchen',
+  note          varchar(200),
+  station       varchar(20) NOT NULL DEFAULT 'kitchen',
   is_done       boolean NOT NULL DEFAULT false,
-  done_at       timestamptz
+  done_at       datetime(6),
+  -- what the guest picked: [{ "group": "Spice", "label": "Hot", "price": 0 }]
+  options       json NOT NULL DEFAULT (JSON_ARRAY()),
+  FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
+  FOREIGN KEY (menu_item_id) REFERENCES menu_items(id)
 );
 
 -- ---------- status audit ----------
 CREATE TABLE order_status_history (
-  id          bigserial PRIMARY KEY,
-  order_id    uuid NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
-  from_status order_status,
-  to_status   order_status NOT NULL,
-  changed_by  int REFERENCES staff(id),       -- NULL = system / customer
-  changed_at  timestamptz NOT NULL DEFAULT now()
+  id          bigint AUTO_INCREMENT PRIMARY KEY,
+  order_id    char(36) NOT NULL,
+  from_status enum('PENDING','ACCEPTED','PREPARING','PREPARED','READY','SERVED','REJECTED','CANCELLED'),
+  to_status   enum('PENDING','ACCEPTED','PREPARING','PREPARED','READY','SERVED','REJECTED','CANCELLED') NOT NULL,
+  changed_by  int,                            -- NULL = system / customer
+  changed_at  datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
+  FOREIGN KEY (changed_by) REFERENCES staff(id)
 );
 
 -- ---------- waiter assignment (one per table visit, re-assignments add rows) ----------
 CREATE TABLE waiter_assignments (
-  id               bigserial PRIMARY KEY,
-  table_session_id uuid NOT NULL REFERENCES table_sessions(id) ON DELETE CASCADE,
-  waiter_id        int NOT NULL REFERENCES staff(id),
-  reason           assignment_reason NOT NULL,
-  score            numeric,
-  assigned_at      timestamptz NOT NULL DEFAULT now(),
-  acknowledged_at  timestamptz,
-  timed_out_at     timestamptz,
-  assigned_by      int REFERENCES staff(id)
+  id               bigint AUTO_INCREMENT PRIMARY KEY,
+  table_session_id char(36) NOT NULL,
+  waiter_id        int NOT NULL,
+  reason           enum('auto','manual','reassign_timeout','reassign_clockout','clock_in') NOT NULL,
+  score            decimal(10,2),
+  assigned_at      datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  acknowledged_at  datetime(6),
+  timed_out_at     datetime(6),
+  assigned_by      int,
+  FOREIGN KEY (table_session_id) REFERENCES table_sessions(id) ON DELETE CASCADE,
+  FOREIGN KEY (waiter_id) REFERENCES staff(id),
+  FOREIGN KEY (assigned_by) REFERENCES staff(id)
 );
 
 -- live load per on-shift waiter (used by the assignment engine)
@@ -182,10 +210,10 @@ CREATE VIEW waiter_load AS
 SELECT s.id AS waiter_id,
        s.name,
        (SELECT COUNT(*) FROM orders o JOIN table_sessions ts ON ts.id = o.table_session_id
-         WHERE ts.waiter_id = s.id AND o.status IN ('PENDING','ACCEPTED','PREPARING','PREPARED'))::int AS active_orders,
+         WHERE ts.waiter_id = s.id AND o.status IN ('PENDING','ACCEPTED','PREPARING','PREPARED')) AS active_orders,
        (SELECT COUNT(*) FROM orders o JOIN table_sessions ts ON ts.id = o.table_session_id
-         WHERE ts.waiter_id = s.id AND o.status = 'READY')::int AS ready_not_served,
-       (SELECT COUNT(*) FROM table_sessions ts WHERE ts.waiter_id = s.id AND ts.closed_at IS NULL)::int AS open_tables,
+         WHERE ts.waiter_id = s.id AND o.status = 'READY') AS ready_not_served,
+       (SELECT COUNT(*) FROM table_sessions ts WHERE ts.waiter_id = s.id AND ts.closed_at IS NULL) AS open_tables,
        (SELECT MAX(assigned_at) FROM waiter_assignments wa WHERE wa.waiter_id = s.id) AS last_assigned_at
 FROM staff s
 JOIN shifts sh ON sh.staff_id = s.id AND sh.clock_out_at IS NULL AND NOT sh.on_break
@@ -193,27 +221,61 @@ WHERE s.role = 'WAITER' AND s.is_active;
 
 -- ---------- billing ----------
 CREATE TABLE bills (
-  id               uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  bill_no          serial UNIQUE,
-  table_session_id uuid NOT NULL UNIQUE REFERENCES table_sessions(id),
-  status           bill_status NOT NULL DEFAULT 'ISSUED',
-  subtotal         numeric(10,2) NOT NULL,
-  tax              numeric(10,2) NOT NULL,
-  total            numeric(10,2) NOT NULL,
-  issued_by        int REFERENCES staff(id),
-  issued_at        timestamptz NOT NULL DEFAULT now(),
-  payment_method   text,                       -- cash / upi / card
-  payment_ref      text,
-  paid_at          timestamptz,
-  paid_recorded_by int REFERENCES staff(id)
+  id               char(36) PRIMARY KEY DEFAULT (UUID()),
+  bill_no          int NOT NULL AUTO_INCREMENT UNIQUE,
+  table_session_id char(36) NOT NULL UNIQUE,
+  status           enum('ISSUED','PAID') NOT NULL DEFAULT 'ISSUED',
+  subtotal         decimal(10,2) NOT NULL,
+  tax              decimal(10,2) NOT NULL,
+  total            decimal(10,2) NOT NULL,
+  discount         decimal(10,2) NOT NULL DEFAULT 0,
+  offer_text       varchar(100),
+  issued_by        int,
+  issued_at        datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  payment_method   varchar(20),                -- cash / upi / card
+  payment_ref      varchar(80),
+  paid_at          datetime(6),
+  paid_recorded_by int,
+  FOREIGN KEY (table_session_id) REFERENCES table_sessions(id),
+  FOREIGN KEY (issued_by) REFERENCES staff(id),
+  FOREIGN KEY (paid_recorded_by) REFERENCES staff(id)
+);
+
+-- ---------- offers (happy hour, % off a category, flat off over a bill amount) ----------
+CREATE TABLE offers (
+  id          int AUTO_INCREMENT PRIMARY KEY,
+  title       varchar(80) NOT NULL,
+  kind        varchar(10) NOT NULL CHECK (kind IN ('percent', 'flat')),
+  value       decimal(10,2) NOT NULL CHECK (value > 0),
+  category_id int,                                        -- NULL = whole bill
+  min_bill    decimal(10,2) NOT NULL DEFAULT 0,
+  days        json NOT NULL DEFAULT (JSON_ARRAY()),       -- 0 = Sunday … 6 = Saturday; empty = every day
+  start_time  time,                                       -- both NULL = all day
+  end_time    time,
+  is_active   boolean NOT NULL DEFAULT true,
+  created_at  datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  FOREIGN KEY (category_id) REFERENCES menu_categories(id) ON DELETE CASCADE
+);
+
+-- ---------- star rating + comment from the thank-you screen (one per visit) ----------
+CREATE TABLE feedback (
+  id               int AUTO_INCREMENT PRIMARY KEY,
+  table_session_id char(36) NOT NULL UNIQUE,
+  table_no         int NOT NULL,
+  waiter_id        int,
+  stars            int NOT NULL CHECK (stars BETWEEN 1 AND 5),
+  comment          varchar(500),
+  created_at       datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  FOREIGN KEY (table_session_id) REFERENCES table_sessions(id),
+  FOREIGN KEY (waiter_id) REFERENCES staff(id)
 );
 
 -- =====================================================================
 -- Status engine guard: only valid transitions + automatic timestamps + audit
 -- =====================================================================
 CREATE TABLE order_status_transitions (
-  from_status order_status NOT NULL,
-  to_status   order_status NOT NULL,
+  from_status enum('PENDING','ACCEPTED','PREPARING','PREPARED','READY','SERVED','REJECTED','CANCELLED') NOT NULL,
+  to_status   enum('PENDING','ACCEPTED','PREPARING','PREPARED','READY','SERVED','REJECTED','CANCELLED') NOT NULL,
   PRIMARY KEY (from_status, to_status)
 );
 INSERT INTO order_status_transitions VALUES
@@ -223,52 +285,42 @@ INSERT INTO order_status_transitions VALUES
   ('PREPARED','READY'),
   ('READY','SERVED');
 
-CREATE OR REPLACE FUNCTION enforce_order_status() RETURNS trigger AS $$
-BEGIN
-  IF NEW.status = OLD.status THEN
-    RETURN NEW;
-  END IF;
-
-  IF NOT EXISTS (SELECT 1 FROM order_status_transitions
-                 WHERE from_status = OLD.status AND to_status = NEW.status) THEN
-    RAISE EXCEPTION 'Invalid status transition % -> %', OLD.status, NEW.status
-      USING ERRCODE = 'check_violation';
-  END IF;
-
-  CASE NEW.status
-    WHEN 'ACCEPTED'  THEN NEW.accepted_at  := now();
-    WHEN 'PREPARING' THEN NEW.preparing_at := now();
-    WHEN 'PREPARED'  THEN NEW.prepared_at  := now();
-    WHEN 'READY'     THEN NEW.ready_at     := now();
-    WHEN 'SERVED'    THEN NEW.served_at    := now();
-    ELSE                  NEW.closed_at    := now();   -- REJECTED / CANCELLED
-  END CASE;
-
-  INSERT INTO order_status_history(order_id, from_status, to_status, changed_by)
-  VALUES (NEW.id, OLD.status, NEW.status, NULLIF(current_setting('app.staff_id', true), '')::int);
-
-  RETURN NEW;
-END $$ LANGUAGE plpgsql;
-
+-- @app_staff_id is set by the server (txAs in server/src/db.js) to the staff member making the change.
 CREATE TRIGGER trg_order_status
-BEFORE UPDATE OF status ON orders
-FOR EACH ROW EXECUTE FUNCTION enforce_order_status();
-
-CREATE OR REPLACE FUNCTION log_order_created() RETURNS trigger AS $$
+BEFORE UPDATE ON orders
+FOR EACH ROW
 BEGIN
-  INSERT INTO order_status_history(order_id, from_status, to_status) VALUES (NEW.id, NULL, NEW.status);
-  RETURN NEW;
-END $$ LANGUAGE plpgsql;
+  IF NEW.status <> OLD.status THEN
+    IF NOT EXISTS (SELECT 1 FROM order_status_transitions
+                   WHERE from_status = OLD.status AND to_status = NEW.status) THEN
+      SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Invalid order status transition';
+    END IF;
+
+    CASE NEW.status
+      WHEN 'ACCEPTED'  THEN SET NEW.accepted_at  = CURRENT_TIMESTAMP(6);
+      WHEN 'PREPARING' THEN SET NEW.preparing_at = CURRENT_TIMESTAMP(6);
+      WHEN 'PREPARED'  THEN SET NEW.prepared_at  = CURRENT_TIMESTAMP(6);
+      WHEN 'READY'     THEN SET NEW.ready_at     = CURRENT_TIMESTAMP(6);
+      WHEN 'SERVED'    THEN SET NEW.served_at    = CURRENT_TIMESTAMP(6);
+      ELSE                  SET NEW.closed_at    = CURRENT_TIMESTAMP(6);   -- REJECTED / CANCELLED
+    END CASE;
+
+    INSERT INTO order_status_history(order_id, from_status, to_status, changed_by)
+    VALUES (NEW.id, OLD.status, NEW.status, NULLIF(@app_staff_id, ''));
+  END IF;
+END;
 
 CREATE TRIGGER trg_order_created
 AFTER INSERT ON orders
-FOR EACH ROW EXECUTE FUNCTION log_order_created();
+FOR EACH ROW
+  INSERT INTO order_status_history(order_id, from_status, to_status) VALUES (NEW.id, NULL, NEW.status);
 
 -- =====================================================================
 -- Seed: 3 sections, 17 tables (menu + demo staff are seeded by the server)
 -- =====================================================================
 INSERT INTO sections(name, color) VALUES ('A','#2563eb'), ('B','#16a34a'), ('C','#ea580c');
 
-INSERT INTO restaurant_tables(table_no, section_id, seats)
-SELECT n, CASE WHEN n <= 6 THEN 1 WHEN n <= 12 THEN 2 ELSE 3 END, 4
-FROM generate_series(1, 17) AS n;
+INSERT INTO restaurant_tables(table_no, section_id, seats) VALUES
+  (1, 1, 4), (2, 1, 4), (3, 1, 4), (4, 1, 4), (5, 1, 4), (6, 1, 4),
+  (7, 2, 4), (8, 2, 4), (9, 2, 4), (10, 2, 4), (11, 2, 4), (12, 2, 4),
+  (13, 3, 4), (14, 3, 4), (15, 3, 4), (16, 3, 4), (17, 3, 4);

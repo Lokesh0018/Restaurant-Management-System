@@ -1,4 +1,5 @@
 // Order Service + Status Engine
+import crypto from 'node:crypto';
 import { db, txAs } from '../db.js';
 import { emit } from '../realtime.js';
 import { schedule, onJob } from '../scheduler.js';
@@ -22,7 +23,9 @@ export async function placeOrder(tableNo, { items, note }) {
     let session = (await q.query('SELECT * FROM table_sessions WHERE table_id = $1 AND closed_at IS NULL FOR UPDATE', [table.id])).rows[0];
     let opened = false;
     if (!session) {
-      session = (await q.query('INSERT INTO table_sessions(table_id) VALUES ($1) RETURNING *', [table.id])).rows[0];
+      const sid = crypto.randomUUID();
+      await q.query('INSERT INTO table_sessions(id, table_id) VALUES ($1, $2)', [sid, table.id]);
+      session = (await q.query('SELECT * FROM table_sessions WHERE id = $1', [sid])).rows[0];
       opened = true;
     } else if (!['OPENED', 'ACTIVE'].includes(session.status)) {
       throw new HttpError(409, 'The bill for this table is already requested. Please ask your waiter to add items.');
@@ -30,7 +33,7 @@ export async function placeOrder(tableNo, { items, note }) {
 
     const ids = [...new Set(items.map((i) => Number(i.menuItemId)))];
     // FOR UPDATE: two tables ordering the last portion at once can't both get it
-    const menu = (await q.query('SELECT * FROM menu_items WHERE id = ANY($1::int[]) ORDER BY id FOR UPDATE', [ids])).rows;
+    const menu = (await q.query('SELECT * FROM menu_items WHERE id IN ($1) ORDER BY id FOR UPDATE', [ids])).rows;
     const byId = new Map(menu.map((m) => [m.id, m]));
     let subtotal = 0;
     const lines = items.map((i) => {
@@ -58,17 +61,19 @@ export async function placeOrder(tableNo, { items, note }) {
     for (const [id, n] of wanted) {
       if (byId.get(id).stock_left == null) continue;
       await q.query(
-        `UPDATE menu_items SET stock_left = stock_left - $2, is_available = (stock_left - $2) > 0 WHERE id = $1`, [id, n]);
+        `UPDATE menu_items SET is_available = (stock_left - $2) > 0, stock_left = stock_left - $2 WHERE id = $1`, [id, n]);
       stockChanged = true;
     }
 
-    const order = (await q.query(
-      `INSERT INTO orders(table_session_id, table_id, customer_note, subtotal) VALUES ($1,$2,$3,$4) RETURNING id, order_no`,
-      [session.id, table.id, note ? String(note).slice(0, 300) : null, round2(subtotal)])).rows[0];
+    const orderId = crypto.randomUUID();
+    await q.query(
+      `INSERT INTO orders(id, table_session_id, table_id, customer_note, subtotal) VALUES ($1,$2,$3,$4,$5)`,
+      [orderId, session.id, table.id, note ? String(note).slice(0, 300) : null, round2(subtotal)]);
+    const order = (await q.query('SELECT id, order_no FROM orders WHERE id = $1', [orderId])).rows[0];
     for (const l of lines) {
       await q.query(
         `INSERT INTO order_items(order_id, menu_item_id, name_snapshot, unit_price, qty, note, station, options)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb)`, [order.id, l.m.id, l.m.name, l.unit, l.qty, l.note, l.m.station, JSON.stringify(l.picked)]);
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`, [order.id, l.m.id, l.m.name, l.unit, l.qty, l.note, l.m.station, JSON.stringify(l.picked)]);
     }
 
     let assignment = null;
@@ -136,9 +141,9 @@ export async function changeStatus(orderId, to, user, { reason, expectedFrom } =
       const cur = (await q.query('SELECT status FROM orders WHERE id = $1 FOR UPDATE', [orderId])).rows[0];
       if (cur.status !== before.status) throw new HttpError(409, `Order #${before.order_no} was just changed to ${cur.status}`);
       await q.query(
-        `UPDATE orders SET status = $2::order_status,
-           confirmed_by = CASE WHEN $2::order_status = 'ACCEPTED' THEN $3::int ELSE confirmed_by END,
-           status_reason = COALESCE($4::text, status_reason)
+        `UPDATE orders SET status = $2,
+           confirmed_by = CASE WHEN $2 = 'ACCEPTED' THEN $3 ELSE confirmed_by END,
+           status_reason = COALESCE($4, status_reason)
          WHERE id = $1`, [orderId, to, user?.id ?? null, reason ?? null]);
       if (to === 'PREPARED') {
         await q.query('UPDATE order_items SET is_done = true, done_at = COALESCE(done_at, now()) WHERE order_id = $1', [orderId]);
@@ -156,8 +161,8 @@ export async function changeStatus(orderId, to, user, { reason, expectedFrom } =
         // waiter's first confirmation opens the table as ACTIVE
         const r = await q.query(
           `UPDATE table_sessions SET status = 'ACTIVE', activated_at = now()
-           WHERE id = $1 AND status = 'OPENED' RETURNING id`, [before.table_session_id]);
-        activated = r.rows.length > 0;
+           WHERE id = $1 AND status = 'OPENED'`, [before.table_session_id]);
+        activated = r.rowCount > 0;
       }
     });
   } catch (e) {
@@ -181,10 +186,10 @@ export async function changeStatus(orderId, to, user, { reason, expectedFrom } =
 
 /** Chef ticks one item; when every item is ticked the order becomes PREPARED automatically. */
 export async function tickItem(itemId, done, user) {
-  const item = await db.one(
-    `UPDATE order_items SET is_done = $2::boolean, done_at = CASE WHEN $2::boolean THEN now() ELSE NULL END
-     WHERE id = $1 RETURNING order_id`, [itemId, !!done]);
+  const item = await db.one('SELECT order_id FROM order_items WHERE id = $1', [itemId]);
   if (!item) throw new HttpError(404, 'Item not found');
+  await db.query(
+    `UPDATE order_items SET is_done = $2, done_at = CASE WHEN $2 THEN now() ELSE NULL END WHERE id = $1`, [itemId, !!done]);
   const o = await orderById(item.order_id);
   if (o.status === 'PREPARING' && o.items.every((i) => i.isDone)) {
     return changeStatus(o.id, 'PREPARED', user);
@@ -211,7 +216,7 @@ export async function cancelByCustomer(tableNo, orderId) {
 onJob('sla', async ({ orderId, status }) => {
   const o = await orderById(orderId);
   if (!o || o.status !== status || o.sla_alerted.includes(status)) return;
-  await db.query('UPDATE orders SET sla_alerted = array_append(sla_alerted, $2) WHERE id = $1', [orderId, status]);
+  await db.query("UPDATE orders SET sla_alerted = JSON_ARRAY_APPEND(sla_alerted, '$', $2) WHERE id = $1", [orderId, status]);
   const text = {
     PENDING: `Table ${o.table_no} order #${o.order_no} is waiting for waiter confirmation`,
     PREPARING: `Table ${o.table_no} order #${o.order_no} is taking too long in the kitchen`,

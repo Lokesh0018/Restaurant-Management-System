@@ -110,7 +110,7 @@ export async function syncDemoMenu() {
   for (const [sort, [catName, items]] of DEMO_MENU.entries()) {
     let cat = await db.one('SELECT id FROM menu_categories WHERE lower(name) = lower($1)', [catName]);
     if (!cat) {
-      cat = await db.one('INSERT INTO menu_categories(name, sort_order) VALUES ($1, $2) RETURNING id', [catName, sort]);
+      cat = { id: (await db.query('INSERT INTO menu_categories(name, sort_order) VALUES ($1, $2)', [catName, sort])).insertId };
       categories++;
     } else {
       await db.query('UPDATE menu_categories SET sort_order = $2 WHERE id = $1', [cat.id, sort]);
@@ -120,7 +120,7 @@ export async function syncDemoMenu() {
       const existing = await db.one('SELECT id, description, options FROM menu_items WHERE lower(name) = lower($1) AND NOT is_archived', [name]);
       const opts = demoOptions(catName, name, price);
       if (existing && opts.length && !(existing.options || []).length) {
-        await db.query('UPDATE menu_items SET options = $2::jsonb WHERE id = $1', [existing.id, JSON.stringify(opts)]);
+        await db.query('UPDATE menu_items SET options = $2 WHERE id = $1', [existing.id, JSON.stringify(opts)]);
       }
       if (existing) {
         if (!existing.description) {
@@ -131,7 +131,7 @@ export async function syncDemoMenu() {
       }
       await db.query(
         `INSERT INTO menu_items(category_id, name, description, price, is_veg, prep_minutes, station, options)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb)`,
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
         [cat.id, name, description, price, isVeg, prep, station, JSON.stringify(demoOptions(catName, name, price))]);
       added++;
     }

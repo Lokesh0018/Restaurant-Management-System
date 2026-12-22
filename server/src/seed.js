@@ -33,8 +33,9 @@ export async function syncDemoStaff() {
     if (await db.one('SELECT 1 FROM staff WHERE lower(name) = lower($1)', [name])) continue;
     const pin = config.demoMode ? demoPin : randomPin();
     if (!config.demoMode) printed.push(`  ${name.padEnd(12)} ${pin}`);
-    const s = await db.one('INSERT INTO staff(name, role, pin_hash) VALUES ($1,$2,$3) RETURNING id',
+    const { insertId } = await db.query('INSERT INTO staff(name, role, pin_hash) VALUES ($1,$2,$3)',
       [name, role, bcrypt.hashSync(pin, 8)]);
+    const s = { id: insertId };
     for (const sec of sections) {
       await db.query('INSERT INTO section_owners(section_id, staff_id) SELECT id, $2 FROM sections WHERE name=$1', [sec, s.id]);
     }
@@ -49,7 +50,7 @@ export async function syncDemoStaff() {
 }
 
 export async function seedIfEmpty() {
-  const { n } = await db.one('SELECT COUNT(*)::int AS n FROM staff');
+  const { n } = await db.one('SELECT COUNT(*) AS n FROM staff');
   if (n > 0) return;
   console.log('[seed] adding demo menu and staff');
   await syncDemoMenu();

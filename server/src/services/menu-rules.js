@@ -60,10 +60,13 @@ export function pickOptions(menuItem, chosen) {
 
 /** Put portions back when an order that took them is cancelled or rejected. */
 export async function restoreStock(q, orderId) {
+  // MySQL applies SET left to right, so is_available is decided from the old stock_left first
   const r = await q.query(
-    `UPDATE menu_items m SET stock_left = m.stock_left + x.qty,
-        is_available = CASE WHEN m.stock_left = 0 AND NOT m.is_archived THEN true ELSE m.is_available END
-     FROM (SELECT menu_item_id, SUM(qty)::int AS qty FROM order_items WHERE order_id = $1 GROUP BY menu_item_id) x
-     WHERE m.id = x.menu_item_id AND m.stock_left IS NOT NULL RETURNING m.id`, [orderId]);
-  return r.rows.length > 0;
+    `UPDATE menu_items m
+     JOIN (SELECT menu_item_id, SUM(qty) AS qty FROM order_items WHERE order_id = $1 GROUP BY menu_item_id) x
+       ON x.menu_item_id = m.id
+     SET m.is_available = CASE WHEN m.stock_left = 0 AND NOT m.is_archived THEN true ELSE m.is_available END,
+         m.stock_left = m.stock_left + x.qty
+     WHERE m.stock_left IS NOT NULL`, [orderId]);
+  return r.rowCount > 0;
 }

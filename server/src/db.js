@@ -1,89 +1,124 @@
-// Database adapter: real PostgreSQL (DATABASE_URL) or embedded PostgreSQL (PGlite) for local use.
-// Both expose the same tiny API: query(text, params), tx(fn), exec(sql).
+// Database adapter for MySQL 8 (mysql2). Exposes a tiny API: query(text, params), tx(fn), exec(sql).
+//
+// Queries in this code base use numbered placeholders ($1, $2 …). They are turned into mysql2 "?"
+// placeholders here, so a number may be used more than once and an array value expands to a list,
+// e.g. "id IN ($1)" with [1, 2, 3] becomes "id IN (1, 2, 3)". Pass JSON column values as JSON strings.
+//
+// Every query result is { rows, rowCount, insertId }: rows for SELECT, rowCount = rows changed or found.
+// All times are stored in UTC (the session time zone is set to +00:00 on every connection).
 import fs from 'node:fs';
+import mysql from 'mysql2/promise';
 import { config } from './config.js';
 
-let impl;
+let pool;
+
+/** "$1 … $n" → "?" with the parameter list rebuilt in order of use. */
+function toMysql(text, params = []) {
+  const values = [];
+  const sql = text.replace(/\$(\d+)/g, (_, n) => {
+    const v = params[Number(n) - 1];
+    if (Array.isArray(v)) {
+      if (!v.length) return 'NULL'; // "x IN (NULL)" matches nothing
+      values.push(...v);
+      return v.map(() => '?').join(', ');
+    }
+    values.push(v === undefined ? null : v);
+    return '?';
+  });
+  return [sql, values];
+}
+
+function wrapResult(r) {
+  if (Array.isArray(r)) return { rows: r, rowCount: r.length };
+  return { rows: [], rowCount: r.affectedRows, insertId: r.insertId };
+}
+
+// The status trigger signals SQLSTATE 45000 for an invalid status change: report it as a check violation.
+function mapError(e) {
+  if (e && e.sqlState === '45000') e.code = '23514';
+  return e;
+}
+
+async function run(conn, text, params) {
+  const [sql, values] = toMysql(text, params);
+  try {
+    const [r] = await conn.query(sql, values);
+    return wrapResult(r);
+  } catch (e) {
+    throw mapError(e);
+  }
+}
+
+// TINYINT(1) columns come back as true / false (as they did with PostgreSQL booleans).
+function typeCast(field, next) {
+  if (field.type === 'TINY' && field.length === 1) {
+    const v = field.string();
+    return v === null ? null : v === '1';
+  }
+  return next();
+}
 
 export async function initDb() {
-  if (config.databaseUrl) {
-    const { default: pg } = await import('pg');
-    // return numeric/bigint as JS numbers (amounts are small)
-    pg.types.setTypeParser(1700, (v) => (v === null ? null : Number(v)));
-    pg.types.setTypeParser(20, (v) => (v === null ? null : Number(v)));
-    const pool = new pg.Pool({ connectionString: config.databaseUrl, max: 10 });
-    impl = {
-      kind: 'postgres',
-      query: (text, params) => pool.query(text, params),
-      exec: (sql) => pool.query(sql),
-      close: () => pool.end(),
-      async tx(fn) {
-        const client = await pool.connect();
-        try {
-          await client.query('BEGIN');
-          const out = await fn({ query: (t, p) => client.query(t, p) });
-          await client.query('COMMIT');
-          return out;
-        } catch (e) {
-          await client.query('ROLLBACK').catch(() => {});
-          throw e;
-        } finally {
-          client.release();
-        }
-      },
-    };
-  } else {
-    const { PGlite, types } = await import('@electric-sql/pglite');
-    fs.mkdirSync(config.dataDir, { recursive: true });
-    const parsers = { [types.NUMERIC]: (v) => (v === null ? null : Number(v)), [types.INT8]: (v) => Number(v) };
-    const pglite = new PGlite(config.dataDir, { parsers });
-    await pglite.waitReady;
-    impl = {
-      kind: 'pglite',
-      query: (text, params) => pglite.query(text, params),
-      exec: (sql) => pglite.exec(sql),
-      close: () => pglite.close(),
-      tx: (fn) => pglite.transaction((t) => fn({ query: (q, p) => t.query(q, p) })),
-    };
+  if (!config.databaseUrl) {
+    throw new Error('Set DATABASE_URL in .env, e.g. mysql://root:password@localhost:3306/restaurant');
   }
+  const url = new URL(config.databaseUrl);
+  const database = decodeURIComponent(url.pathname.replace(/^\//, '')) || 'restaurant';
+  const base = {
+    host: url.hostname, port: Number(url.port || 3306),
+    user: decodeURIComponent(url.username), password: decodeURIComponent(url.password),
+    charset: 'utf8mb4', timezone: 'Z', decimalNumbers: true, supportBigNumbers: true, typeCast,
+  };
 
-  const { rows } = await impl.query(`SELECT to_regclass('public.settings') AS t`);
-  if (!rows[0].t) {
+  // create the database on first run
+  const admin = await mysql.createConnection(base);
+  await admin.query(`CREATE DATABASE IF NOT EXISTS \`${database.replace(/`/g, '')}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci`);
+  await admin.end();
+
+  pool = mysql.createPool({ ...base, database, connectionLimit: 10, multipleStatements: true, dateStrings: false });
+  pool.pool.on('connection', (c) => c.query("SET time_zone = '+00:00'"));
+
+  const { rows } = await db.query(
+    "SELECT COUNT(*) AS n FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'settings'");
+  if (!rows[0].n) {
     console.log('[db] empty database → running database/schema.sql');
-    await impl.exec(fs.readFileSync(config.schemaFile, 'utf8'));
+    await pool.query(fs.readFileSync(config.schemaFile, 'utf8'));
   }
-  // upgrades for databases created by an older schema.sql
-  await impl.query('ALTER TABLE menu_items ADD COLUMN IF NOT EXISTS is_archived boolean NOT NULL DEFAULT false');
-  await impl.query(`CREATE TABLE IF NOT EXISTS menu_images (
-    menu_item_id int PRIMARY KEY REFERENCES menu_items(id) ON DELETE CASCADE,
-    mime text NOT NULL CHECK (mime IN ('image/jpeg', 'image/png', 'image/webp')),
-    data bytea NOT NULL,
-    updated_at timestamptz NOT NULL DEFAULT now())`);
-  await impl.query('ALTER TABLE menu_images ADD COLUMN IF NOT EXISTS credit text');
-  await impl.query('ALTER TABLE menu_images ADD COLUMN IF NOT EXISTS source_url text');
-  await impl.exec(fs.readFileSync(config.upgradesFile, 'utf8')); // options, stock, offers, feedback, UPI, bill details
-  console.log(`[db] connected (${impl.kind})`);
-  return impl;
+  console.log(`[db] connected (mysql ${url.hostname}:${base.port}/${database})`);
 }
 
 export const db = {
-  close: () => impl?.close(),
-  query: (t, p) => impl.query(t, p),
-  tx: (fn) => impl.tx(fn),
+  close: () => pool?.end(),
+  query: (t, p) => run(pool, t, p),
+  async tx(fn) {
+    const conn = await pool.getConnection();
+    try {
+      await conn.query('SET @app_staff_id = NULL');
+      await conn.beginTransaction();
+      const out = await fn({ query: (t, p) => run(conn, t, p) });
+      await conn.commit();
+      return out;
+    } catch (e) {
+      await conn.rollback().catch(() => {});
+      throw e;
+    } finally {
+      conn.release();
+    }
+  },
   async one(t, p) {
-    const { rows } = await impl.query(t, p);
+    const { rows } = await db.query(t, p);
     return rows[0] || null;
   },
   async many(t, p) {
-    const { rows } = await impl.query(t, p);
+    const { rows } = await db.query(t, p);
     return rows;
   },
 };
 
-// Run fn inside a transaction with app.staff_id set, so the status trigger records who did it.
+// Run fn inside a transaction with @app_staff_id set, so the status trigger records who did it.
 export function txAs(staffId, fn) {
   return db.tx(async (tx) => {
-    await tx.query(`SELECT set_config('app.staff_id', $1, true)`, [staffId ? String(staffId) : '']);
+    await tx.query('SET @app_staff_id = $1', [staffId ? String(staffId) : null]);
     return fn(tx);
   });
 }

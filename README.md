@@ -54,8 +54,7 @@ Every diagram is also available as an editable `.svg` in the same folder.
 | [docs/WORKFLOW.md](docs/WORKFLOW.md) | Step-by-step order flow, status rules, waiter assignment algorithm, edge cases |
 | [docs/API.md](docs/API.md) | REST endpoints and WebSocket events |
 | [docs/DATABASE.md](docs/DATABASE.md) | Data model (ER diagram) and table descriptions |
-| [docs/DEPLOY-HOSTINGER.md](docs/DEPLOY-HOSTINGER.md) | Going live on a Hostinger VPS: Docker, HTTPS, PINs, QR codes, backups, pgAdmin over SSH |
-| [database/schema.sql](database/schema.sql) | PostgreSQL schema with the 17 tables, 3 sections and status rules seeded |
+| [database/schema.sql](database/schema.sql) | MySQL schema with the 17 tables, 3 sections and status rules seeded |
 
 ## Applications
 
@@ -68,19 +67,15 @@ Every diagram is also available as an editable `.svg` in the same folder.
 
 ## Running it
 
-Needs Node.js 20 or newer and Docker Desktop (for PostgreSQL and Redis).
+Needs Node.js 20 or newer and MySQL 8.0.16 or newer (MySQL Workbench is handy for looking at the data).
 
-Start the databases first (Docker Desktop must be running):
+Put the MySQL login in `.env` (see `.env.example`):
 
-```powershell
-docker compose up -d
+```
+DATABASE_URL=mysql://root:password@localhost:3306/restaurant
 ```
 
-```powershell
-docker start my-redis
-```
-
-`docker compose` starts PostgreSQL 17 as container `rms-postgres` on port **5433** (5432 is taken by the PostgreSQL 18 installed on Windows), with its data in the Docker volume `rms-pgdata`. Redis is your existing `my-redis` container on 6379. Both restart with Docker Desktop.
+The server creates the `restaurant` database and its tables (`database/schema.sql`) on first start.
 
 Then the app:
 
@@ -134,27 +129,27 @@ npm run seed:demo
 **Cancel and reject always ask "Are you sure?"** (customer, waiter, kitchen and admin). The big button keeps the order; tapping outside the box keeps it too. Only the red "Yes, cancel" button cancels. Staff pick or type a reason; the kitchen must give one to reject.
 
 **Configuration** (`.env`, see `.env.example`):
-- `DATABASE_URL` + `POSTGRES_PASSWORD`: already set in `.env` for the Docker PostgreSQL (generated password, keep `.env` private). Clear `DATABASE_URL` to fall back to a built-in embedded PostgreSQL (PGlite) in `server/.data`, with no Docker needed.
-- `REDIS_URL`: turns on BullMQ delayed jobs (SLA alerts, 60 s acknowledge) and the Socket.IO Redis adapter. On this PC `.env` points to the Docker container `my-redis` (`redis://localhost:6379`), so keep that container running (`docker start my-redis`). Leave it empty and timers and events run inside the one server process instead.
+- `DATABASE_URL`: the MySQL connection, e.g. `mysql://root:password@localhost:3306/restaurant`. All times are stored in UTC; reports and "today" use the time zone in Admin settings (default Asia/Kolkata).
+- `REDIS_URL` (optional): turns on BullMQ delayed jobs (SLA alerts, 60 s acknowledge) and the Socket.IO Redis adapter. Leave it empty and timers and events run inside the one server process instead.
 - `PUBLIC_URL`: the address printed in the QR codes. Use the PC's Wi-Fi IP (e.g. `http://192.168.1.20:4000`) so phones on the same Wi-Fi can open them.
 - `JWT_SECRET`, `QR_SECRET`: generated random values are in `.env`. Changing `QR_SECRET` makes printed QR codes stop working.
 
-**Look at the database:** `docker exec -it rms-postgres psql -U rms -d restaurant`
+**Look at the database:** MySQL Workbench → connection `localhost:3306`, user `root` → schema `restaurant`. The status history (`order_status_history`) is written by the trigger `trg_order_status`.
 
 **Development** (hot reload): `npm run dev:server` and `npm run dev:web` in two terminals, then open http://localhost:5173.
 
 ## Going live
 
-`deploy/` runs the whole system on one VPS with Docker: the app, PostgreSQL, Redis and Caddy (automatic HTTPS). Step-by-step for Hostinger: [docs/DEPLOY-HOSTINGER.md](docs/DEPLOY-HOSTINGER.md).
+Run it on any server with Node.js and MySQL: set `NODE_ENV=production`, `DATABASE_URL`, `PUBLIC_URL` (your https address), `JWT_SECRET` and `QR_SECRET` in `.env`, then `npm install`, `npm run build` and `npm start`. Put an HTTPS reverse proxy (e.g. nginx) in front and set `TRUST_PROXY=1`.
 
-On a live install (`DEMO_MODE=false`, the default in production) staff get **random PINs printed once in the log** instead of 9999 / 1111 / 2001–2006, the home page shows no PINs, and 5 wrong PINs lock a login for 15 minutes. Change a PIN with `npm run set-pin -- "Manager" 482913` (on the server: `docker compose exec app node server/src/set-pin.js "Manager" 482913`).
+On a live install (`DEMO_MODE=false`, the default in production) staff get **random PINs printed once in the log** instead of 9999 / 1111 / 2001–2006, the home page shows no PINs, and 5 wrong PINs lock a login for 15 minutes. Change a PIN with `npm run set-pin -- "Manager" 482913`.
 
 ## Project layout
 
 ```
 server/src/
   index.js            HTTP server, static web, timer re-arm on start
-  db.js               PostgreSQL (pg) or embedded PGlite, same API
+  db.js               MySQL (mysql2) connection, $1-style placeholders, transactions
   realtime.js         Socket.IO gateway, rooms: kitchen, waiter:{id}, table:{n}, admin
   scheduler.js        delayed jobs (BullMQ with Redis, in-process otherwise)
   auth.js             staff JWT + PIN, signed table QR keys
@@ -164,9 +159,7 @@ server/src/
   services/tables.js      Table sessions + billing (bill, payment, close)
 web/src/pages/        Customer.jsx, Kitchen.jsx, Waiter.jsx, Admin.jsx
 server/src/set-pin.js change a staff PIN from the command line
-Dockerfile            production image (builds the web screens, runs the server)
-deploy/               VPS stack: docker-compose.yml, Caddyfile, .env.example, backup/restore/update scripts
-database/schema.sql   schema, status transition guard, 17 tables
+database/schema.sql   MySQL schema, status transition trigger, 17 tables
 ```
 
 ## Extras

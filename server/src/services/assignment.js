@@ -11,7 +11,6 @@ import { schedule, onJob } from '../scheduler.js';
 import { getSettings, broadcastTable } from './common.js';
 
 const MAX_AUTO_REASSIGN = 2;
-const ROTATION_LOCK = 731100; // advisory lock key: one table is handed out at a time
 
 /**
  * The rotation for a section, next waiter first. Every on-shift waiter is listed;
@@ -32,7 +31,7 @@ export async function rotationFor(q, sectionId, exclude = []) {
 /** Inside a transaction: the next waiter in turn for a table in this section (or null if nobody is on shift). */
 export async function pickWaiter(q, sectionId, exclude = []) {
   // held until commit, so two tables opened at the same moment never get the same waiter
-  await q.query('SELECT pg_advisory_xact_lock($1)', [ROTATION_LOCK]);
+  await q.query('SELECT id FROM settings WHERE id = 1 FOR UPDATE');
   const { order } = await rotationFor(q, sectionId, exclude);
   return order[0] ? { ...order[0], score: null } : null;
 }
@@ -40,10 +39,10 @@ export async function pickWaiter(q, sectionId, exclude = []) {
 /** Inside a transaction: set the session's waiter and log the assignment. Returns assignment id. */
 export async function assignInTx(q, sessionId, waiterId, reason, score = null, by = null) {
   await q.query('UPDATE table_sessions SET waiter_id = $2 WHERE id = $1', [sessionId, waiterId]);
-  const { rows } = await q.query(
+  const { insertId } = await q.query(
     `INSERT INTO waiter_assignments(table_session_id, waiter_id, reason, score, assigned_by)
-     VALUES ($1,$2,$3,$4,$5) RETURNING id`, [sessionId, waiterId, reason, score, by]);
-  return rows[0].id;
+     VALUES ($1,$2,$3,$4,$5)`, [sessionId, waiterId, reason, score, by]);
+  return insertId;
 }
 
 /** After commit: notify the waiter and start the acknowledge timer. */
@@ -76,7 +75,7 @@ onJob('ackTimeout', async ({ assignmentId }) => {
     await q.query('UPDATE waiter_assignments SET timed_out_at = now() WHERE id = $1', [assignmentId]);
     // stop after 2 automatic hand-overs so a table never ping-pongs between waiters; the manager decides
     const { rows } = await q.query(
-      'SELECT COUNT(*)::int AS n FROM waiter_assignments WHERE table_session_id = $1 AND timed_out_at IS NOT NULL',
+      'SELECT COUNT(*) AS n FROM waiter_assignments WHERE table_session_id = $1 AND timed_out_at IS NOT NULL',
       [a.table_session_id]);
     if (rows[0].n > MAX_AUTO_REASSIGN) return { capped: true };
     const next = await pickWaiter(q, a.section_id, [a.waiter_id]);
