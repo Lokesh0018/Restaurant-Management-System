@@ -14,15 +14,15 @@ function Letters({ text, from = 0, step = 55 }) {
 function Bowl() {
   return (
     <svg className="ty-bowl" viewBox="0 0 80 64" aria-hidden="true">
-      <g className="ty-steam" fill="none" stroke="#c9b6ff" strokeWidth="3" strokeLinecap="round">
+      <g className="ty-steam" fill="none" stroke="#8fb0ff" strokeWidth="3" strokeLinecap="round">
         <path d="M28 14c-4-4 4-6 0-11" /><path d="M40 14c-4-4 4-6 0-11" /><path d="M52 14c-4-4 4-6 0-11" />
       </g>
-      <path d="M8 30h64a32 26 0 0 1-64 0Z" fill="#f9c6dd" stroke="#3a2f55" strokeWidth="2.5" />
-      <path d="M8 30h64" stroke="#3a2f55" strokeWidth="2.5" />
-      <ellipse cx="40" cy="29" rx="31" ry="4" fill="#fde68a" stroke="#3a2f55" strokeWidth="2" />
-      <circle cx="31" cy="41" r="2.6" fill="#3a2f55" /><circle cx="49" cy="41" r="2.6" fill="#3a2f55" />
-      <path d="M36 46q4 4 8 0" fill="none" stroke="#3a2f55" strokeWidth="2.2" strokeLinecap="round" />
-      <circle cx="26" cy="46" r="3" fill="#f472b6" opacity=".55" /><circle cx="54" cy="46" r="3" fill="#f472b6" opacity=".55" />
+      <path d="M8 30h64a32 26 0 0 1-64 0Z" fill="#ffe8a3" stroke="#13287a" strokeWidth="2.5" />
+      <path d="M8 30h64" stroke="#13287a" strokeWidth="2.5" />
+      <ellipse cx="40" cy="29" rx="31" ry="4" fill="#fde68a" stroke="#13287a" strokeWidth="2" />
+      <circle cx="31" cy="41" r="2.6" fill="#13287a" /><circle cx="49" cy="41" r="2.6" fill="#13287a" />
+      <path d="M36 46q4 4 8 0" fill="none" stroke="#13287a" strokeWidth="2.2" strokeLinecap="round" />
+      <circle cx="26" cy="46" r="3" fill="#e0a526" opacity=".55" /><circle cx="54" cy="46" r="3" fill="#e0a526" opacity=".55" />
     </svg>
   );
 }
@@ -50,9 +50,9 @@ export default function ThankYou({ restaurantName, tableNo, k, t = en, onNewOrde
         <div className="ty-win ty-soon ty-pop" style={{ '--d': '2050ms' }}>see you soon<span className="ty-dots"><i>.</i><i>.</i><i>.</i></span></div>
 
         {[
-          ['8%', '30%', 'plus', 2200, '#fde68a'], ['88%', '22%', 'plus', 2350, '#c9b6ff'], ['92%', '66%', 'dot', 2450, '#f9a8d4'],
-          ['4%', '70%', 'dot', 2300, '#c9b6ff'], ['20%', '86%', 'plus', 2550, '#f9a8d4'], ['74%', '90%', 'dot', 2650, '#fde68a'],
-          ['60%', '8%', 'dot', 2500, '#f9a8d4'], ['30%', '6%', 'plus', 2700, '#c9b6ff'],
+          ['8%', '30%', 'plus', 2200, '#fde68a'], ['88%', '22%', 'plus', 2350, '#8fb0ff'], ['92%', '66%', 'dot', 2450, '#f2c14e'],
+          ['4%', '70%', 'dot', 2300, '#8fb0ff'], ['20%', '86%', 'plus', 2550, '#f2c14e'], ['74%', '90%', 'dot', 2650, '#fde68a'],
+          ['60%', '8%', 'dot', 2500, '#f2c14e'], ['30%', '6%', 'plus', 2700, '#8fb0ff'],
         ].map(([x, y, kind, d, c], i) => (
           <span key={i} className={`ty-spark ty-${kind}`} style={{ left: x, top: y, '--d': `${d}ms`, '--c': c }} />
         ))}

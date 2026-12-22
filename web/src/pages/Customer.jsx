@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import { api, useSocket, useToasts, money, clock, ORDER_STEPS, menuImageUrl } from '../lib.js';
 import { StatusPill, TablePill, Toasts, ItemsList, ConfirmDialog } from '../components.jsx';
-import { Icon } from '../icons.jsx';
+import { Icon, Brand } from '../icons.jsx';
 import { useLang, LANGS } from '../i18n.js';
 import ThankYou from '../ThankYou.jsx';
 
@@ -235,7 +235,8 @@ export default function Customer({ tableNo, k }) {
       <header className="cust-head" ref={headRef}>
         <div>
           <div className="muted small">{t('welcome')}</div>
-          <h1 className="brand">{info.restaurantName || 'Our restaurant'}</h1>
+          <h1 className="sr-only">{info.restaurantName || 'Our restaurant'}</h1>
+          <Brand name={info.restaurantName} tagline={info.tagline} className="brand-sm" />
         </div>
         <div className="right">
           <div className="row gap head-row">
@@ -620,6 +621,7 @@ export function BillView({ bill, orders, cur, taxPercent, details = {}, restaura
       <article className="receipt" aria-label={`Bill ${bill.bill_no}`}>
         <header className="rc-head">
           <h2>{name || 'Our restaurant'}</h2>
+          {details.tagline && <p className="rc-addr">{details.tagline}</p>}
           {details.address && <p className="rc-addr">{details.address}</p>}
           {details.phone && <p className="rc-addr">Phone: {details.phone}</p>}
           {(details.fssai || details.gstin) && (

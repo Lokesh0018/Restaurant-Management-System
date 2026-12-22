@@ -9,7 +9,7 @@
     "dev": "node --watch src/index.js",
     "seed:menu": "node src/seed-menu.js",
     "seed:demo": "node src/seed-menu.js",
-    "set-pin": "node src/set-pin.js",
+    "set-password": "node src/set-password.js",
     "import-photos": "node src/import-menu-photos.js"
   },
   "dependencies": {

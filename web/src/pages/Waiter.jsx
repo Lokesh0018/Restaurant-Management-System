@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState, useRef } from 'react';
-import { api, useSocket, useStaffAuth, useToasts, useNow, elapsed, clock, money, chime } from '../lib.js';
+import { api, useInfo, useSocket, useStaffAuth, useToasts, useNow, elapsed, clock, money, chime } from '../lib.js';
 import { StaffLogin, Toasts, SoundButton, StatusPill, TablePill, ItemsList, ConfirmDialog } from '../components.jsx';
 import { BillView } from './Customer.jsx';
-import { Icon, Logo } from '../icons.jsx';
+import { Icon, Brand } from '../icons.jsx';
 
 export default function Waiter() {
   const { auth, login, logout } = useStaffAuth('waiter');
+  const info = useInfo();
   const [board, setBoard] = useState({ onShift: false, sessions: [], currency: '₹', taxPercent: 0 });
   const { toasts, push, dismiss } = useToasts();
   const [ask, setAsk] = useState(null); // open "are you sure?" dialog
@@ -63,7 +64,9 @@ export default function Waiter() {
     <div className="waiter">
       <header className="w-head">
         <div>
-          <strong className="w-name"><Logo size={28} />{auth.user.name}</strong>
+          <h1 className="sr-only">{info.restaurantName} Waiter app</h1>
+          <Brand name={info.restaurantName} className="head-brand" />
+          <span className="w-name"><Icon name="user" size={15} />{auth.user.name}</span>
           {!connected && <span className="live-pill off">{'Offline'}</span>}
         </div>
         <div className="row gap">

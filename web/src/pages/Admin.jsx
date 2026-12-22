@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api, useSocket, useStaffAuth, useToasts, useNow, elapsed, money, clock, menuImageUrl, shrinkImage, uploadMenuImage, TABLE_LABEL } from '../lib.js';
-import { Icon, Logo } from '../icons.jsx';
+import { api, useInfo, useSocket, useStaffAuth, useToasts, useNow, elapsed, money, clock, menuImageUrl, shrinkImage, uploadMenuImage, TABLE_LABEL } from '../lib.js';
+import { Icon, Brand } from '../icons.jsx';
 import { StaffLogin, Toasts, StatusPill, TablePill, ItemsList, ConfirmDialog } from '../components.jsx';
 import { SettingsTab, OffersTab, ReportsTab, OptionsEditor } from './AdminExtras.jsx';
 
 export default function Admin() {
   const { auth, login, logout } = useStaffAuth('admin');
+  const info = useInfo();
   const [tab, setTab] = useState('floor');
   const [data, setData] = useState(null);
   const [selected, setSelected] = useState(null);
@@ -58,7 +59,11 @@ export default function Admin() {
   return (
     <div className="admin">
       <header className="a-head">
-        <h1 className="brand-title"><Logo size={40} />Admin</h1>
+        <div className="head-id">
+          <h1 className="sr-only">{info.restaurantName} Admin</h1>
+          <Brand name={info.restaurantName} className="head-brand" />
+          <span className="portal-tag"><Icon name="dashboard" size={14} />Admin</span>
+        </div>
         <nav className="tabs">
           {[['floor', 'Floor'], ['waiters', 'Waiters'], ['menu', 'Menu'], ['offers', 'Offers'], ['reports', 'Reports'], ['settings', 'Settings'], ['qr', 'QR codes']].map(([k, l]) => (
             <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>

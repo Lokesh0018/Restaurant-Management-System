@@ -28,8 +28,8 @@ export function SoundButton() {
   );
 }
 
-// Staff login lives in CodeLogin.jsx (code boxes + digit globe).
-export { StaffLogin } from './CodeLogin.jsx';
+// Staff login (email + password, the same form on every portal) lives in StaffLogin.jsx.
+export { StaffLogin } from './StaffLogin.jsx';
 
 export function ItemsList({ items, tickable, onTick }) {
   return (

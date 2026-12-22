@@ -6,7 +6,7 @@
 -- ---------- settings (single row) ----------
 CREATE TABLE settings (
   id                      int PRIMARY KEY DEFAULT 1 CHECK (id = 1),
-  restaurant_name         varchar(100) NOT NULL DEFAULT 'My Restaurant',
+  restaurant_name         varchar(100) NOT NULL DEFAULT 'Euphoria Fine Dine',
   expo_enabled            boolean NOT NULL DEFAULT true,   -- false: PREPARED moves straight to READY
   sla_pending_min         int NOT NULL DEFAULT 2,          -- waiter hasn't confirmed
   sla_preparing_min       int NOT NULL DEFAULT 20,
@@ -17,6 +17,7 @@ CREATE TABLE settings (
   weight_open_tables      int NOT NULL DEFAULT 1,
   tax_percent             decimal(5,2) NOT NULL DEFAULT 5.00,
   currency                varchar(8) NOT NULL DEFAULT '₹',
+  tagline                 varchar(150) DEFAULT 'Multicuisine Restaurant · Indian · Chinese · Tandoori · Biryani',
   -- restaurant details printed on the bill, UPI for paying from the phone, time zone for offers and reports
   address                 varchar(200),
   phone                   varchar(40),
@@ -33,8 +34,9 @@ CREATE TABLE staff (
   id          int AUTO_INCREMENT PRIMARY KEY,
   name        varchar(100) NOT NULL,
   role        enum('ADMIN','MANAGER','CHEF','EXPO','WAITER','CASHIER') NOT NULL,
+  email       varchar(190) UNIQUE,         -- login (stored lower-case)
   phone       varchar(40),
-  pin_hash    varchar(100) NOT NULL,
+  password_hash varchar(100) NOT NULL,     -- bcrypt
   is_active   boolean NOT NULL DEFAULT true,
   created_at  datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)
 );

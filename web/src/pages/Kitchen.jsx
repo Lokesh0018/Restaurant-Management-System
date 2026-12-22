@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, useRef } from 'react';
-import { api, useSocket, useStaffAuth, useToasts, useNow, elapsed, minutesSince, statusSince, chime } from '../lib.js';
+import { api, useInfo, useSocket, useStaffAuth, useToasts, useNow, elapsed, minutesSince, statusSince, chime } from '../lib.js';
 import { StaffLogin, Toasts, SoundButton, ItemsList, ConfirmDialog } from '../components.jsx';
-import { Icon, Logo } from '../icons.jsx';
+import { Icon, Brand } from '../icons.jsx';
 import { printTicket, StockPanel } from './KitchenExtras.jsx';
 
 const COLUMNS = [
@@ -15,6 +15,7 @@ const LATE_MIN = { PENDING: 2, PREPARING: 20, READY: 3 };
 
 export default function Kitchen() {
   const { auth, login, logout } = useStaffAuth('kds');
+  const info = useInfo();
   const [orders, setOrders] = useState([]);
   const { toasts, push, dismiss } = useToasts();
   const [ask, setAsk] = useState(null); // open "are you sure?" dialog
@@ -79,13 +80,17 @@ export default function Kitchen() {
     }
   }
 
-  if (!auth) return <StaffLogin title="Kitchen Display" icon="chef" roles={['CHEF', 'EXPO', 'MANAGER', 'ADMIN']} onLogin={login} dark />;
+  if (!auth) return <StaffLogin title="Kitchen Display" icon="chef" roles={['CHEF', 'EXPO', 'MANAGER', 'ADMIN']} onLogin={login} />;
 
   const active = orders.filter((o) => o.status !== 'PENDING').length;
   return (
     <div className="kds">
       <header className="kds-head">
-        <h1 className="brand-title"><Logo size={34} />Kitchen</h1>
+        <div className="head-id">
+          <h1 className="sr-only">{info.restaurantName} Kitchen</h1>
+          <Brand name={info.restaurantName} className="head-brand" />
+          <span className="portal-tag"><Icon name="chef" size={14} />Kitchen</span>
+        </div>
         <span className="muted">{orders.length} orders · {active} confirmed</span>
         {!connected && <span className="live-pill off">{'Reconnecting…'}</span>}
         <div className="grow" />

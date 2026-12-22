@@ -5,13 +5,14 @@ import { api, money } from '../lib.js';
 
 // ---------------------------------------------------------------- settings
 const SETTINGS = [
-  ['restaurantName', 'Restaurant name', 'e.g. Spice Garden', 60],
+  ['restaurantName', 'Restaurant name', 'e.g. Euphoria Fine Dine', 60],
+  ['tagline', 'Tagline (under the name)', 'e.g. Multicuisine Restaurant', 150],
   ['address', 'Address (printed on the bill)', 'e.g. 12 MG Road, Bengaluru 560001', 200],
   ['phone', 'Phone (printed on the bill)', 'e.g. 98765 43210', 40],
   ['gstin', 'GSTIN', '15 letters and digits', 15],
   ['fssai', 'FSSAI licence no.', '14 digits', 14],
-  ['upiId', 'UPI ID for payments', 'e.g. spicegarden@okhdfcbank', 80],
-  ['upiName', 'Name shown in the UPI app', 'e.g. Spice Garden', 60],
+  ['upiId', 'UPI ID for payments', 'e.g. euphoria@okhdfcbank', 80],
+  ['upiName', 'Name shown in the UPI app', 'e.g. Euphoria Fine Dine', 60],
 ];
 
 export function SettingsTab({ token, push }) {
@@ -36,8 +37,8 @@ export function SettingsTab({ token, push }) {
       <h2>Restaurant details</h2>
       <p className="muted small">These appear at the top of every bill. Leave a field empty to hide it.</p>
       <div className="form-2">
-        {SETTINGS.slice(0, 5).map(([k, label, ph, max]) => (
-          <label key={k} className={k === 'address' ? 'span-2' : ''}>{label}
+        {SETTINGS.slice(0, 6).map(([k, label, ph, max]) => (
+          <label key={k} className={k === 'address' || k === 'tagline' ? 'span-2' : ''}>{label}
             <input value={f[k] ?? ''} placeholder={ph} maxLength={max} required={k === 'restaurantName'}
               onChange={(e) => setF((x) => ({ ...x, [k]: e.target.value }))} />
           </label>
@@ -52,7 +53,7 @@ export function SettingsTab({ token, push }) {
         no payment gateway and no fees. Your waiter still checks the money arrived before marking the bill paid.
       </p>
       <div className="form-2">
-        {SETTINGS.slice(5).map(([k, label, ph, max]) => (
+        {SETTINGS.slice(6).map(([k, label, ph, max]) => (
           <label key={k}>{label}
             <input value={f[k] ?? ''} placeholder={ph} maxLength={max} onChange={(e) => setF((x) => ({ ...x, [k]: e.target.value }))} />
           </label>

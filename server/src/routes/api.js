@@ -33,7 +33,7 @@ function rateLimit(req, res, next) {
 api.get('/public/info', wrap(async () => {
   const s = await getSettings();
   return {
-    restaurantName: s.restaurant_name, currency: s.currency, taxPercent: Number(s.tax_percent), demo: config.demoMode,
+    restaurantName: s.restaurant_name, tagline: s.tagline, currency: s.currency, taxPercent: Number(s.tax_percent), demo: config.demoMode,
     address: s.address, phone: s.phone, gstin: s.gstin, fssai: s.fssai, upi: !!s.upi_id,
   };
 }));
@@ -131,10 +131,8 @@ api.post('/public/tables/:no/orders/:id/cancel', requireTable, wrap(async (req) 
 }));
 
 // ================= staff auth =================
-api.get('/auth/staff', wrap(() => db.many(`SELECT id, name, role FROM staff WHERE is_active ORDER BY role, name`)));
-
-// Wrong-PIN limits, so a PIN can't be guessed by trying them all:
-// 5 wrong tries for one staff member, or 20 from one device / network, lock for 15 minutes.
+// Wrong-password limits, so a password can't be guessed by trying many:
+// 5 wrong tries for one email, or 20 from one device / network, lock for 15 minutes.
 const LOCK_MS = 15 * 60000;
 const failures = new Map(); // key -> { n, until, first }
 function lockedFor(key) {
@@ -155,16 +153,18 @@ function failed(key, max) {
 }
 
 api.post('/auth/login', wrap(async (req) => {
-  const { staffId, pin } = req.body || {};
-  const keys = [[`staff:${Number(staffId)}`, 5], [`ip:${req.ip}`, 20]];
+  const email = String(req.body?.email || '').trim().toLowerCase().slice(0, 190);
+  const password = String(req.body?.password || '');
+  if (!email || !password) throw new HttpError(400, 'Enter your email and password');
+  const keys = [[`email:${email}`, 5], [`ip:${req.ip}`, 20]];
   const wait = Math.max(...keys.map(([key]) => lockedFor(key)));
-  if (wait) throw new HttpError(429, `Too many wrong PINs. Try again in ${Math.ceil(wait / 60000)} min.`);
-  const s = await db.one('SELECT * FROM staff WHERE id = $1 AND is_active', [Number(staffId)]);
-  if (!s || !bcrypt.compareSync(String(pin || ''), s.pin_hash)) {
+  if (wait) throw new HttpError(429, `Too many wrong passwords. Try again in ${Math.ceil(wait / 60000)} min.`);
+  const s = await db.one('SELECT * FROM staff WHERE email = $1 AND is_active', [email]);
+  if (!s || !bcrypt.compareSync(password, s.password_hash || '')) {
     for (const [key, max] of keys) failed(key, max);
-    throw new HttpError(401, 'Wrong PIN');
+    throw new HttpError(401, 'Wrong email or password');
   }
-  failures.delete(`staff:${s.id}`);
+  failures.delete(`email:${email}`);
   return { token: signStaff(s), user: { id: s.id, name: s.name, role: s.role } };
 }));
 
@@ -187,7 +187,7 @@ api.get('/waiter/board', requireRole(ROLES.waiter), wrap(async (req) => {
   const shift = await db.one('SELECT * FROM shifts WHERE staff_id = $1 AND clock_out_at IS NULL', [req.user.id]);
   const st = await getSettings();
   return { onShift: !!shift, sessions, currency: st.currency, taxPercent: Number(st.tax_percent), restaurantName: st.restaurant_name,
-    details: { restaurantName: st.restaurant_name, address: st.address, phone: st.phone, gstin: st.gstin, fssai: st.fssai } };
+    details: { restaurantName: st.restaurant_name, tagline: st.tagline, address: st.address, phone: st.phone, gstin: st.gstin, fssai: st.fssai } };
 }));
 
 api.post('/orders/:id/confirm', requireRole(ROLES.waiter), wrap((req) =>
@@ -289,7 +289,7 @@ api.post('/admin/staff/:id/clock-in', requireRole(ROLES.manager), wrap((req) => 
 api.post('/admin/staff/:id/clock-out', requireRole(ROLES.manager), wrap((req) => clockOut(Number(req.params.id))));
 
 // ---- restaurant settings (details on the bill, UPI, tax) ----
-const SETTING_FIELDS = { restaurantName: 'restaurant_name', address: 'address', phone: 'phone', gstin: 'gstin', fssai: 'fssai',
+const SETTING_FIELDS = { restaurantName: 'restaurant_name', tagline: 'tagline', address: 'address', phone: 'phone', gstin: 'gstin', fssai: 'fssai',
   upiId: 'upi_id', upiName: 'upi_name', taxPercent: 'tax_percent' };
 api.get('/admin/settings', requireRole(ROLES.manager), wrap(async () => {
   const s = await getSettings();
@@ -299,7 +299,7 @@ api.put('/admin/settings', requireRole(ROLES.manager), wrap(async (req) => {
   const b = req.body || {};
   const v = {};
   const text = (k, max) => { if (b[k] !== undefined) v[SETTING_FIELDS[k]] = String(b[k] || '').trim().slice(0, max) || null; };
-  text('address', 200); text('phone', 40); text('gstin', 20); text('fssai', 20); text('upiId', 80); text('upiName', 60);
+  text('tagline', 150); text('address', 200); text('phone', 40); text('gstin', 20); text('fssai', 20); text('upiId', 80); text('upiName', 60);
   if (b.restaurantName !== undefined) {
     const n = String(b.restaurantName).trim();
     if (n.length < 2 || n.length > 60) throw new HttpError(400, 'Restaurant name must be 2 to 60 characters');

@@ -87,14 +87,13 @@ npm start
 
 Open http://localhost:4000. On first start the server creates the database, the 17 tables in 3 sections, a demo menu and these demo staff logins:
 
-| Login | Role | PIN |
+| Email | Password | Opens |
 |---|---|---|
-| Manager | Admin dashboard | 9999 |
-| Chef | Kitchen display | 1111 |
-| Waiter W1 / W2 / W3 | Waiter app (sections A / B / C) | 2001 / 2002 / 2003 |
-| Waiter W4 / W5 / W6 | Waiter app (sections A / B / C) | 2004 / 2005 / 2006 |
+| admin@gmail.com | Admin@123 | Admin dashboard, Kitchen display and Waiter app |
+| chef@gmail.com | Chef@123 | Kitchen display |
+| waiter1@gmail.com … waiter6@gmail.com | Waiter@123 | Waiter app (W1/W4 section A, W2/W5 B, W3/W6 C) |
 
-The demo menu has 59 items in 8 categories (starters, soups, mains, rice & biryani, Chinese, breads, drinks, desserts), with descriptions and veg / non-veg marks. Every table's QR page shows the same menu. Change the PINs (`server/src/seed.js`) before real use.
+The demo menu has 59 items in 8 categories (starters, soups, mains, rice & biryani, Chinese, breads, drinks, desserts), with descriptions and veg / non-veg marks. Every table's QR page shows the same menu. Change the passwords (`npm run set-password -- <email> <new password>`) before real use.
 
 **Managing the menu:** Admin → **Menu** → **+ Add food item** (name, category or a new category, price, veg / non-veg, description, kitchen or bar, prep time). Each item also has **Edit**, **Remove**, and an **Available / Sold out** switch, which the chef can use too. Changes show on customers' phones straight away.
 
@@ -102,7 +101,7 @@ The demo menu has 59 items in 8 categories (starters, soups, mains, rice & birya
 
 **Look and feel:** every page uses the slate + teal admin theme (colours in `web/src/styles.css`), the Inter font and Lucide icons, both bundled with the app (no outside font or icon servers). Animations are short and switch off when a phone or PC asks for reduced motion.
 
-**Staff login:** pick your name, then type your staff code (the PIN) into the code boxes under a turning globe of digits. On a demo install the screen lists the demo codes; it logs in by itself once 4 digits are typed. A wrong code shakes the boxes and clears them. No email is used anywhere.
+**Staff login:** every portal (Admin, Kitchen, Waiter) uses the same sign-in form: email and password. A portal only accepts the roles it is for (the Admin account opens all three). On a demo install the form lists the demo logins. 5 wrong passwords for one email lock it for 15 minutes.
 
 **Thank-you screen:** when the bill is paid and the table closes, the guest's phone shows an animated "Thank you for visiting!" screen. To preview it, open a closed table's QR link with `&thanks` added to the end.
 
@@ -142,7 +141,7 @@ npm run seed:demo
 
 Run it on any server with Node.js and MySQL: set `NODE_ENV=production`, `DATABASE_URL`, `PUBLIC_URL` (your https address), `JWT_SECRET` and `QR_SECRET` in `.env`, then `npm install`, `npm run build` and `npm start`. Put an HTTPS reverse proxy (e.g. nginx) in front and set `TRUST_PROXY=1`.
 
-On a live install (`DEMO_MODE=false`, the default in production) staff get **random PINs printed once in the log** instead of 9999 / 1111 / 2001–2006, the home page shows no PINs, and 5 wrong PINs lock a login for 15 minutes. Change a PIN with `npm run set-pin -- "Manager" 482913`.
+On a live install (`DEMO_MODE=false`, the default in production) staff get **random passwords printed once in the log** instead of the demo passwords, and the login form shows no hints. Change a password with `npm run set-password -- admin@gmail.com <new password>`.
 
 ## Project layout
 
@@ -152,13 +151,13 @@ server/src/
   db.js               MySQL (mysql2) connection, $1-style placeholders, transactions
   realtime.js         Socket.IO gateway, rooms: kitchen, waiter:{id}, table:{n}, admin
   scheduler.js        delayed jobs (BullMQ with Redis, in-process otherwise)
-  auth.js             staff JWT + PIN, signed table QR keys
+  auth.js             staff JWT (email + password login), signed table QR keys
   routes/api.js       REST API
   services/orders.js      Order service + Status engine + SLA alerts
   services/assignment.js  Waiter assignment engine (round robin per section; 60 s acknowledge)
   services/tables.js      Table sessions + billing (bill, payment, close)
 web/src/pages/        Customer.jsx, Kitchen.jsx, Waiter.jsx, Admin.jsx
-server/src/set-pin.js change a staff PIN from the command line
+server/src/set-password.js change a staff password from the command line
 database/schema.sql   MySQL schema, status transition trigger, 17 tables
 ```
 

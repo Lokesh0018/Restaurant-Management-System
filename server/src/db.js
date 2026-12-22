@@ -84,6 +84,20 @@ export async function initDb() {
     console.log('[db] empty database → running database/schema.sql');
     await pool.query(fs.readFileSync(config.schemaFile, 'utf8'));
   }
+  // databases made before email login: add staff.email, rename pin_hash → password_hash
+  const { rows: hasEmail } = await db.query(
+    "SELECT COUNT(*) AS n FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'staff' AND column_name = 'email'");
+  if (!hasEmail[0].n) {
+    console.log('[db] upgrading staff table for email + password login');
+    await pool.query('ALTER TABLE staff ADD COLUMN email varchar(190) UNIQUE AFTER name, RENAME COLUMN pin_hash TO password_hash');
+  }
+  // databases made before the tagline setting
+  const { rows: hasTag } = await db.query(
+    "SELECT COUNT(*) AS n FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'settings' AND column_name = 'tagline'");
+  if (!hasTag[0].n) {
+    await pool.query("ALTER TABLE settings ADD COLUMN tagline varchar(150) DEFAULT 'Multicuisine Restaurant · Indian · Chinese · Tandoori · Biryani' AFTER currency");
+    await pool.query("UPDATE settings SET tagline = 'Multicuisine Restaurant · Indian · Chinese · Tandoori · Biryani' WHERE id = 1");
+  }
   console.log(`[db] connected (mysql ${url.hostname}:${base.port}/${database})`);
 }
 

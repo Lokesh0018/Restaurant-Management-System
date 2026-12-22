@@ -217,3 +217,16 @@ export function useToasts() {
   const dismiss = useCallback((id) => setToasts((t) => t.filter((x) => x.id !== id)), []);
   return { toasts, push, dismiss };
 }
+
+// Restaurant name and tagline for headers (fetched once per page load, shared by every screen).
+let infoPromise = null;
+export function useInfo() {
+  const [info, setInfo] = useState({});
+  useEffect(() => {
+    infoPromise = infoPromise || api('/public/info').catch(() => ({}));
+    let alive = true;
+    infoPromise.then((i) => { if (alive) setInfo(i); });
+    return () => { alive = false; };
+  }, []);
+  return info;
+}

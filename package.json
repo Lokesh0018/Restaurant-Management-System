@@ -14,7 +14,7 @@
     "dev:web": "npm run dev -w web",
     "seed:menu": "npm run seed:menu -w server",
     "seed:demo": "npm run seed:demo -w server",
-    "set-pin": "npm run set-pin -w server --",
+    "set-password": "npm run set-password -w server --",
     "import-photos": "npm run import-photos -w server --"
   }
 }
