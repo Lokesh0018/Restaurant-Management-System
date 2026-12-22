@@ -2,6 +2,10 @@
 // Settings (bill details, UPI, tax), Offers, Reports, and the dish options editor used in the menu form.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, money } from '../lib.js';
+import {
+  Icon, StatTile, AreaChart, ColumnChart, PaymentMix, TableView, CellBar, Empty,
+  fillDays, fillHours, ymd, shortDay, longDay, hourLabel, tickMoney, plural, pctText, initials,
+} from './AdminCharts.jsx';
 
 // ---------------------------------------------------------------- settings
 const SETTINGS = [
@@ -220,7 +224,6 @@ export function OptionsEditor({ value, onChange, cur }) {
 }
 
 // ---------------------------------------------------------------- reports
-const ymd = (d) => d.toLocaleDateString('en-CA'); // YYYY-MM-DD in this device's time zone
 function rangeFor(kind) {
   const end = new Date();
   const start = new Date();
@@ -247,108 +250,119 @@ export function ReportsTab({ token, push, cur }) {
   const pick = (k) => { setRange(k); setDates(rangeFor(k)); };
   const m = (n) => money(n, cur);
   const s = r?.summary;
-  const hours = useMemo(() => {
-    if (!r) return [];
-    const by = new Map(r.hours.map((h) => [h.hour, h]));
-    const used = r.hours.map((h) => h.hour);
-    const lo = used.length ? Math.min(...used, 11) : 11;
-    const hi = used.length ? Math.max(...used, 23) : 23;
-    return Array.from({ length: hi - lo + 1 }, (_, i) => by.get(lo + i) || { hour: lo + i, orders: 0, sales: 0 });
-  }, [r]);
-  // every day of the range, including days with no sales (max ~62 bars, longer ranges show only days with sales)
-  const days = useMemo(() => {
-    if (!r) return [];
-    const by = new Map(r.days.map((d) => [d.day, d]));
-    const out = [];
-    for (let d = new Date(`${r.from}T00:00`); ymd(d) <= r.to && out.length < 62; d.setDate(d.getDate() + 1)) {
-      const k = ymd(d);
-      out.push(by.get(k) || { day: k, bills: 0, revenue: 0 });
-    }
-    return out.length >= 62 ? r.days : out;
-  }, [r]);
+  const hours = useMemo(() => fillHours(r), [r]);
+  const days = useMemo(() => fillDays(r), [r]);
   const sold = r ? r.dishes.filter((d) => d.qty > 0) : [];
   const slow = r ? [...r.dishes].sort((a, b) => a.qty - b.qty || a.name.localeCompare(b.name)).slice(0, 8) : [];
+  const maxSold = Math.max(1, ...sold.map((d) => Number(d.qty)));
+  const maxStaff = r ? Math.max(1, ...r.waiters.map((w) => Number(w.revenue))) : 1;
+  const peak = hours.reduce((b, h) => (h.orders > (b?.orders ?? 0) ? h : b), null);
+  const dayAvg = days.length ? days.reduce((a, d) => a + d.revenue, 0) / days.length : 0;
+  const today = ymd(new Date());
+  const rangeText = r && (r.from === r.to ? longDay(r.from) : `${longDay(r.from)} – ${longDay(r.to)}`);
 
   return (
     <div className="reports">
-      <div className="row between gap wrap report-bar">
-        <div className="chips">
-          {RANGES.map(([k, l]) => <button key={k} type="button" className={`chip ${range === k ? 'on' : ''}`} onClick={() => pick(k)}>{l}</button>)}
+      <div className="report-bar">
+        <div className="seg-tabs" role="group" aria-label="Report period">
+          {RANGES.map(([k, l]) => <button key={k} type="button" className={range === k ? 'on' : ''} aria-pressed={range === k} onClick={() => pick(k)}>{l}</button>)}
         </div>
-        <div className="row gap wrap">
+        <div className="report-dates">
           <label className="small date-in">From<input type="date" value={dates.from} max={dates.to} onChange={(e) => { setRange(''); setDates((d) => ({ ...d, from: e.target.value })); }} /></label>
           <label className="small date-in">To<input type="date" value={dates.to} min={dates.from} onChange={(e) => { setRange(''); setDates((d) => ({ ...d, to: e.target.value })); }} /></label>
-          <button className="btn btn-primary" disabled={!r} onClick={() => downloadExcel(r)}>Download for Excel</button>
         </div>
+        <div className="grow" />
+        <button className="btn btn-primary" disabled={!r} onClick={() => downloadExcel(r)}><Icon name="download" size={18} />Download for Excel</button>
       </div>
-      {!r && <p className="muted pad">{loading ? 'Loading…' : 'No data'}</p>}
+      {!r && (loading ? <div className="admin-loading" aria-busy="true"><span className="skel skel-kpis" /><span className="skel skel-chart" /></div> : <p className="muted pad">No data</p>)}
       {r && (
-        <div className={`report-body ${loading ? 'dim' : ''}`}>
-          <div className="stats report-stats">
-            <div className="stat"><b>{m(s.revenue)}</b><span>revenue (paid bills)</span></div>
-            <div className="stat"><b className="accent">{s.bills}</b><span>bills · avg {m(s.avg_bill)}</span></div>
-            <div className="stat"><b className="accent">{s.orders}</b><span>orders · {s.items_sold} dishes served</span></div>
-            <div className="stat"><b>{m(s.discounts)}</b><span>given as offers</span></div>
-            <div className="stat"><b className="accent">{r.ratings.count ? `${r.ratings.avg}★` : '–'}</b><span>{r.ratings.count} rating{r.ratings.count === 1 ? '' : 's'}{r.ratings.low ? ` · ${r.ratings.low} low` : ''}</span></div>
+        <div className={`report-body ${loading ? 'dim' : ''}`} aria-busy={loading}>
+          <p className="report-range"><Icon name="calendar" size={16} />{rangeText}</p>
+          <div className="kpis">
+            <StatTile icon="rupee" label="Revenue" value={m(s.revenue)} tone="gold" sub="from paid bills" spark={days.length > 2 ? days.map((d) => d.revenue) : null} />
+            <StatTile icon="bill" label="Paid bills" value={s.bills} sub={`average ${m(Math.round(s.avg_bill))}`} />
+            <StatTile icon="receipt" label="Orders" value={s.orders} sub={`${plural(s.items_sold, 'dish', 'dishes')} served`} />
+            <StatTile icon="tag" label="Given as offers" value={m(s.discounts)} sub={Number(s.food) ? `${pctText(s.discounts / s.food)} of food sales` : 'no food sales'} />
+            <StatTile icon="star" label="Guest rating" value={r.ratings.count ? <>{r.ratings.avg}<small>★</small></> : '–'}
+              sub={`${plural(r.ratings.count, 'rating')}${r.ratings.low ? ` · ${r.ratings.low} low` : ''}`} />
           </div>
 
           <div className="report-grid">
-            <section className="card">
-              <h3>{days.length > 1 ? 'Revenue by day' : 'Revenue'}</h3>
-              {days.length > 1
-                ? <BarChart rows={days.map((d) => ({ key: d.day, label: shortDay(d.day), value: d.revenue, tip: `${m(d.revenue)} · ${d.bills} bill${d.bills === 1 ? '' : 's'}`, title: longDay(d.day) }))} fmt={m} />
-                : <div className="hero-num">{m(s.revenue)}<span className="muted small"> from {s.bills} bill{s.bills === 1 ? '' : 's'}</span></div>}
+            <section className="card wide">
+              <header className="ov-card-head">
+                <div>
+                  <h3>{days.length > 1 ? 'Revenue by day' : 'Revenue'}</h3>
+                  <p className="muted small">{days.length > 1 ? `Paid bills per day · daily average ${m(Math.round(dayAvg))}` : 'Paid bills'}</p>
+                </div>
+              </header>
+              {days.length > 1 ? (
+                <>
+                  <AreaChart name="Revenue by day" fmt={m} tickFmt={tickMoney(cur, Math.max(...days.map((d) => d.revenue)))}
+                    partialLast={r.to >= today} refLine={{ label: 'Daily avg', value: Math.round(dayAvg) }}
+                    rows={days.map((d) => ({ key: d.day, label: shortDay(d.day), value: d.revenue, title: d.day === today ? 'Today, so far' : longDay(d.day), extra: plural(d.bills, 'paid bill') }))} />
+                  <TableView caption="Revenue by day" cols={[{ label: 'Date' }, { label: 'Paid bills', num: true }, { label: 'Revenue', num: true }]}
+                    rows={days.map((d) => [longDay(d.day), d.bills, m(d.revenue)])} />
+                </>
+              ) : <div className="hero-num">{m(s.revenue)}<span className="muted small"> from {plural(s.bills, 'bill')}</span></div>}
             </section>
             <section className="card">
-              <h3>Busiest hours <span className="muted small">(orders placed)</span></h3>
-              <BarChart rows={hours.map((h) => ({ key: h.hour, label: hourLabel(h.hour, true), value: h.orders, tip: `${h.orders} order${h.orders === 1 ? '' : 's'} · ${m(h.sales)}`, title: `${hourLabel(h.hour)}–${hourLabel(h.hour + 1)}` }))} fmt={(n) => String(n)} />
+              <header className="ov-card-head"><div><h3>How guests paid</h3><p className="muted small">Share of money taken</p></div></header>
+              <PaymentMix payments={r.payments} m={m} />
+            </section>
+          </div>
+
+          <div className="report-grid">
+            <section className="card wide">
+              <header className="ov-card-head">
+                <div>
+                  <h3>Busiest hours</h3>
+                  <p className="muted small">Orders placed per hour{peak ? <> · busiest <b className="ink">{hourLabel(peak.hour)}</b> <i className="swatch hl" /></> : ''}</p>
+                </div>
+              </header>
+              <ColumnChart highlight={peak?.hour}
+                rows={hours.map((h) => ({ key: h.hour, label: hourLabel(h.hour, true), value: h.orders, tip: `${plural(h.orders, 'order')} · ${m(h.sales)}`, title: `${hourLabel(h.hour)}–${hourLabel(h.hour + 1)}` }))} />
+              <TableView caption="Orders by hour" cols={[{ label: 'Hour' }, { label: 'Orders', num: true }, { label: 'Sales served', num: true }]}
+                rows={hours.filter((h) => h.orders).map((h) => [`${hourLabel(h.hour)}–${hourLabel(h.hour + 1)}`, h.orders, m(h.sales)])} />
             </section>
             <section className="card">
-              <h3>How guests paid</h3>
-              {!r.payments.length && <p className="muted small">No paid bills in this period.</p>}
-              {r.payments.map((p) => {
-                const max = Math.max(...r.payments.map((x) => x.amount));
-                return (
-                  <div key={p.method} className="hbar" title={`${p.method.toUpperCase()}: ${m(p.amount)} from ${p.bills} bills`}>
-                    <span className="hbar-l">{p.method.toUpperCase()}</span>
-                    <span className="hbar-track"><i style={{ width: `${(p.amount / max) * 100}%` }} /></span>
-                    <span className="hbar-v">{m(p.amount)} <span className="muted">· {p.bills}</span></span>
-                  </div>
-                );
-              })}
-              <div className="kitchen-mini">
-                <h3>Kitchen</h3>
-                <div className="muted small">Average cooking time <b className="ink">{r.kitchen.avg_prep_min ?? '–'} min</b> · waits before cooking starts <b className="ink">{r.kitchen.avg_start_min ?? '–'} min</b> · late in kitchen <b className="ink">{r.kitchen.late_in_kitchen}</b></div>
-                <div className="muted small">Cancelled orders <b className="ink">{s.cancelled}</b> · rejected <b className="ink">{s.rejected}</b> · ran late <b className="ink">{s.late}</b></div>
-              </div>
+              <header className="ov-card-head"><div><h3>Kitchen &amp; service</h3><p className="muted small">Orders in this period</p></div></header>
+              <dl className="metrics">
+                <div><dt><Icon name="timer" size={16} />Average cooking time</dt><dd>{r.kitchen.avg_prep_min ?? '–'}<small> min</small></dd></div>
+                <div><dt><Icon name="wait" size={16} />Wait before cooking starts</dt><dd>{r.kitchen.avg_start_min ?? '–'}<small> min</small></dd></div>
+                <div className={r.kitchen.late_in_kitchen ? 'warn' : ''}><dt><Icon name="chef" size={16} />Late in the kitchen</dt><dd>{r.kitchen.late_in_kitchen}</dd></div>
+                <div className={s.late ? 'warn' : ''}><dt><Icon name="clock" size={16} />Ran late (any step)</dt><dd>{s.late}</dd></div>
+                <div className={s.cancelled ? 'warn' : ''}><dt><Icon name="x" size={16} />Cancelled</dt><dd>{s.cancelled}</dd></div>
+                <div className={s.rejected ? 'warn' : ''}><dt><Icon name="cross" size={16} />Rejected by kitchen</dt><dd>{s.rejected}</dd></div>
+              </dl>
             </section>
           </div>
 
           <div className="report-grid two">
             <section className="card">
-              <h3>Best sellers</h3>
-              <DishTable rows={sold.slice(0, 10)} m={m} empty="No dishes served in this period." />
+              <header className="ov-card-head"><div><h3>Best sellers</h3><p className="muted small">Top 10 by dishes served</p></div></header>
+              <DishTable rows={sold.slice(0, 10)} m={m} max={maxSold} empty="No dishes served in this period." />
             </section>
             <section className="card">
-              <h3>Slowest movers</h3>
-              <DishTable rows={slow} m={m} empty="No dishes on the menu." />
+              <header className="ov-card-head"><div><h3>Slowest movers</h3><p className="muted small">Fewest served: consider a special or a menu change</p></div></header>
+              <DishTable rows={slow} m={m} max={maxSold} empty="No dishes on the menu." />
             </section>
           </div>
 
           <section className="card">
-            <h3>Staff performance</h3>
+            <header className="ov-card-head"><div><h3>Staff performance</h3><p className="muted small">Bar = revenue from the waiter's tables</p></div></header>
             <div className="table-scroll">
               <table className="grid">
                 <thead><tr><th>Waiter</th><th className="num">Tables</th><th className="num">Orders served</th><th className="num">Confirms in</th><th className="num">Picks up food in</th><th className="num">Late orders</th><th className="num">Rating</th><th className="num">Revenue</th></tr></thead>
                 <tbody>
                   {r.waiters.map((w) => (
                     <tr key={w.id}>
-                      <td>{w.name}</td><td className="num">{w.tables}</td><td className="num">{w.orders_served}</td>
+                      <td><span className="who"><span className="avatar sm" aria-hidden="true">{initials(w.name)}</span>{w.name}</span></td>
+                      <td className="num">{w.tables}</td><td className="num">{w.orders_served ?? 0}</td>
                       <td className="num">{w.avg_confirm_min != null ? `${w.avg_confirm_min} min` : '–'}</td>
                       <td className="num">{w.avg_pickup_min != null ? `${w.avg_pickup_min} min` : '–'}</td>
                       <td className={`num ${w.late_orders ? 'warn-txt' : ''}`}>{w.late_orders}</td>
                       <td className="num">{w.rating != null ? `${w.rating}★` : '–'}</td>
-                      <td className="num"><b>{m(w.revenue)}</b></td>
+                      <td className="num"><CellBar value={Number(w.revenue)} max={maxStaff}><b>{m(w.revenue)}</b></CellBar></td>
                     </tr>
                   ))}
                 </tbody>
@@ -357,8 +371,8 @@ export function ReportsTab({ token, push, cur }) {
           </section>
 
           <section className="card">
-            <h3>What guests said</h3>
-            {!r.comments.length && <p className="muted small">No ratings in this period yet. Guests rate their visit on the thank-you screen.</p>}
+            <header className="ov-card-head"><div><h3>What guests said</h3><p className="muted small">{plural(r.comments.length, 'comment')}{r.comments.length >= 50 ? ' (latest 50)' : ''}</p></div></header>
+            {!r.comments.length && <Empty icon="star" text="No ratings in this period yet. Guests rate their visit on the thank-you screen." />}
             <div className="comments">
               {r.comments.map((c, i) => (
                 <div key={i} className={`comment ${c.stars <= 2 ? 'low' : ''}`}>
@@ -375,58 +389,22 @@ export function ReportsTab({ token, push, cur }) {
   );
 }
 
-function DishTable({ rows, m, empty }) {
-  if (!rows.length) return <p className="muted small">{empty}</p>;
+function DishTable({ rows, m, max, empty }) {
+  if (!rows.length) return <Empty icon="utensils" text={empty} />;
   return (
     <table className="grid">
       <thead><tr><th>Dish</th><th className="num">Sold</th><th className="num">Sales</th><th className="num">Cook time</th></tr></thead>
       <tbody>{rows.map((d) => (
-        <tr key={d.id}><td>{d.name} <span className="muted small">{d.category}</span></td><td className="num">{d.qty}</td><td className="num">{m(d.sales)}</td><td className="num">{d.avg_prep_min != null ? `${d.avg_prep_min} min` : '–'}</td></tr>
+        <tr key={d.id}>
+          <td>{d.name} <span className="muted small">{d.category}</span></td>
+          <td className="num"><CellBar value={Number(d.qty)} max={max}><b>{d.qty}</b></CellBar></td>
+          <td className="num">{m(d.sales)}</td>
+          <td className="num">{d.avg_prep_min != null ? `${d.avg_prep_min} min` : '–'}</td>
+        </tr>
       ))}</tbody>
     </table>
   );
 }
-
-// One-series bar chart: thin bars rounded at the top, recessive gridlines, hover/focus tooltip per bar.
-function BarChart({ rows, fmt }) {
-  const [hover, setHover] = useState(null);
-  const max = Math.max(1, ...rows.map((r) => r.value));
-  const step = niceStep(max);
-  const top = Math.ceil(max / step) * step;
-  const ticks = Array.from({ length: Math.round(top / step) + 1 }, (_, i) => i * step);
-  const every = Math.ceil(rows.length / 12); // thin the x labels on long ranges
-  return (
-    <div className="bars" onMouseLeave={() => setHover(null)}>
-      <div className="bars-y">{[...ticks].reverse().map((t) => <span key={t}>{fmt(t)}</span>)}</div>
-      <div className="bars-plot">
-        {ticks.map((t) => <i key={t} className="bars-grid" style={{ bottom: `${(t / top) * 100}%` }} />)}
-        <div className="bars-row">
-          {rows.map((r, i) => (
-            <button type="button" key={r.key} className={`bar-hit ${hover === i ? 'on' : ''}`} aria-label={`${r.title}: ${r.tip}`}
-              onMouseEnter={() => setHover(i)} onFocus={() => setHover(i)} onBlur={() => setHover(null)}>
-              <span className="bar" style={{ height: `${(r.value / top) * 100}%`, '--d': `${i * 25}ms` }} />
-              {hover === i && <span className="bar-tip" role="tooltip"><b>{r.tip}</b><span>{r.title}</span></span>}
-            </button>
-          ))}
-        </div>
-        <div className="bars-x">{rows.map((r, i) => <span key={r.key}>{i % every === 0 ? r.label : ''}</span>)}</div>
-      </div>
-    </div>
-  );
-}
-function niceStep(max) {
-  const raw = max / 4;
-  const p = 10 ** Math.floor(Math.log10(raw));
-  return [1, 2, 2.5, 5, 10].map((x) => x * p).find((x) => x >= raw) || p * 10;
-}
-const hourLabel = (h, short) => {
-  const hh = ((h % 24) + 24) % 24;
-  const ap = hh < 12 ? 'am' : 'pm';
-  const n = hh % 12 || 12;
-  return short ? `${n}${ap[0]}` : `${n} ${ap}`;
-};
-const shortDay = (d) => new Date(`${d}T00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
-const longDay = (d) => new Date(`${d}T00:00`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 
 // CSV with a byte-order mark, so Excel opens ₹ and Indian characters correctly.
 function downloadExcel(r) {

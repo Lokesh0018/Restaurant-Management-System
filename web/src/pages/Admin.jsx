@@ -1,13 +1,29 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, useInfo, useSocket, useStaffAuth, useToasts, useNow, elapsed, money, clock, menuImageUrl, shrinkImage, uploadMenuImage, TABLE_LABEL } from '../lib.js';
-import { Icon, Brand } from '../icons.jsx';
+import { Brand } from '../icons.jsx';
 import { StaffLogin, Toasts, StatusPill, TablePill, ItemsList, ConfirmDialog } from '../components.jsx';
 import { SettingsTab, OffersTab, ReportsTab, OptionsEditor } from './AdminExtras.jsx';
+import { Icon, StatTile, plural, initials } from './AdminCharts.jsx';
+import { OverviewTab } from './AdminOverview.jsx';
+import './admin.css';
+
+const TABS = [
+  ['overview', 'Overview', 'dashboard'], ['floor', 'Floor', 'tables'], ['waiters', 'Waiters', 'users'], ['menu', 'Menu', 'utensils'],
+  ['offers', 'Offers', 'tag'], ['reports', 'Reports', 'chart'], ['settings', 'Settings', 'settings'], ['qr', 'QR codes', 'qr'],
+];
+const TAB_KEY = 'rms.admin.tab';
 
 export default function Admin() {
   const { auth, login, logout } = useStaffAuth('admin');
   const info = useInfo();
-  const [tab, setTab] = useState('floor');
+  const [tab, setTabState] = useState(() => {
+    try { const t = localStorage.getItem(TAB_KEY); return TABS.some(([k]) => k === t) ? t : 'overview'; } catch { return 'overview'; }
+  });
+  const setTab = useCallback((k) => {
+    setTabState(k);
+    try { localStorage.setItem(TAB_KEY, k); } catch { /* private mode */ }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
   const [data, setData] = useState(null);
   const [selected, setSelected] = useState(null);
   const [alerts, setAlerts] = useState([]);
@@ -64,23 +80,40 @@ export default function Admin() {
           <Brand name={info.restaurantName} className="head-brand" />
           <span className="portal-tag"><Icon name="dashboard" size={14} />Admin</span>
         </div>
-        <nav className="tabs">
-          {[['floor', 'Floor'], ['waiters', 'Waiters'], ['menu', 'Menu'], ['offers', 'Offers'], ['reports', 'Reports'], ['settings', 'Settings'], ['qr', 'QR codes']].map(([k, l]) => (
-            <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>
+        <nav className="tabs" aria-label="Admin sections">
+          {TABS.map(([k, l, ic]) => (
+            <button key={k} className={tab === k ? 'on' : ''} aria-current={tab === k ? 'page' : undefined} onClick={() => setTab(k)}>
+              <Icon name={ic} size={17} /><span>{l}</span>
+            </button>
           ))}
         </nav>
         <div className="grow" />
-        {!connected && <span className="live-pill off" title="Re-checking every 20 s until the live connection is back">{'Reconnecting…'}</span>}
-        <button className="btn btn-ghost user-btn" onClick={logout}>{auth.user.name} · Log out</button>
+        <span className={`live-pill ${connected ? 'live' : 'off'}`} title={connected ? 'Updates arrive as they happen' : 'Re-checking every 20 s until the live connection is back'}>
+          {connected ? 'Live' : 'Reconnecting…'}
+        </span>
+        <button className="btn btn-ghost user-btn" onClick={logout} aria-label={`Log out ${auth.user.name}`} title="Log out">
+          <span className="avatar sm" aria-hidden="true">{initials(auth.user.name)}</span>
+          <span className="user-name">{auth.user.name}</span>
+          <Icon name="logout" size={17} />
+        </button>
       </header>
 
+      {!data && <div className="admin-loading" aria-busy="true"><span className="skel skel-kpis" /><span className="skel skel-chart" /></div>}
+
+      {data && tab === 'overview' && (
+        <OverviewTab data={data} token={auth.token} push={push} cur={cur} alerts={alerts} user={auth.user}
+          onTab={setTab} onOpenTable={(no) => { setSelected(no); setTab('floor'); }} />
+      )}
+
       {data && ['floor', 'waiters'].includes(tab) && (
-        <div className="stats">
-          <div className="stat"><b className="accent"><Icon name="receipt" />{data.today.orders}</b><span>orders today</span></div>
-          <div className="stat"><b className="accent"><Icon name="timer" />{Number(data.today.avg_prep_min).toFixed(1)} min</b><span>avg prep time</span></div>
-          <div className="stat"><b><Icon name="rupee" />{money(data.today.revenue, cur)}</b><span>paid today</span></div>
-          <div className="stat"><b className="accent"><Icon name="tables" />{data.tables.length - (counts.INACTIVE || 0)} / {data.tables.length}</b><span>tables in use</span></div>
-          <div className="stat"><b><Icon name="users" />{data.waiters.filter((w) => w.on_shift).length}</b><span>waiters on shift</span></div>
+        <div className="kpis compact">
+          <StatTile icon="receipt" label="Orders today" value={data.today.orders} />
+          <StatTile icon="timer" label="Avg cooking time" value={`${Number(data.today.avg_prep_min).toFixed(1)} min`} />
+          <StatTile icon="rupee" label="Paid today" value={money(data.today.revenue, cur)} tone="gold" />
+          <StatTile icon="tables" label="Tables in use" value={<>{data.tables.length - (counts.INACTIVE || 0)}<small> / {data.tables.length}</small></>}
+            meter={data.tables.length ? (data.tables.length - (counts.INACTIVE || 0)) / data.tables.length : 0} />
+          <StatTile icon="users" label="Waiters on shift" value={data.waiters.filter((w) => w.on_shift).length}
+            sub={`of ${plural(data.waiters.length, 'waiter')}`} />
         </div>
       )}
 
