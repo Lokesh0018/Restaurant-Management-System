@@ -11,7 +11,7 @@ import './admin.css';
 import './admin-side.css';
 
 const TABS = [
-  ['overview', 'Overview', 'home'], ['floor', 'Floor', 'grid'], ['waiters', 'Waiters', 'person'], ['menu', 'Menu', 'concierge'],
+  ['overview', 'Overview', 'home'], ['floor', 'Tables', 'grid'], ['waiters', 'Waiters', 'person'], ['menu', 'Menu', 'concierge'],
   ['offers', 'Offers', 'tag'], ['reports', 'Reports', 'chart'], ['settings', 'Settings', 'settings'], ['qr', 'QR codes', 'qr'],
 ];
 const TAB_KEY = 'rms.admin.tab';
@@ -151,7 +151,7 @@ export default function Admin({ auth, logout }) {
             : <><PageHead title="Service overview" sub="Real-time restaurant performance at a glance." />{loading}</>)}
           {tab === 'floor' && (data
             ? <FloorTab data={data} now={now} cur={cur} selected={selected} setSelected={setSelected} call={call} setAsk={setAsk} />
-            : <><PageHead title="Floor management" sub="Manage tables, check status and take quick actions for a smooth service." />{loading}</>)}
+            : <><PageHead title="Tables" sub="Manage tables, check status and take quick actions for a smooth service." />{loading}</>)}
           {tab === 'waiters' && (data
             ? <WaitersTab data={data} call={call} now={now} />
             : <><PageHead title="Waiter management" sub="Track shifts and keep service running smoothly." />{loading}</>)}
@@ -321,7 +321,7 @@ function FloorTab({ data, now, cur, selected, setSelected, call, setAsk }) {
 
   return (
     <div className="adm-floor-page">
-      <PageHead title="Floor management" sub="Manage tables, check status and take quick actions for a smooth service." />
+      <PageHead title="Tables" sub="Manage tables, check status and take quick actions for a smooth service." />
 
       <div className="adm-filterbar">
         <label className="adm-select with-ico"><Icon name="layers" size={18} /><span className="sr-only">Status</span>
@@ -603,7 +603,7 @@ function WaitersTab({ data, call, now }) {
         <p className="adm-footnote">
           <Icon name="info" size={16} />
           Any waiter on shift can accept a new table, and the one who accepts keeps it until the guests leave. A waiter can&apos;t clock out with open tables;
-          when you clock one out here, their tables go back to the waiting list. Use Reassign waiter on the Floor tab to move a table.
+          when you clock one out here, their tables go back to the waiting list. Use Reassign waiter on the Tables tab to move a table.
         </p>
       </Panel>
     </div>

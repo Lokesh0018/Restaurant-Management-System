@@ -145,7 +145,7 @@ export function OverviewTab({ data, token, push, cur, now, onTab, onOpenTable, u
             <p>
               {attention.length
                 ? `${plural(attention.length, 'table needs', 'tables need')} you right now · ${floor.inUse} of ${floor.total} tables in use.`
-                : floor.inUse ? `Service is running smoothly · ${floor.inUse} of ${floor.total} tables in use.` : 'The floor is quiet. Every table is free.'}
+                : floor.inUse ? `Service is running smoothly · ${floor.inUse} of ${floor.total} tables in use.` : 'All quiet. Every table is free.'}
             </p>
           </div>
           <Brand className="dash-hero-logo" />
@@ -241,10 +241,10 @@ export function OverviewTab({ data, token, push, cur, now, onTab, onOpenTable, u
           </ChartCard>
 
           <ChartCard title="Tables in use" icon="tables" className="gauge"
-            select={<button type="button" className="dash-pill-sm" onClick={() => onTab('floor')}>Open floor<Icon name="arrow" size={15} /></button>}>
+            select={<button type="button" className="dash-pill-sm" onClick={() => onTab('floor')}>Open tables<Icon name="arrow" size={15} /></button>}>
             <Gauge value={floor.inUse} max={floor.total} unit={floor.inUse === 1 ? 'table' : 'tables'} label="Tables in use" />
             <p className="dash-gauge-note">
-              <b>{floor.total ? Math.round((floor.inUse / floor.total) * 100) : 0}%</b> of the floor · {floor.total - floor.inUse} free
+              <b>{floor.total ? Math.round((floor.inUse / floor.total) * 100) : 0}%</b> of tables in use · {floor.total - floor.inUse} free
               {floor.counts.BILL_REQUESTED ? ` · ${plural(floor.counts.BILL_REQUESTED, 'bill')} asked for` : ''}
             </p>
           </ChartCard>
@@ -358,7 +358,7 @@ function FloorPanel({ data, floor, attention, waiters, onOpenTable, onTab }) {
       )}
 
       <div className="dash-side-head">
-        <h3>Floor</h3>
+        <h3>Tables</h3>
         <span>{query || busyOnly ? `${shown} of ${floor.total} shown` : `${floor.inUse} of ${floor.total} in use`}</span>
       </div>
       <ul className="dash-spots">
@@ -395,11 +395,11 @@ function FloorPanel({ data, floor, attention, waiters, onOpenTable, onTab }) {
             </li>
           ))}
           </ul>
-          {attention.length > 4 && <button type="button" className="dash-more" onClick={() => onTab('floor')}>{plural(attention.length - 4, 'more item')} on the floor</button>}
+          {attention.length > 4 && <button type="button" className="dash-more" onClick={() => onTab('floor')}>{plural(attention.length - 4, 'more item')} on the Tables tab</button>}
         </>
       )}
 
-      <button type="button" className="dash-cta" onClick={() => onTab('floor')}><Icon name="grid" size={20} />Open floor plan</button>
+      <button type="button" className="dash-cta" onClick={() => onTab('floor')}><Icon name="grid" size={20} />Open tables</button>
     </aside>
   );
 }
