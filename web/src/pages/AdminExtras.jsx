@@ -19,6 +19,7 @@ const F = {
   fssai: ['FSSAI licence no.', '14 digits', 14],
   upiId: ['UPI ID', 'e.g. euphoria@okhdfcbank', 80],
   upiName: ['Name shown in the UPI app', 'e.g. Euphoria Fine Dine', 60],
+  googleReviewUrl: ['Google review link', 'e.g. https://g.page/r/CbXXXXXXXXXX/review', 300],
 };
 
 export function SettingsTab({ token, push }) {
@@ -87,6 +88,15 @@ export function SettingsTab({ token, push }) {
               <p className="adm-note"><Icon name="wallet" size={18} />
                 Guests see a Pay with UPI button and QR code on their bill for the exact amount: no gateway, no fees.
                 Your waiter still checks the money arrived before marking the bill paid.
+              </p>
+            </div>
+          </Panel>
+          <Panel title="Google reviews" sub="Invite every guest to review you on Google after they rate their visit." icon="star">
+            <div className="adm-fields">
+              {field('googleReviewUrl')}
+              <p className="adm-note"><Icon name="info" size={18} />
+                In your Google Business Profile choose Ask for reviews and copy the link. Guests see a Review us on Google button
+                after every rating, good or bad, as Google's rules require. Leave it empty to hide the button.
               </p>
             </div>
           </Panel>

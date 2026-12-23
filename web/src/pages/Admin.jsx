@@ -14,6 +14,7 @@ import './admin-tables.css';
 import { ManageTablesButton } from './AdminTablesManage.jsx'; // add, edit and remove tables
 import { WaiterDialog, askRemoveWaiter, waiterCode } from './AdminWaitersManage.jsx'; // add, edit and remove waiters
 import { WaiterPerformance } from './AdminWaiterPerformance.jsx'; // per-waiter time worked, orders served, ratings
+import './admin-menu.css'; // Menu tab: quick filters, grouped dish list
 
 const TABS = [
   ['overview', 'Overview', 'home'], ['floor', 'Tables', 'grid'], ['waiters', 'Waiters', 'person'], ['menu', 'Menu', 'concierge'],
@@ -160,7 +161,7 @@ export default function Admin({ auth, logout }) {
           {tab === 'waiters' && (data
             ? <WaitersTab data={data} call={call} now={now} setAsk={setAsk} token={auth.token} cur={cur} />
             : <><PageHead title="Waiter management" sub="Track shifts and keep service running smoothly." />{loading}</>)}
-          {tab === 'menu' && <MenuTab token={auth.token} cur={cur} push={push} tick={menuTick} />}
+          {tab === 'menu' && <MenuTab token={auth.token} cur={cur} push={push} tick={menuTick} setAsk={setAsk} />}
           {tab === 'offers' && <OffersTab token={auth.token} push={push} cur={cur} />}
           {tab === 'reports' && <ReportsTab token={auth.token} push={push} cur={cur} tableCount={data?.tables.length || 0} />}
           {tab === 'settings' && <SettingsTab token={auth.token} push={push} />}
@@ -673,7 +674,7 @@ const CAT_ICONS = [
 ];
 const catIcon = (name) => (CAT_ICONS.find(([re]) => re.test(name)) || [null, 'utensils'])[1];
 
-function MenuTab({ token, cur, push, tick }) {
+function MenuTab({ token, cur, push, tick, setAsk }) {
   const [items, setItems] = useState([]);
   const [cats, setCats] = useState([]);
   const [editing, setEditing] = useState(null); // null | {} (new) | item
@@ -705,11 +706,13 @@ function MenuTab({ token, cur, push, tick }) {
     }
   }
   const toggle = (i) => run(`/admin/menu/${i.id}`, { method: 'PATCH', body: { isAvailable: !i.is_available } }, i.is_available ? `${i.name} marked sold out` : `${i.name} is available again`);
-  const remove = (i) => {
-    if (window.confirm(`Remove "${i.name}" from the menu? Customers will no longer see it. Past orders and bills keep it.`)) {
-      run(`/admin/menu/${i.id}`, { method: 'DELETE' }, `${i.name} removed from the menu`);
-    }
-  };
+  const remove = (i) => setAsk({
+    title: `Remove ${i.name}?`,
+    text: 'Guests will no longer see it on the menu. Past orders and bills keep it.',
+    keepLabel: 'No, keep it',
+    confirmLabel: 'Yes, remove dish',
+    onConfirm: () => run(`/admin/menu/${i.id}`, { method: 'DELETE' }, `${i.name} removed from the menu`),
+  });
   async function addCategory(e) {
     e.preventDefault();
     const name = newCat.trim();
@@ -723,15 +726,42 @@ function MenuTab({ token, cur, push, tick }) {
     && (avail === 'all' || (avail === 'on') === !!i.is_available)
     && (stock === 'all' || (stock === 'none' ? i.stock_left == null : stock === 'low' ? i.stock_left != null && i.stock_left <= 5 : i.stock_left != null)));
   const catName = cat === 'all' ? 'All dishes' : cats.find((c) => c.id === cat)?.name || 'Dishes';
+  // on "All dishes" with no search, the list is split under one heading per category
+  const groups = cat === 'all' && !q
+    ? [...cats.map((c) => [c.name, shown.filter((i) => i.category_id === c.id)]),
+      ['Other', shown.filter((i) => !cats.some((c) => c.id === i.category_id))]].filter(([, l]) => l.length)
+    : [[null, shown]];
+  const catCol = groups[0]?.[0] === null && cat === 'all'; // search results across categories keep a Category column
+  const inCat = items.filter((i) => cat === 'all' || i.category_id === cat);
+  const isLow = (i) => i.stock_left != null && i.stock_left <= 5;
+  const counts = { all: inCat.length, on: inCat.filter((i) => i.is_available).length, off: inCat.filter((i) => !i.is_available).length, low: inCat.filter(isLow).length };
+  const quick = [
+    ['all', 'Dishes', counts.all, 'utensils', () => { setAvail('all'); setStock('all'); }, avail === 'all' && stock === 'all'],
+    ['on', 'Available', counts.on, 'check', () => { setAvail('on'); setStock('all'); }, avail === 'on' && stock === 'all'],
+    ['off', 'Sold out', counts.off, 'alert', () => { setAvail('off'); setStock('all'); }, avail === 'off' && stock === 'all'],
+    ['low', '5 or fewer left', counts.low, 'stock', () => { setAvail('all'); setStock('low'); }, avail === 'all' && stock === 'low'],
+  ];
 
   return (
     <div className="adm-menu-page">
       <PageHead title="Menu management" sub="Create, update and organise your restaurant menu.">
         <label className="search-field adm-search wide"><Icon name="search" size={20} /><span className="sr-only">Search dishes</span>
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search dishes or categories…" />
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search dishes…" />
         </label>
         <button type="button" className="btn btn-primary btn-big" onClick={() => setEditing(cat === 'all' ? {} : { category_id: cat })}><Icon name="plus" size={20} />Add dish</button>
       </PageHead>
+
+      <ul className="adm-mk" aria-label="Quick filters">
+        {quick.map(([k, label, n, icon, pick, on]) => (
+          <li key={k}>
+            <button type="button" className={`adm-mk-${k}`} aria-pressed={on} onClick={pick}>
+              <span className="adm-mk-ico" aria-hidden="true"><Icon name={icon} size={19} /></span>
+              <span className="adm-mk-label">{label}</span>
+              <b>{n}</b>
+            </button>
+          </li>
+        ))}
+      </ul>
 
       <div className="adm-menu">
         <Panel title="Categories" sub="Tap one to filter the list." className="adm-cats-card">
@@ -757,11 +787,11 @@ function MenuTab({ token, cur, push, tick }) {
         <Panel title={`${catName} (${shown.length})`} sub={q ? `Matching “${query.trim()}”.` : 'Photos, prices, stock and availability. Changes reach guests at once.'}
           tools={(
             <div className="adm-tools">
-              <label className="adm-select"><span className="sr-only">Availability</span>
-                <select value={avail} onChange={(e) => setAvail(e.target.value)}>
-                  <option value="all">Availability: All</option><option value="on">Available</option><option value="off">Sold out</option>
-                </select>
-              </label>
+              <div className="adm-seg" role="group" aria-label="Availability">
+                {[['all', 'All'], ['on', 'Available'], ['off', 'Sold out']].map(([k, l]) => (
+                  <button key={k} type="button" aria-pressed={avail === k} onClick={() => setAvail(k)}>{l}</button>
+                ))}
+              </div>
               <label className="adm-select"><span className="sr-only">Stock</span>
                 <select value={stock} onChange={(e) => setStock(e.target.value)}>
                   <option value="all">Stock: All</option><option value="limited">Limited</option><option value="low">5 or fewer left</option><option value="none">No limit</option>
@@ -775,16 +805,25 @@ function MenuTab({ token, cur, push, tick }) {
             </Empty>
           ) : (
             <div className="adm-scroll">
-              <table className="adm-table dishes">
-                <thead><tr><th>Dish</th><th>Category</th><th className="num">Price ({cur})</th><th className="center">Stock</th><th className="center">Available</th><th className="center">Action</th></tr></thead>
-                <tbody>
-                  {shown.map((i) => (
-                    <tr key={i.id} className={i.is_available ? '' : 'off'}>
+              <table className="adm-table dishes adm-dishes">
+                <thead><tr><th>Dish</th>{catCol && <th>Category</th>}<th className="num">Price</th><th className="center">Stock</th><th className="center">Available</th><th className="center"><span className="sr-only">Actions</span></th></tr></thead>
+                {groups.map(([name, list]) => (
+                  <tbody key={name || 'all'}>
+                    {name && (
+                      <tr className="adm-dish-group">
+                        <th colSpan={5} scope="colgroup">
+                          <span><Icon name={catIcon(name)} size={18} strokeWidth={1.7} />{name}<em>{list.length}</em></span>
+                        </th>
+                      </tr>
+                    )}
+                    {list.map((i) => (
+                      <tr key={i.id} className={i.is_available ? '' : 'off'}>
                       <td>
                         <div className="adm-dish">
                           <PhotoCell item={i} token={token} push={push} onChanged={load} />
                           <div className="adm-dish-txt">
                             <b><span className={`veg ${i.is_veg ? 'v' : 'nv'}`} title={i.is_veg ? 'Veg' : 'Non-veg'} />{i.name}</b>
+                            {!i.is_available && <span className="adm-soldout">Sold out</span>}
                             {i.description && <span className="adm-dish-desc">{i.description}</span>}
                             <span className="adm-dish-meta">
                               <span className="cap">{i.station}</span> · {i.prep_minutes} min
@@ -793,17 +832,18 @@ function MenuTab({ token, cur, push, tick }) {
                           </div>
                         </div>
                       </td>
-                      <td><span className="adm-cat-pill"><Icon name={catIcon(i.category)} size={18} strokeWidth={1.6} />{i.category}</span></td>
-                      <td className="num adm-price">{money(i.price, cur).replace(cur, '')}</td>
+                      {catCol && <td><span className="adm-cat-pill"><Icon name={catIcon(i.category)} size={18} strokeWidth={1.6} />{i.category}</span></td>}
+                      <td className="num adm-price">{money(i.price, cur)}</td>
                       <td className="center"><StockCell item={i} onSave={(v) => run(`/admin/menu/${i.id}`, { method: 'PATCH', body: { stockLeft: v } }, v === null ? `${i.name}: no limit` : `${i.name}: ${v} left`)} /></td>
                       <td className="center"><Switch on={!!i.is_available} onChange={() => toggle(i)} ariaLabel={`${i.name} available to order`} /></td>
                       <td className="center nowrap">
-                        <button type="button" className="icon-btn adm-icon-btn" title="Edit" aria-label={`Edit ${i.name}`} onClick={() => setEditing(i)}><Icon name="edit" size={18} /></button>
-                        <button type="button" className="icon-btn adm-icon-btn danger" title="Remove" aria-label={`Remove ${i.name}`} onClick={() => remove(i)}><Icon name="trash" size={18} /></button>
+                        <button type="button" className="icon-btn adm-icon-btn adm-wr-icon" title="Edit" aria-label={`Edit ${i.name}`} onClick={() => setEditing(i)}><Icon name="edit" size={18} /></button>
+                        <button type="button" className="icon-btn adm-icon-btn adm-wr-icon danger" title="Remove" aria-label={`Remove ${i.name}`} onClick={() => remove(i)}><Icon name="trash" size={18} /></button>
                       </td>
                     </tr>
-                  ))}
-                </tbody>
+                    ))}
+                  </tbody>
+                ))}
               </table>
             </div>
           )}

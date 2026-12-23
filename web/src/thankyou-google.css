@@ -1,0 +1,15 @@
+/* "Review us on Google" invite on the guest thank-you screen (shown after every rating). */
+.g-google { display: grid; justify-items: center; gap: 10px; width: 100%; margin-top: 6px; padding-top: 14px; border-top: 1px dashed var(--line, #e1e3e4); }
+.g-google p { margin: 0; font-size: 15px; font-weight: 500; line-height: 1.5; color: var(--ink-2, #5a5f63); text-wrap: balance; }
+.g-google-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 52px; padding: 0 18px;
+  font-size: 16px; font-weight: 700; color: #1f1f1f; text-decoration: none;
+  background: #fff; border: 1.5px solid #dadce0; border-radius: 999px; box-shadow: 0 1px 2px rgb(60 64 67 / .12), 0 4px 12px rgb(60 64 67 / .08);
+  cursor: pointer; transition: box-shadow .18s, border-color .18s, background-color .18s;
+}
+.g-google-btn:hover { border-color: #c4c7c5; box-shadow: 0 2px 4px rgb(60 64 67 / .16), 0 8px 20px rgb(60 64 67 / .12); }
+.g-google-btn:active { background: #f6f8fc; }
+.g-google-btn:focus-visible { outline: 3px solid #4285f4; outline-offset: 3px; }
+.g-google-btn .ico { color: #5f6368; }
+.g-google-g { flex: none; }
+.g-google small { font-size: 13.5px; font-weight: 600; color: var(--green, #23750a); }

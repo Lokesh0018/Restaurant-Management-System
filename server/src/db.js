@@ -106,6 +106,10 @@ export async function initDb() {
     await pool.query("ALTER TABLE settings ADD COLUMN tagline varchar(150) DEFAULT 'Multicuisine Restaurant · Indian · Chinese · Tandoori · Biryani' AFTER currency");
     await pool.query("UPDATE settings SET tagline = 'Multicuisine Restaurant · Indian · Chinese · Tandoori · Biryani' WHERE id = 1");
   }
+  // databases made before the Google review link setting
+  const { rows: hasGoogle } = await db.query(
+    "SELECT COUNT(*) AS n FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'settings' AND column_name = 'google_review_url'");
+  if (!hasGoogle[0].n) await pool.query('ALTER TABLE settings ADD COLUMN google_review_url varchar(300) AFTER upi_name');
   // databases made before waiters accepted tables themselves: allow the 'claim' assignment reason
   const { rows: reasonCol } = await db.query(
     "SELECT COLUMN_TYPE AS t FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'waiter_assignments' AND column_name = 'reason'");

@@ -3,13 +3,22 @@
 import { Server } from 'socket.io';
 import { config } from './config.js';
 import { verifyStaffToken, verifyTableKey, ROLES } from './auth.js';
+import { originAllowed } from './security.js';
 
 let io;
 
 export async function initRealtime(httpServer) {
   // Heartbeat every 10 s, dead after 8 s more: a phone whose Wi-Fi dropped is noticed in ~18 s
   // (Socket.IO's default is 25 s + 20 s), so it reconnects and re-syncs instead of silently missing updates.
-  io = new Server(httpServer, { cors: { origin: true }, pingInterval: 10000, pingTimeout: 8000 });
+  // Refuse handshakes from other websites (cross-site WebSocket hijacking): only our own origin may connect.
+  io = new Server(httpServer, {
+    cors: { origin: (origin, cb) => cb(null, originAllowed(origin, null) && !!origin) },
+    allowRequest: (req, cb) => {
+      const ok = originAllowed(req.headers.origin, req.headers.host);
+      cb(ok ? null : 'origin not allowed', ok);
+    },
+    pingInterval: 10000, pingTimeout: 8000,
+  });
 
   if (config.redisUrl) {
     const { createAdapter } = await import('@socket.io/redis-adapter');

@@ -308,7 +308,7 @@ export default function Customer({ tableNo, k }) {
   if (thanks && status === 'INACTIVE') {
     return (
       <div className="cust">
-        <ThankYou restaurantName={info.restaurantName} tableNo={tableNo} k={k} t={t} cur={info.currency} summary={visit}
+        <ThankYou restaurantName={info.restaurantName} tableNo={tableNo} k={k} t={t} cur={info.currency} summary={visit} googleReviewUrl={info.googleReviewUrl}
           onNewOrder={() => { setThanks(false); setTab('menu'); setVisit(null); saveVisit(tableNo, null); }} />
       </div>
     );

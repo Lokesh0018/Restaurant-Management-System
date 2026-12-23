@@ -35,7 +35,7 @@ api.get('/public/info', wrap(async () => {
   const s = await getSettings();
   return {
     restaurantName: s.restaurant_name, tagline: s.tagline, currency: s.currency, taxPercent: Number(s.tax_percent), demo: config.demoMode,
-    address: s.address, phone: s.phone, gstin: s.gstin, fssai: s.fssai, upi: !!s.upi_id,
+    address: s.address, phone: s.phone, gstin: s.gstin, fssai: s.fssai, upi: !!s.upi_id, googleReviewUrl: s.google_review_url || null,
   };
 }));
 
@@ -394,7 +394,7 @@ api.delete('/admin/waiters/:id', requireRole(ROLES.manager), wrap(async (req) =>
 
 // ---- restaurant settings (details on the bill, UPI, tax) ----
 const SETTING_FIELDS = { restaurantName: 'restaurant_name', tagline: 'tagline', address: 'address', phone: 'phone', gstin: 'gstin', fssai: 'fssai',
-  upiId: 'upi_id', upiName: 'upi_name', taxPercent: 'tax_percent' };
+  upiId: 'upi_id', upiName: 'upi_name', googleReviewUrl: 'google_review_url', taxPercent: 'tax_percent' };
 api.get('/admin/settings', requireRole(ROLES.manager), wrap(async () => {
   const s = await getSettings();
   return Object.fromEntries(Object.entries(SETTING_FIELDS).map(([k, col]) => [k, s[col] ?? '']));
@@ -403,7 +403,7 @@ api.put('/admin/settings', requireRole(ROLES.manager), wrap(async (req) => {
   const b = req.body || {};
   const v = {};
   const text = (k, max) => { if (b[k] !== undefined) v[SETTING_FIELDS[k]] = String(b[k] || '').trim().slice(0, max) || null; };
-  text('tagline', 150); text('address', 200); text('phone', 40); text('gstin', 20); text('fssai', 20); text('upiId', 80); text('upiName', 60);
+  text('tagline', 150); text('address', 200); text('phone', 40); text('gstin', 20); text('fssai', 20); text('upiId', 80); text('upiName', 60); text('googleReviewUrl', 300);
   if (b.restaurantName !== undefined) {
     const n = String(b.restaurantName).trim();
     if (n.length < 2 || n.length > 60) throw new HttpError(400, 'Restaurant name must be 2 to 60 characters');
@@ -413,6 +413,16 @@ api.put('/admin/settings', requireRole(ROLES.manager), wrap(async (req) => {
   if (v.gstin) v.gstin = v.gstin.toUpperCase();
   if (v.fssai && !/^\d{14}$/.test(v.fssai)) throw new HttpError(400, 'FSSAI licence number is 14 digits');
   if (v.upi_id && !/^[\w.\-]{2,256}@[a-zA-Z][a-zA-Z0-9.]{1,64}$/.test(v.upi_id)) throw new HttpError(400, 'UPI ID looks like name@bank, e.g. myrestaurant@okhdfcbank');
+  if (v.google_review_url) {
+    // Only Google's own review / Maps links, so the guest page never sends people somewhere else.
+    let u;
+    try { u = new URL(v.google_review_url); } catch { u = null; }
+    const googleHost = /^(g\.page|goo\.gl|maps\.app\.goo\.gl|(www\.|search\.|maps\.)?google\.[a-z.]{2,6})$/i;
+    if (!u || u.protocol !== 'https:' || !googleHost.test(u.hostname)) {
+      throw new HttpError(400, 'Paste the review link from your Google Business Profile, e.g. https://g.page/r/…/review');
+    }
+    v.google_review_url = u.toString();
+  }
   if (b.taxPercent !== undefined) {
     const t = Number(b.taxPercent);
     if (!Number.isFinite(t) || t < 0 || t > 40) throw new HttpError(400, 'Tax must be between 0 and 40%');
@@ -457,6 +467,7 @@ api.delete('/admin/offers/:id', requireRole(ROLES.manager), wrap(async (req) => 
 }));
 
 // ---- reports ----
+api.get('/admin/waiters/performance', requireRole(ROLES.manager), wrap((req) => waiterPerformance(Number(req.query.days || 7))));
 api.get('/admin/reports', requireRole(ROLES.manager), wrap((req) => buildReport({ from: String(req.query.from || ''), to: String(req.query.to || '') })));
 
 // ---- menu management (manager adds / edits / removes; chef can mark sold out) ----
@@ -467,7 +478,6 @@ const menuChanged = () => emit('menu.changed', {}, ['admin', 'kitchen', 'custome
 function menuItemInput(b = {}, partial = false) {
   const has = (k) => b[k] !== undefined;
   const out = {};
-api.get('/admin/waiters/performance', requireRole(ROLES.manager), wrap((req) => waiterPerformance(Number(req.query.days || 7))));
   if (!partial || has('name')) {
     const name = String(b.name ?? '').trim();
     if (name.length < 2 || name.length > 60) throw new HttpError(400, 'Name must be 2 to 60 characters');

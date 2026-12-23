@@ -25,6 +25,7 @@ CREATE TABLE settings (
   fssai                   varchar(20),
   upi_id                  varchar(256),
   upi_name                varchar(100),
+  google_review_url       varchar(300),            -- link to the restaurant's Google review form, shown after a guest rates
   timezone                varchar(64) NOT NULL DEFAULT 'Asia/Kolkata'
 );
 INSERT INTO settings () VALUES ();

@@ -11,6 +11,7 @@ import { api } from './routes/api.js';
 import { getSettings } from './services/common.js';
 import { sweepEmptyTables } from './services/tables.js';
 import { importMenuPhotos } from './import-menu-photos.js';
+import { securityHeaders, noStore, apiRateLimit, staticCacheHeaders } from './security.js';
 
 await initDb();
 await seedIfEmpty();
@@ -24,14 +25,15 @@ await initScheduler();
 const app = express();
 app.disable('x-powered-by');
 if (config.trustProxy) app.set('trust proxy', config.trustProxy);
+app.use(securityHeaders);
 app.use(express.json({ limit: '100kb' }));
 app.get('/health', (req, res) => res.json({ ok: true }));
-app.use('/api', api);
+app.use('/api', apiRateLimit, noStore, api);
 
 // serve the built web apps (customer /t/:no, /kds, /waiter, /admin)
 if (fs.existsSync(config.webDist)) {
-  app.use(express.static(config.webDist, { index: false }));
-  app.get(/^\/(?!api|socket\.io).*/, (req, res) => res.sendFile(path.join(config.webDist, 'index.html')));
+  app.use(express.static(config.webDist, { index: false, setHeaders: staticCacheHeaders }));
+  app.get(/^\/(?!api|socket\.io).*/, (req, res) => res.sendFile(path.join(config.webDist, 'index.html'), { headers: { 'Cache-Control': 'no-cache' } }));
 } else {
   app.get('/', (req, res) => res.send('API running. Build the web app with "npm run build" to serve the screens.'));
 }

@@ -2,15 +2,17 @@
 import { useState } from 'react';
 import { Icon, Brand, Sprig } from './icons.jsx';
 import { api, money } from './lib.js';
+import './thankyou-google.css';
 
 const en = (key, v = {}) => ({
   tyTitle: 'Thank you for visiting!', tyHope: `We hope you enjoyed your meal at ${v.name}.`, tyClosed: `Table ${v.n} is now closed. Come back soon!`,
   newOrder: 'Start a new order', rateTitle: 'How was your visit?', rateHint: 'Tap the stars', rateComment: 'Anything we can do better? (optional)',
   rateSend: 'Send rating', rateThanks: 'Thank you for your feedback!', rateStars: `${v.n} of 5 stars`, feedbackLabel: 'Share your feedback',
+  googleAsk: 'Would you share it on Google too? It helps other diners find us.', googleBtn: 'Review us on Google', googleCopied: 'Your comment is copied. Paste it on Google.',
   tyOrder: 'Your order', tyDone: 'Completed', tyPaid: 'Total paid', tyDineIn: 'Dine-in', table: `Table ${v.n}`, total: 'Total',
 }[key] || key);
 
-export default function ThankYou({ restaurantName, tableNo, k, t = en, cur = '₹', summary, onNewOrder }) {
+export default function ThankYou({ restaurantName, tableNo, k, t = en, cur = '₹', summary, onNewOrder, googleReviewUrl }) {
   return (
     <div className="g-ty">
       <header className="g-top bar-dark"><div className="g-top-in g-top-center"><Brand name={restaurantName} className="g-logo" /></div></header>
@@ -27,7 +29,7 @@ export default function ThankYou({ restaurantName, tableNo, k, t = en, cur = '�
           <p>{t('tyHope', { name: restaurantName || 'our restaurant' })}</p>
           <p className="g-ty-small">{t('tyClosed', { n: String(tableNo).padStart(2, '0') })}</p>
         </section>
-        {k && <Rating tableNo={tableNo} k={k} t={t} />}
+        {k && <Rating tableNo={tableNo} k={k} t={t} googleReviewUrl={googleReviewUrl} />}
         <button type="button" className="btn btn-ghost g-big" onClick={onNewOrder}>
           <Icon name="concierge" size={24} /><span className="g-sep" aria-hidden="true" />{t('newOrder')}
         </button>
@@ -60,7 +62,7 @@ function Visit({ summary, tableNo, cur, t }) {
 }
 
 // 1–5 stars + optional comment. Low ratings alert the manager straight away.
-function Rating({ tableNo, k, t }) {
+function Rating({ tableNo, k, t, googleReviewUrl }) {
   const [stars, setStars] = useState(0);
   const [hover, setHover] = useState(0);
   const [comment, setComment] = useState('');
@@ -83,6 +85,7 @@ function Rating({ tableNo, k, t }) {
       <section className="g-rate done pop" role="status">
         <span className="g-rate-ok"><Icon name="check" size={24} strokeWidth={2.4} /></span>
         <p>{t('rateThanks')}</p>
+        {googleReviewUrl && <GoogleReview url={googleReviewUrl} comment={comment} t={t} />}
       </section>
     );
   }
@@ -115,5 +118,36 @@ function Rating({ tableNo, k, t }) {
         {t('rateSend')}<Icon name="arrow" size={18} />
       </button>
     </section>
+  );
+}
+
+// After every rating (good or bad, as Google's review rules require), invite the guest to post it on Google.
+// Google has no way for a website to post a review for someone: the guest writes it in their own Google account.
+function GoogleReview({ url, comment, t }) {
+  const [copied, setCopied] = useState(false);
+  function copy() {
+    const text = comment.trim();
+    if (!text || !navigator.clipboard) return;
+    navigator.clipboard.writeText(text).then(() => setCopied(true), () => {});
+  }
+  return (
+    <div className="g-google">
+      <p>{t('googleAsk')}</p>
+      <a className="g-google-btn" href={url} target="_blank" rel="noopener noreferrer" onClick={copy}>
+        <GoogleG />{t('googleBtn')}<Icon name="arrow" size={18} />
+      </a>
+      {copied && <small role="status">{t('googleCopied')}</small>}
+    </div>
+  );
+}
+
+function GoogleG() {
+  return (
+    <svg className="g-google-g" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+      <path fill="#4285F4" d="M23.5 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.57-5.17 3.57-8.82z" />
+      <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z" />
+      <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z" />
+      <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09C6.22 6.86 8.87 4.75 12 4.75z" />
+    </svg>
   );
 }
