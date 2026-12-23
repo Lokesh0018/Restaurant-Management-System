@@ -378,12 +378,13 @@ function FloorPanel({ data, floor, attention, waiters, onOpenTable, onTab }) {
         {Object.entries(SPOT_LABEL).map(([k, l]) => <li key={k}><i className={`k-${k}`} aria-hidden="true" />{l} <b>{spots[k]}</b></li>)}
       </ul>
 
-      <div className="dash-side-head">
-        <h3>Needs attention</h3>
-        {attention.length > 0 && <span className="dash-count">{attention.length}</span>}
-      </div>
-      {!attention.length ? <p className="dash-calm"><Icon name="check" size={18} />Nothing waiting. Every table is looked after.</p> : (
-        <ul className="dash-todo">
+      {attention.length > 0 && (
+        <>
+          <div className="dash-side-head">
+            <h3>Needs attention</h3>
+            <span className="dash-count">{attention.length}</span>
+          </div>
+          <ul className="dash-todo">
           {attention.slice(0, 4).map((a) => (
             <li key={`${a.no}-${a.issue}`}>
               <button type="button" className={a.tone} onClick={() => onOpenTable(a.no)}>
@@ -393,9 +394,10 @@ function FloorPanel({ data, floor, attention, waiters, onOpenTable, onTab }) {
               </button>
             </li>
           ))}
-        </ul>
+          </ul>
+          {attention.length > 4 && <button type="button" className="dash-more" onClick={() => onTab('floor')}>{plural(attention.length - 4, 'more item')} on the floor</button>}
+        </>
       )}
-      {attention.length > 4 && <button type="button" className="dash-more" onClick={() => onTab('floor')}>{plural(attention.length - 4, 'more item')} on the floor</button>}
 
       <button type="button" className="dash-cta" onClick={() => onTab('floor')}><Icon name="grid" size={20} />Open floor plan</button>
     </aside>
