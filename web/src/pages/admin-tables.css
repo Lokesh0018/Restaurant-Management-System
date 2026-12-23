@@ -18,41 +18,47 @@
 .admin .adm-floor-chip[aria-pressed="true"] b { color: var(--black); background: var(--sun); }
 .admin .adm-floor-legend li.zero .adm-floor-chip { color: var(--ink-2); opacity: .6; }
 
-/* Tiles */
-.admin .adm-tiles { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+/* Tiles: each in-use table wears a soft tint of its status colour, with a short status tab on top
+   (a tab, not a full-width strip, so it doesn't bend into a crescent along the rounded corners) */
+/* every tile the same size: equal columns, every row as tall as the tallest tile, content laid on the same lines */
+.admin .adm-tiles { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); grid-auto-rows: 1fr; gap: 12px; }
 .admin .adm-tile {
-  --acc: var(--t-free);
-  --sh: 0 1px 2px rgb(20 21 22 / .05), 0 6px 18px rgb(20 21 22 / .05);
-  position: relative; overflow: hidden; align-content: start; gap: 10px; padding: 19px 16px 14px;
-  background: #fff; border-radius: 22px; box-shadow: inset 0 5px 0 var(--acc), var(--sh);
-  cursor: pointer; transition: box-shadow .2s, transform .2s, background-color .2s;
+  --acc: transparent; --bg: #fff; --ring: rgb(20 21 22 / .08);
+  --sh: 0 1px 2px rgb(20 21 22 / .04), 0 6px 16px rgb(20 21 22 / .05);
+  position: relative; overflow: hidden; align-content: start; gap: 9px; padding: 18px 16px 14px;
+  background: var(--bg); border: 0; border-radius: 20px; box-shadow: inset 0 0 0 1.5px var(--ring), var(--sh);
+  cursor: pointer; transition: box-shadow .18s ease, background-color .18s ease;
 }
-.admin .adm-tile.s-ACTIVE { --acc: var(--t-active); }
-.admin .adm-tile.s-OPENED { --acc: var(--t-opened); }
-.admin .adm-tile.s-BILL_REQUESTED { --acc: var(--t-bill); background: #fff6ee; --sh: 0 0 0 1.5px #f1c9a6, 0 8px 22px rgb(224 145 74 / .16); }
-.admin .adm-tile.s-PAID { --acc: var(--t-paid); }
-.admin .adm-tile:hover { transform: translateY(-2px); box-shadow: inset 0 5px 0 var(--acc), 0 2px 4px rgb(20 21 22 / .06), 0 14px 28px rgb(20 21 22 / .1); }
-.admin .adm-tile.sel, .admin .adm-tile.sel:hover { padding: 19px 16px 14px; box-shadow: inset 0 5px 0 var(--acc), 0 0 0 2.5px var(--black), 0 14px 28px rgb(20 21 22 / .12); }
+.admin .adm-tile::before {
+  content: ''; position: absolute; top: 0; left: 16px; width: 34px; height: 4px; border-radius: 0 0 4px 4px; background: var(--acc);
+}
+.admin .adm-tile.s-ACTIVE { --acc: var(--t-active); --bg: #f2f8f4; --ring: #cfe5d7; }
+.admin .adm-tile.s-OPENED { --acc: var(--t-opened); --bg: #f6faf1; --ring: #dbeacd; }
+.admin .adm-tile.s-BILL_REQUESTED { --acc: var(--t-bill); --bg: #fff5ec; --ring: #f1c9a6; --sh: 0 8px 22px rgb(224 145 74 / .16); }
+.admin .adm-tile.s-PAID { --acc: var(--t-paid); --bg: #f1f5fb; --ring: #cddbef; }
+.admin .adm-tile:hover { box-shadow: inset 0 0 0 1.5px var(--ring), 0 2px 4px rgb(20 21 22 / .05), 0 12px 26px rgb(20 21 22 / .1); }
+.admin .adm-tile.sel, .admin .adm-tile.sel:hover { padding: 18px 16px 14px; box-shadow: inset 0 0 0 2.5px var(--black), 0 12px 26px rgb(20 21 22 / .12); }
 .admin .adm-tile:focus-visible { outline: 3px solid var(--sun); outline-offset: 3px; }
 
-.admin .adm-tile-top { gap: 8px; color: var(--ink-2); }
-.admin .adm-tile-no { font-family: var(--font-sans); font-size: 30px; font-weight: 700; letter-spacing: -.03em; }
+.admin .adm-tile-top { gap: 8px; height: 36px; color: var(--ink-2); }
+.admin .adm-tile { grid-template-rows: 36px 28px repeat(2, 20px); min-height: 0; height: 100%; }
+.admin .adm-tile-no { font-family: var(--font-sans); font-size: 30px; font-weight: 700; letter-spacing: -.03em; color: var(--ink); }
 .admin .adm-tile-badge { min-width: 24px; height: 24px; color: #fff; background: var(--black); }
 .admin .adm-tile-badge.ready { color: var(--black); background: var(--sun); box-shadow: 0 0 0 3px rgb(247 215 10 / .3); }
-.admin .adm-tile .adm-state { justify-self: start; padding: 4px 10px; font-size: 13px; font-weight: 600; }
-.admin .adm-tile-line { font-size: 14px; }
+.admin .adm-tile .adm-state { justify-self: start; padding: 4px 10px; font-size: 13px; font-weight: 600; background: #fff; }
+.admin .adm-tile-line { gap: 7px; font-size: 14px; color: var(--ink-2); }
 .admin .adm-tile-line.warn { font-weight: 600; color: #a64d12; }
 .admin .adm-tile-line.warn .ico { color: #c8641e; }
+.admin .adm-tile-seats { display: none; }
 
-/* Free tables: quiet, dashed, no empty "—" rows */
-.admin .adm-tile.s-INACTIVE { background: transparent; box-shadow: inset 0 0 0 1.5px #d4d7d9; }
-.admin .adm-tile.s-INACTIVE, .admin .adm-tile.s-INACTIVE.sel { padding-top: 16px; }
-.admin .adm-tile.s-INACTIVE.sel { box-shadow: 0 0 0 2.5px var(--black), 0 14px 28px rgb(20 21 22 / .12); }
-.admin .adm-tile.s-INACTIVE .adm-tile-no { color: var(--ink-2); }
+/* Free tables: quiet outlined cards that say how many they seat */
+.admin .adm-tile.s-INACTIVE { --bg: transparent; --ring: #d6d9db; --sh: 0 0 #0000; }
+.admin .adm-tile.s-INACTIVE .adm-tile-no { color: #6b7073; }
 .admin .adm-tile.s-INACTIVE .adm-tile-line { display: none; }
-.admin .adm-tile.s-INACTIVE .adm-state { color: var(--ink-2); background: var(--surface-3); }
-.admin .adm-tile.s-INACTIVE:hover { background: #fff; box-shadow: inset 0 0 0 1.5px #c3c7ca, 0 10px 22px rgb(20 21 22 / .07); }
-.admin .adm-tile.s-INACTIVE.sel { background: #fff; }
+.admin .adm-tile.s-INACTIVE .adm-tile-seats { display: flex; }
+.admin .adm-tile.s-INACTIVE .adm-state { color: var(--ink-2); background: #eef0f0; }
+.admin .adm-tile.s-INACTIVE:hover { --bg: #fff; }
+.admin .adm-tile.s-INACTIVE.sel { --bg: #fff; }
 
 /* Bill waiting: a soft pulse so it is seen from across the room */
 @media (prefers-reduced-motion: no-preference) {
@@ -64,18 +70,62 @@
 @keyframes adm-bill-pulse { 0% { box-shadow: inset 0 0 0 0 rgb(224 145 74 / .5); } 70%, 100% { box-shadow: inset 0 0 0 10px rgb(224 145 74 / 0); } }
 
 /* Detail panel */
-.admin .adm-floor .adm-detail { padding: 22px; background: #fff; border-radius: 26px; box-shadow: 0 1px 2px rgb(20 21 22 / .05), 0 10px 26px rgb(20 21 22 / .06); }
+.admin .adm-floor .adm-detail { padding: 22px 22px 0; background: #fff; border-radius: 26px; box-shadow: 0 1px 2px rgb(20 21 22 / .05), 0 10px 26px rgb(20 21 22 / .06); }
+.admin .adm-floor .adm-detail > .empty { margin-bottom: 22px; }
+.admin .adm-detail-in { gap: 18px; }
+.admin .adm-detail-head { gap: 12px; }
 .admin .adm-detail-head h2 { font-size: 28px; font-weight: 700; letter-spacing: -.03em; }
-.admin .adm-detail-free { background: var(--surface-2); border: 1.5px dashed #d4d7d9; border-radius: 18px; }
+.admin .adm-detail-head .adm-state.lg { padding: 6px 12px; font-size: 13.5px; font-weight: 600; }
+.admin .adm-detail-free { margin-bottom: 22px; background: var(--surface-2); border: 1.5px dashed #d4d7d9; border-radius: 18px; }
 .admin .adm-detail-free .ico { color: var(--ink); }
-.admin .adm-detail-stats { background: var(--sun-soft); }
-.admin .adm-detail-stats > div { border-left-color: rgb(20 21 22 / .1); }
-.admin .adm-detail-stats .ico { color: var(--ink); }
-.admin .adm-detail .empty { min-height: 260px; place-content: center; }
+
+/* three figures side by side: icon, small label, big number, each on its own line so nothing wraps */
+.admin .adm-detail-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 0; background: none; border-radius: 0; }
+.admin .adm-detail-stats > div {
+  display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 2px; padding: 12px 12px 11px;
+  border: 0; border-radius: 16px; background: #f5f6f4;
+}
+.admin .adm-detail-stats > div:first-child { background: var(--sun-soft, #fdf6c4); }
+.admin .adm-detail-stats .ico { grid-row: auto; width: 20px; height: 20px; margin-bottom: 4px; color: var(--ink); }
+.admin .adm-detail-stats dt { overflow: hidden; font-size: 12px; font-weight: 600; color: var(--ink-2); white-space: nowrap; text-overflow: ellipsis; }
+.admin .adm-detail-stats dd { font-family: var(--font-sans); font-size: 19px; font-weight: 800; letter-spacing: -.01em; }
+
+.admin .adm-detail-sec { gap: 10px; padding-top: 16px; }
+.admin .adm-detail-sec h3, .admin .adm-bill h3 { font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
+.admin .adm-waiter-row { padding: 8px 8px 8px 14px; border-radius: 18px; background: #f5f6f4; }
+.admin .adm-waiter-name { font-size: 15.5px; }
+.admin .adm-waiter-row .adm-select select { min-width: 0; }
+
+/* each order is its own small card */
+.admin .adm-order { gap: 8px; padding: 12px 14px; border: 0; border-radius: 16px; background: #f7f8f7; }
+.admin .adm-order.void { opacity: .6; }
+.admin .adm-order.void .adm-lines { text-decoration: line-through; text-decoration-color: rgb(20 21 22 / .35); }
+.admin .adm-order-head b { font-size: 15px; }
+.admin .adm-lines li { grid-template-columns: minmax(0, 1fr) auto 72px; gap: 12px; padding: 2px 0; font-size: 14.5px; }
+.admin .adm-lines .adm-x { color: var(--ink-2); }
+.admin .adm-total { align-items: center; padding: 14px 2px 0; font-family: var(--font-sans); font-size: 15px; }
+.admin .adm-total b { font-size: 24px; font-weight: 800; letter-spacing: -.02em; }
+
+/* the bill reads like a printed receipt */
+.admin .adm-bill { gap: 10px; padding: 16px 16px 14px; background: #fff; border: 1.5px dashed #cfd3d5; border-radius: 18px; }
+.admin .adm-bill dl > div { font-size: 14.5px; }
+.admin .adm-bill dd { font-weight: 600; }
+.admin .adm-bill .tot { margin-top: 6px; padding-top: 10px; border-top: 1.5px dashed #cfd3d5; font-size: 17px; font-weight: 800; }
+
+/* actions stay in reach at the bottom of the panel while its contents scroll */
+.admin .adm-detail-actions {
+  position: sticky; bottom: 0; z-index: 1; margin: 0 -22px; padding: 14px 22px 20px;
+  background: linear-gradient(180deg, rgb(255 255 255 / 0), #fff 18px);
+}
+.admin .adm-detail-actions .btn { min-height: 48px; border-radius: 999px; font-size: 15.5px; }
+.admin .adm-detail-actions:empty { display: block; padding: 0 0 22px; }
+.admin .adm-detail .banner { border-radius: 14px; }
 
 @media (max-width: 560px) {
   .admin .adm-tiles { grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 10px; }
   .admin .adm-tile, .admin .adm-tile.sel { padding: 17px 12px 12px; }
+  .admin .adm-tile::before { left: 12px; }
+  .admin .adm-detail-stats dd { font-size: 17px; }
   .admin .adm-tile-no { font-size: 26px; }
   .admin .adm-floor-legend { flex-wrap: nowrap; overflow-x: auto; width: 100%; padding-bottom: 2px; }
 }

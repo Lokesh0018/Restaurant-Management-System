@@ -12,6 +12,7 @@ import { requestBill, issueBill, recordPayment, closeTable, reassignManually, un
 import { cleanOptions } from '../services/menu-rules.js';
 import { runningOffers, offerInput, describeOffer } from '../services/offers.js';
 import { buildReport } from '../services/reports.js';
+import { waiterPerformance } from '../services/waiter-performance.js';
 import { claimTable, releaseTablesOf } from '../services/assignment.js';
 import { saveMenuImage, deleteMenuImage, readMenuImage, MAX_IMAGE_BYTES } from '../services/menu-images.js';
 
@@ -231,7 +232,7 @@ api.get('/admin/overview', requireRole(ROLES.manager), wrap(async () => {
     'SELECT t.table_no, t.seats FROM restaurant_tables t WHERE t.is_active ORDER BY t.table_no');
   const sessions = await sessionsWhere('ts.closed_at IS NULL', []);
   const waiters = await db.many(
-    `SELECT s.id, s.name,
+    `SELECT s.id, s.name, s.email, s.phone,
             EXISTS (SELECT 1 FROM shifts sh WHERE sh.staff_id = s.id AND sh.clock_out_at IS NULL) AS on_shift,
             COALESCE(wl.active_orders, 0) AS active_orders, COALESCE(wl.ready_not_served, 0) AS ready_not_served,
             (SELECT COUNT(*) FROM table_sessions ts WHERE ts.waiter_id = s.id AND ts.closed_at IS NULL) AS open_tables,
@@ -318,6 +319,79 @@ api.post('/admin/sessions/:id/reassign', requireRole(ROLES.manager), wrap((req) 
 api.post('/admin/staff/:id/clock-in', requireRole(ROLES.manager), wrap((req) => clockIn(Number(req.params.id))));
 api.post('/admin/staff/:id/clock-out', requireRole(ROLES.manager), wrap((req) => clockOut(Number(req.params.id), { byManager: true })));
 
+// ---- waiters: add, edit and remove (removing keeps the row, so past orders and ratings keep their waiter) ----
+const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/;
+function waiterInput(b = {}, { partial = false } = {}) {
+  const v = {};
+  if (!partial || b.name !== undefined) {
+    const name = String(b.name || '').trim().replace(/\s+/g, ' ');
+    if (name.length < 2 || name.length > 60) throw new HttpError(400, 'Name must be 2 to 60 characters');
+    v.name = name;
+  }
+  if (!partial || b.email !== undefined) {
+    const email = String(b.email || '').trim().toLowerCase();
+    if (!EMAIL_RE.test(email) || email.length > 190) throw new HttpError(400, 'Enter a valid email; the waiter signs in with it');
+    v.email = email;
+  }
+  if (b.phone !== undefined) {
+    const phone = String(b.phone || '').trim();
+    if (phone && !/^\+?[\d\s-]{6,20}$/.test(phone)) throw new HttpError(400, 'Phone has 6 to 20 digits, e.g. +91 98765 43210');
+    v.phone = phone || null;
+  }
+  if (!partial || b.password) {
+    const pw = String(b.password || '');
+    if (pw.length < 8 || pw.length > 72) throw new HttpError(400, 'Password must be 8 to 72 characters');
+    v.password_hash = bcrypt.hashSync(pw, 10);
+  }
+  return v;
+}
+const staffChanged = () => emit('admin.changed', {}, ['admin']);
+async function waiterById(id) {
+  const w = await db.one("SELECT id, name, email FROM staff WHERE id = $1 AND role = 'WAITER' AND is_active", [id]);
+  if (!w) throw new HttpError(404, 'That waiter was not found. It may have been removed already.');
+  return w;
+}
+
+api.post('/admin/waiters', requireRole(ROLES.manager), wrap(async (req) => {
+  const v = waiterInput(req.body);
+  const same = await db.one('SELECT id, role, is_active FROM staff WHERE email = $1', [v.email]);
+  if (same && (same.is_active || same.role !== 'WAITER')) throw new HttpError(409, 'Someone already signs in with that email');
+  if (same) { // a removed waiter coming back: same account, new details
+    await db.query('UPDATE staff SET name = $2, phone = $3, password_hash = $4, is_active = true WHERE id = $1',
+      [same.id, v.name, v.phone ?? null, v.password_hash]);
+    staffChanged();
+    return { id: same.id, restored: true };
+  }
+  const r = await db.query("INSERT INTO staff(name, role, email, phone, password_hash) VALUES ($1, 'WAITER', $2, $3, $4)",
+    [v.name, v.email, v.phone ?? null, v.password_hash]);
+  staffChanged();
+  return { id: r.insertId };
+}));
+
+api.patch('/admin/waiters/:id', requireRole(ROLES.manager), wrap(async (req) => {
+  const w = await waiterById(Number(req.params.id));
+  const v = waiterInput(req.body, { partial: true });
+  if (v.email && v.email !== w.email && await db.one('SELECT id FROM staff WHERE email = $1 AND id <> $2', [v.email, w.id])) {
+    throw new HttpError(409, 'Someone already signs in with that email');
+  }
+  const cols = Object.keys(v);
+  if (!cols.length) return { id: w.id };
+  await db.query(`UPDATE staff SET ${cols.map((c, i) => `${c} = $${i + 2}`).join(', ')} WHERE id = $1`, [w.id, ...cols.map((c) => v[c])]);
+  staffChanged();
+  return { id: w.id };
+}));
+
+api.delete('/admin/waiters/:id', requireRole(ROLES.manager), wrap(async (req) => {
+  const w = await waiterById(Number(req.params.id));
+  const { rows } = await db.query('SELECT COUNT(*) AS n FROM table_sessions WHERE waiter_id = $1 AND closed_at IS NULL', [w.id]);
+  const n = Number(rows[0].n);
+  if (n) throw new HttpError(409, `${w.name} still serves ${n} open table${n > 1 ? 's' : ''}. Move ${n > 1 ? 'them' : 'it'} with Reassign waiter on the Tables tab first.`);
+  await db.query('UPDATE shifts SET clock_out_at = now() WHERE staff_id = $1 AND clock_out_at IS NULL', [w.id]);
+  await db.query('UPDATE staff SET is_active = false WHERE id = $1', [w.id]);
+  staffChanged();
+  return { id: w.id };
+}));
+
 // ---- restaurant settings (details on the bill, UPI, tax) ----
 const SETTING_FIELDS = { restaurantName: 'restaurant_name', tagline: 'tagline', address: 'address', phone: 'phone', gstin: 'gstin', fssai: 'fssai',
   upiId: 'upi_id', upiName: 'upi_name', taxPercent: 'tax_percent' };
@@ -393,6 +467,7 @@ const menuChanged = () => emit('menu.changed', {}, ['admin', 'kitchen', 'custome
 function menuItemInput(b = {}, partial = false) {
   const has = (k) => b[k] !== undefined;
   const out = {};
+api.get('/admin/waiters/performance', requireRole(ROLES.manager), wrap((req) => waiterPerformance(Number(req.query.days || 7))));
   if (!partial || has('name')) {
     const name = String(b.name ?? '').trim();
     if (name.length < 2 || name.length > 60) throw new HttpError(400, 'Name must be 2 to 60 characters');
