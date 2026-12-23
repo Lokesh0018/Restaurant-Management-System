@@ -99,6 +99,7 @@ export function WaiterDialog({ waiter, call, onClose }) {
 /** Confirm, then remove a waiter (their account stops working; past orders keep their name). */
 export function askRemoveWaiter(w, call, setAsk) {
   setAsk({
+    icon: 'trash',
     title: `Remove ${w.name}?`,
     text: w.open_tables
       ? `${w.name} still serves ${w.open_tables} open table${w.open_tables > 1 ? 's' : ''}. Move them with Reassign waiter on the Tables tab first.`

@@ -181,7 +181,7 @@ export function SettingsTab({ token, push }) {
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const EMPTY_OFFER = { title: '', kind: 'percent', value: '', categoryId: '', minBill: '', days: [], startTime: '', endTime: '', isActive: true };
 
-export function OffersTab({ token, push, cur }) {
+export function OffersTab({ token, push, cur, setAsk }) {
   const [list, setList] = useState([]);
   const [cats, setCats] = useState([]);
   const [menu, setMenu] = useState([]);
@@ -288,7 +288,14 @@ export function OffersTab({ token, push, cur }) {
                     onChange={() => run(`/admin/offers/${o.id}`, { method: 'PUT', body: { ...toForm(o), isActive: !o.is_active } }, o.is_active ? 'Offer paused' : 'Offer turned on')} />
                   <div className="grow" />
                   <button type="button" className="icon-btn adm-icon-btn danger" title="Delete offer" aria-label={`Delete ${o.title}`}
-                    onClick={() => window.confirm(`Delete the offer "${o.title}"? Bills already given keep their discount.`) && run(`/admin/offers/${o.id}`, { method: 'DELETE' }, 'Offer deleted')}>
+                    onClick={() => setAsk({
+                      icon: 'trash',
+                      title: `Delete "${o.title}"?`,
+                      text: 'Guests stop getting this discount straight away. Bills already given keep it. This can\'t be undone.',
+                      keepLabel: 'No, keep offer',
+                      confirmLabel: 'Yes, delete offer',
+                      onConfirm: () => run(`/admin/offers/${o.id}`, { method: 'DELETE' }, `Offer "${o.title}" deleted`),
+                    })}>
                     <Icon name="trash" size={18} />
                   </button>
                   <button type="button" className="btn btn-sm adm-outline" onClick={() => setEditing(toForm(o))}><Icon name="edit" size={16} />Edit</button>

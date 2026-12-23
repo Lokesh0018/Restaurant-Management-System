@@ -120,7 +120,7 @@ export function ItemsList({ items, tickable, onTick, checks, itemClass }) {
  * Tapping outside or pressing Escape also keeps the order.
  * reasons: optional quick-pick list; with needReason the action stays disabled until a reason is given.
  */
-export function ConfirmDialog({ title, items, text, keepLabel = 'No, keep it', confirmLabel = 'Yes, cancel', reasons, needReason, onConfirm, onClose }) {
+export function ConfirmDialog({ title, items, text, keepLabel = 'No, keep it', confirmLabel = 'Yes, cancel', reasons, needReason, icon, onConfirm, onClose }) {
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -136,10 +136,11 @@ export function ConfirmDialog({ title, items, text, keepLabel = 'No, keep it', c
   }
   return (
     <div className="modal-bg" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="modal confirm" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title">
+      <div className={`modal confirm${icon ? ' has-ico' : ''}`} role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby={text ? 'confirm-text' : undefined}>
+        {icon && <span className="confirm-ico" aria-hidden="true"><Icon name={icon} size={26} /></span>}
         <h2 id="confirm-title">{title}</h2>
         {items && <ItemsList items={items} />}
-        {text && <p className="muted">{text}</p>}
+        {text && <p className="muted" id="confirm-text">{text}</p>}
         {(reasons || needReason) && (
           <div className="confirm-reason">
             {reasons && (

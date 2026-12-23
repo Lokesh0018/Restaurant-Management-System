@@ -73,6 +73,7 @@ function ManageTablesDialog({ data, call, setAsk, onClose }) {
   }
   function remove(t) {
     setAsk({
+      icon: 'trash',
       title: `Remove Table ${t.table_no}?`,
       text: 'Guests can no longer order from its QR code. Its past orders and bills are kept, and you can add the table back later with the same number.',
       keepLabel: 'No, keep it',

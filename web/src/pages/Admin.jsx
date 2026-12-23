@@ -15,6 +15,7 @@ import { ManageTablesButton } from './AdminTablesManage.jsx'; // add, edit and r
 import { WaiterDialog, askRemoveWaiter, waiterCode } from './AdminWaitersManage.jsx'; // add, edit and remove waiters
 import { WaiterPerformance } from './AdminWaiterPerformance.jsx'; // per-waiter time worked, orders served, ratings
 import './admin-menu.css'; // Menu tab: quick filters, grouped dish list
+import './admin-confirm.css'; // the Are you sure? pop-up
 
 const TABS = [
   ['overview', 'Overview', 'home'], ['floor', 'Tables', 'grid'], ['waiters', 'Waiters', 'person'], ['menu', 'Menu', 'concierge'],
@@ -162,7 +163,7 @@ export default function Admin({ auth, logout }) {
             ? <WaitersTab data={data} call={call} now={now} setAsk={setAsk} token={auth.token} cur={cur} />
             : <><PageHead title="Waiter management" sub="Track shifts and keep service running smoothly." />{loading}</>)}
           {tab === 'menu' && <MenuTab token={auth.token} cur={cur} push={push} tick={menuTick} setAsk={setAsk} />}
-          {tab === 'offers' && <OffersTab token={auth.token} push={push} cur={cur} />}
+          {tab === 'offers' && <OffersTab token={auth.token} push={push} cur={cur} setAsk={setAsk} />}
           {tab === 'reports' && <ReportsTab token={auth.token} push={push} cur={cur} tableCount={data?.tables.length || 0} />}
           {tab === 'settings' && <SettingsTab token={auth.token} push={push} />}
           {tab === 'qr' && <QrTab token={auth.token} tables={data?.tables || []} brandName={info.restaurantName} />}
@@ -707,6 +708,7 @@ function MenuTab({ token, cur, push, tick, setAsk }) {
   }
   const toggle = (i) => run(`/admin/menu/${i.id}`, { method: 'PATCH', body: { isAvailable: !i.is_available } }, i.is_available ? `${i.name} marked sold out` : `${i.name} is available again`);
   const remove = (i) => setAsk({
+    icon: 'trash',
     title: `Remove ${i.name}?`,
     text: 'Guests will no longer see it on the menu. Past orders and bills keep it.',
     keepLabel: 'No, keep it',
@@ -820,7 +822,7 @@ function MenuTab({ token, cur, push, tick, setAsk }) {
                       <tr key={i.id} className={i.is_available ? '' : 'off'}>
                       <td>
                         <div className="adm-dish">
-                          <PhotoCell item={i} token={token} push={push} onChanged={load} />
+                          <PhotoCell item={i} token={token} push={push} onChanged={load} setAsk={setAsk} />
                           <div className="adm-dish-txt">
                             <b><span className={`veg ${i.is_veg ? 'v' : 'nv'}`} title={i.is_veg ? 'Veg' : 'Non-veg'} />{i.name}</b>
                             {!i.is_available && <span className="adm-soldout">Sold out</span>}
@@ -876,7 +878,7 @@ export function StockCell({ item, onSave }) {
 }
 
 // Dish photo: tap the square to add or change it, ✕ to remove. Stored in the database.
-function PhotoCell({ item, token, push, onChanged }) {
+function PhotoCell({ item, token, push, onChanged, setAsk }) {
   const input = useRef(null);
   const [busy, setBusy] = useState(false);
   const src = menuImageUrl(item);
@@ -896,8 +898,14 @@ function PhotoCell({ item, token, push, onChanged }) {
       setBusy(false);
     }
   }
-  async function remove() {
-    if (!window.confirm(`Remove the photo of "${item.name}"?`)) return;
+  function remove() {
+    setAsk({
+      icon: 'photo',
+      title: `Remove the photo of ${item.name}?`,
+      text: 'Guests will see the dish without a picture until you add a new one.',
+      keepLabel: 'No, keep photo',
+      confirmLabel: 'Yes, remove photo',
+      onConfirm: async () => {
     try {
       await api(`/admin/menu/${item.id}/image`, { method: 'DELETE', token });
       push('Photo removed', 'ok');
@@ -905,6 +913,8 @@ function PhotoCell({ item, token, push, onChanged }) {
     } catch (err) {
       push(err.message, 'error');
     }
+      },
+    });
   }
 
   return (

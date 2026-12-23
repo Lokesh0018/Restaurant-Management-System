@@ -1,0 +1,37 @@
+/* The admin "Are you sure?" pop-up (ConfirmDialog): centred card, icon badge, side-by-side buttons. */
+
+.admin .modal-bg:has(> .modal.confirm) { background: rgb(14 15 16 / .5); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+.admin .modal.confirm {
+  width: min(440px, calc(100vw - 32px)); display: grid; gap: 10px; padding: 28px 26px 24px; text-align: center;
+  background: #fff; border: 0; border-radius: 28px; box-shadow: 0 24px 60px rgb(14 15 16 / .28);
+}
+.admin .modal.confirm .confirm-ico {
+  justify-self: center; display: grid; place-items: center; width: 64px; height: 64px; margin-bottom: 6px;
+  color: #b3261e; background: #fdecea; border-radius: 50%; box-shadow: 0 0 0 8px #fff6f5;
+}
+.admin .modal.confirm h2 { margin: 0; font-size: 22px; font-weight: 700; line-height: 1.25; letter-spacing: -.02em; color: var(--ink); overflow-wrap: anywhere; }
+.admin .modal.confirm p.muted { margin: 0 0 8px; font-size: 15px; line-height: 1.55; color: var(--ink-2); }
+.admin .modal.confirm .confirm-actions { grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 6px; }
+.admin .modal.confirm .confirm-actions .btn {
+  min-height: 50px; padding: 0 16px; justify-content: center; font-size: 15.5px; font-weight: 700; border-radius: 999px;
+}
+/* keep is the safe default: quiet outline, focused first; delete is solid red */
+.admin .modal.confirm .confirm-actions .btn-primary { color: var(--ink); background: #fff; border: 0; box-shadow: inset 0 0 0 1.5px #d4d7d9; }
+.admin .modal.confirm .confirm-actions .btn-primary:hover { background: #f5f6f5; }
+.admin .modal.confirm .confirm-actions .btn-danger { color: #fff; background: #c62f24; border: 0; box-shadow: 0 8px 18px rgb(198 47 36 / .28); }
+.admin .modal.confirm .confirm-actions .btn-danger:hover:not(:disabled) { background: #a8261c; }
+.admin .modal.confirm .confirm-actions .btn-danger:disabled { opacity: .6; box-shadow: none; }
+.admin .modal.confirm .confirm-actions .btn:focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; }
+.admin .modal.confirm .confirm-reason { text-align: left; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .admin .modal.confirm { animation: confirm-in .22s cubic-bezier(.2, .8, .3, 1); }
+  .admin .modal.confirm .confirm-ico { animation: confirm-ico .4s .05s cubic-bezier(.3, 1.5, .5, 1) both; }
+}
+@keyframes confirm-in { from { opacity: 0; transform: translateY(10px) scale(.97); } }
+@keyframes confirm-ico { from { transform: scale(.6); opacity: 0; } }
+
+@media (max-width: 420px) {
+  .admin .modal.confirm .confirm-actions { grid-template-columns: minmax(0, 1fr); }
+  .admin .modal.confirm .confirm-actions .btn-danger { order: -1; }
+}
