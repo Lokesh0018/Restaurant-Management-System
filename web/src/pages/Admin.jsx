@@ -8,6 +8,7 @@ import { SettingsTab, OffersTab, ReportsTab, OptionsEditor } from './AdminExtras
 import { Icon, PageHead, Panel, Empty, plural, initials, pad2 } from './AdminCharts.jsx';
 import { OverviewTab, FLOOR_STATES, tableState, durText, orderValue } from './AdminOverview.jsx';
 import './admin.css';
+import './admin-side.css';
 
 const TABS = [
   ['overview', 'Overview', 'home'], ['floor', 'Floor', 'grid'], ['waiters', 'Waiters', 'person'], ['menu', 'Menu', 'concierge'],
@@ -29,6 +30,10 @@ function useDismiss(ref) {
   }, [ref]);
 }
 
+const SIDE_KEY = 'rms.admin.side';
+/** On tablets the opened sidebar floats over the page, so it closes after a pick or Escape. */
+const overlaySide = () => typeof window !== 'undefined' && window.matchMedia('(min-width: 768px) and (max-width: 1100px)').matches;
+
 export default function Admin({ auth, logout }) {
   const info = useInfo();
   const [tab, setTabState] = useState(() => {
@@ -47,6 +52,18 @@ export default function Admin({ auth, logout }) {
   const { toasts, push, dismiss } = useToasts();
   const [ask, setAsk] = useState(null); // open "are you sure?" dialog
   const now = useNow(10000);
+  // wide screens: the icon rail opens into a labelled sidebar from the logo and closes from its X
+  const [sideOpen, setSideOpenState] = useState(() => { try { return localStorage.getItem(SIDE_KEY) === 'open'; } catch { return false; } });
+  const setSideOpen = useCallback((open) => {
+    setSideOpenState(open);
+    try { localStorage.setItem(SIDE_KEY, open ? 'open' : 'closed'); } catch { /* private mode */ }
+  }, []);
+  useEffect(() => {
+    if (!sideOpen) return undefined;
+    const onKey = (e) => { if (e.key === 'Escape' && overlaySide()) setSideOpen(false); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [sideOpen, setSideOpen]);
 
   const seq = useRef(0);
   const load = useCallback(async () => {
@@ -91,16 +108,22 @@ export default function Admin({ auth, logout }) {
   const loading = <div className="adm-loading" aria-busy="true"><span className="skel skel-kpis" /><span className="skel skel-chart" /></div>;
 
   return (
-    <div className="admin adm">
-      <aside className="adm-side">
+    <div className={`admin adm${sideOpen ? ' side-open' : ''}`}>
+      {sideOpen && <button type="button" className="adm-side-scrim" aria-label="Close the menu" tabIndex={-1} onClick={() => setSideOpen(false)} />}
+      <aside className="adm-side" id="adm-side">
         <div className="adm-brand">
           <h1 className="sr-only">{info.restaurantName || 'Euphoria'} Admin</h1>
-          <Logo size={46} className="adm-emblem" />
+          <button type="button" className="adm-brand-btn" aria-expanded={sideOpen} aria-controls="adm-side" aria-label="Expand the menu" title="Expand the menu" onClick={() => setSideOpen(true)}>
+            <Logo size={46} className="adm-emblem" />
+          </button>
           <Brand name={info.restaurantName} className="adm-logo" />
+          <button type="button" className="adm-side-close" aria-expanded={sideOpen} aria-controls="adm-side" aria-label="Collapse the menu" title="Collapse the menu" onClick={() => setSideOpen(false)}>
+            <Icon name="x" size={22} strokeWidth={1.8} />
+          </button>
         </div>
         <nav className="adm-nav" aria-label="Admin sections">
           {TABS.map(([k, l, ic], i) => (
-            <button key={k} type="button" className={`${tab === k ? 'on' : ''}${i >= MAIN_TABS ? ' extra' : ''}`} aria-current={tab === k ? 'page' : undefined} onClick={() => setTab(k)}>
+            <button key={k} type="button" className={`${tab === k ? 'on' : ''}${i >= MAIN_TABS ? ' extra' : ''}`} aria-current={tab === k ? 'page' : undefined} onClick={() => { setTab(k); if (overlaySide()) setSideOpen(false); }}>
               <Icon name={ic} size={22} strokeWidth={1.6} /><span>{l}</span>
               {k === 'floor' && billWaiting > 0 && <em className="adm-nav-badge" title={`${plural(billWaiting, 'table')} waiting for the bill`}>{billWaiting}</em>}
             </button>
