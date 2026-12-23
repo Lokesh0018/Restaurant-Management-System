@@ -5,6 +5,7 @@ import { Icon, Brand, TableIcon } from '../icons.jsx';
 import { useLang, LANGS } from '../i18n.js';
 import ThankYou from '../ThankYou.jsx';
 import '../guest-theme.css'; // logo theme for the guest pages (after styles.css and bento.css)
+import '../guest-menu.css'; // menu tab polish: dish cards, section heads, offer coupon, search focus
 
 // The cart is kept on the phone (per table) so it survives leaving the page and scanning again.
 // It is cleared once the order is placed or the table closes, and forgotten after 3 hours.
@@ -624,7 +625,7 @@ function Dish({ item: i, cur, t, canOrder, qtyOf, addDish, roomFor, setLineQty, 
   const hasOptions = i.options?.length > 0;
   const low = i.is_available && i.stock_left != null && i.stock_left <= 5;
   return (
-    <article className={`g-dish rise${mini ? ' mini' : ''}${i.is_available ? '' : ' soldout'}`} style={{ '--d': `${Math.min(n, 8) * 45}ms` }}>
+    <article className={`g-dish rise${mini ? ' mini' : ''}${i.is_available ? '' : ' soldout'}${qty ? ' incart' : ''}`} style={{ '--d': `${Math.min(n, 8) * 45}ms` }}>
       <div className="g-dish-img">
         {src
           ? <img src={src} alt="" loading="lazy" decoding="async" onLoad={(e) => e.currentTarget.classList.add('in')} />
@@ -635,7 +636,7 @@ function Dish({ item: i, cur, t, canOrder, qtyOf, addDish, roomFor, setLineQty, 
       <div className="g-dish-body">
         <h3><span className={`veg ${i.is_veg ? 'v' : 'nv'}`} role="img" aria-label={i.is_veg ? 'Veg' : 'Non-veg'} />{i.name}</h3>
         {!mini && i.description && <p className="g-dish-desc">{i.description}</p>}
-        {hasOptions && <span className="g-dish-custom">{qty ? t('inCart', { n: qty }) : t('customisable')}</span>}
+        {hasOptions && <span className={`g-dish-custom${qty ? ' in' : ''}`}>{qty ? t('inCart', { n: qty }) : t('customisable')}</span>}
         <div className="g-dish-foot">
           <span className="g-price">{money(i.price, cur)}</span>
           {i.is_available && canOrder && (hasOptions || qty === 0

@@ -1,0 +1,65 @@
+/* ============================================================================
+   Guest menu tab polish (over guest-theme.css): same logo palette, black / sunflower yellow / herb green.
+   Scoped to .cust. Loaded last from Customer.jsx.
+   ============================================================================ */
+
+/* ---- table row: the pill reads as a badge, black disc with the yellow table icon */
+.cust .g-table { box-shadow: var(--card-shadow); background: #fff; }
+.cust .g-table > .ico { color: var(--sun); background: var(--black); }
+
+/* ---- search: yellow focus ring, darker icon once typing */
+.cust .g-search input { transition: box-shadow .2s; }
+.cust .g-search input:focus { outline: none; box-shadow: 0 0 0 3px var(--sun), var(--card-shadow); }
+.cust .g-search:focus-within > .ico { color: var(--ink); }
+
+/* ---- offer: a coupon with a dashed tear line and punched edges */
+.cust .g-offer { position: relative; overflow: hidden; padding: 14px 18px 14px 14px; box-shadow: inset 0 0 0 1.5px rgb(20 21 22 / .1), var(--card-shadow); }
+.cust .g-offer::before, .cust .g-offer::after {
+  content: ''; position: absolute; top: 50%; width: 18px; height: 18px; margin-top: -9px; border-radius: 50%; background: var(--canvas);
+  box-shadow: inset 0 0 0 1.5px rgb(20 21 22 / .1);
+}
+.cust .g-offer::before { left: -9px; }
+.cust .g-offer::after { right: -9px; }
+.cust .g-offer-ico { margin-left: 8px; }
+.cust .g-offer > span:last-child { padding-left: 14px; border-left: 1.5px dashed rgb(20 21 22 / .22); }
+
+/* ---- section heads: title, count, then a hairline to the edge */
+.cust .g-sec-title::after { content: ''; flex: 1; height: 1px; margin-left: 4px; background: linear-gradient(90deg, var(--line-2), transparent); }
+.cust .g-sec { margin-top: 28px; }
+
+/* ---- dish cards */
+.cust .g-dish { box-shadow: inset 0 0 0 1px rgb(20 21 22 / .04), var(--card-shadow); }
+.cust .g-dish h3 { display: flex; align-items: baseline; gap: 0; }
+.cust .g-dish h3 .veg { flex: none; transform: translateY(1px); }
+.cust .g-dish-desc { font-size: 13.5px; color: var(--ink-2); }
+.cust .g-price { font-size: 18px; letter-spacing: -.01em; }
+
+/* "Customisable": a quiet text line; "2 in your order" turns into a yellow chip */
+.cust .g-dish-custom { padding: 0; font-size: 12.5px; font-weight: 600; color: var(--ink-2); background: none; }
+.cust .g-dish-custom.in { padding: 3px 10px 3px 8px; color: var(--black); background: var(--sun-soft); }
+.cust .g-dish-custom.in::before { background: var(--black); box-shadow: 0 0 0 2px var(--sun); }
+
+/* already in the order: a yellow ring so guests see what they picked while scrolling */
+.cust .g-dish.incart { box-shadow: inset 0 0 0 2px var(--sun), 0 10px 26px rgb(247 215 10 / .18); }
+.cust .g-dish.incart:hover { box-shadow: inset 0 0 0 2px var(--sun), var(--card-shadow-hi); }
+
+/* Add pill and the quantity stepper share one height */
+.cust .g-add { min-height: 42px; padding: 0 14px 0 18px; font-weight: 700; }
+.cust .g-dish .stepper.sm { min-height: 42px; border-radius: 999px; background: var(--sun); box-shadow: 0 6px 14px rgb(247 215 10 / .3); }
+.cust .g-dish .stepper.sm button { color: var(--black); }
+.cust .g-dish .stepper.sm span { font-weight: 800; color: var(--black); }
+
+/* Popular: every card the same shape — the "Customisable" note sits on the photo, so titles and prices line up */
+.cust .g-dish.mini { position: relative; }
+.cust .g-dish.mini .g-dish-custom { position: absolute; top: 14px; left: 14px; z-index: 1; padding: 3px 9px 3px 7px; color: var(--ink); background: rgb(255 255 255 / .92);
+  box-shadow: 0 2px 8px rgb(20 21 22 / .12); backdrop-filter: blur(4px); }
+.cust .g-dish.mini .g-dish-custom.in { color: var(--black); background: var(--sun); }
+.cust .g-dish.mini .g-dish-foot { padding-top: 10px; }
+
+/* ---- hero dots: 8px marks, 44px tap targets */
+.cust .g-hero-dots { gap: 0; margin-top: 2px; }
+.cust .g-hero-dots button { width: 36px; height: 44px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cust .g-search input { transition: none; }
+}
