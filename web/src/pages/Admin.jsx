@@ -9,6 +9,7 @@ import { Icon, PageHead, Panel, Empty, plural, initials, pad2 } from './AdminCha
 import { OverviewTab, FLOOR_STATES, tableState, durText, orderValue } from './AdminOverview.jsx';
 import './admin.css';
 import './admin-side.css';
+import './admin-frame.css'; // reference frame: grey canvas, bare rail, white stage (loaded last)
 
 const TABS = [
   ['overview', 'Overview', 'home'], ['floor', 'Tables', 'grid'], ['waiters', 'Waiters', 'person'], ['menu', 'Menu', 'concierge'],

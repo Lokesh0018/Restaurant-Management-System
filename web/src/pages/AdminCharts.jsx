@@ -414,7 +414,7 @@ export function ColumnChart({ rows, tickFmt = String, highlight, height = 220, c
   const max = Math.max(0, ...rows.map((r) => r.value));
   const ticks = niceTicks(max, whole);
   const top = ticks[ticks.length - 1];
-  const every = Math.ceil(rows.length / 12);
+  const every = Math.ceil(rows.length / 5); // a label every 3 hours, so "10 AM 12 PM" never touch
   const yW = Math.max(...ticks.map((t) => tickFmt(t).length)) * 7 + 6;
   return (
     <div className="viz-cols" style={{ '--h': `${height}px` }} onPointerLeave={() => setHover(null)}>
@@ -446,6 +446,67 @@ export function ColumnChart({ rows, tickFmt = String, highlight, height = 220, c
       <div className="viz-cols-x" aria-hidden="true">
         {rows.map((r, i) => <span key={r.key}>{i % every === 0 ? r.label : ''}</span>)}
       </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- stacked-block columns (Overview hero)
+/** A round block size so a column is at most `levels` blocks tall: 1, 2, 5, 10, 20, 50 … */
+export function blockUnit(max, levels = 8, whole = true) {
+  if (!(max > 0)) return 1;
+  const raw = max / levels;
+  const p = 10 ** Math.floor(Math.log10(raw));
+  const n = raw / p;
+  const unit = (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p;
+  return whole ? Math.max(1, Math.round(unit)) : unit;
+}
+
+/**
+ * Each column is a stack of equal blocks (one block = `unit`); the top block fills only as far as the
+ * value goes, so the height stays exact. Empty slots are hatched, columns still to come (later hours)
+ * are hatched all the way, and the highlighted column is black with its value in a pill above it.
+ * rows: [{ key, label, value, tip, title, future }]
+ */
+export function BlockColumns({ rows, fmt = String, highlight, height = 230, whole = true, unitText }) {
+  const [hover, setHover] = useState(null);
+  const max = Math.max(0, ...rows.map((r) => r.value));
+  const unit = blockUnit(max, 8, whole);
+  const levels = Math.max(4, Math.ceil(max / unit));
+  const every = Math.ceil(rows.length / 7);
+  return (
+    <div className="viz-blocks" style={{ '--h': `${height}px` }} onPointerLeave={() => setHover(null)}>
+      <div className="viz-blocks-area">
+        {rows.map((r, i) => {
+          const hl = r.key === highlight;
+          const filled = r.future ? 0 : r.value / unit;
+          return (
+            <button type="button" key={r.key} aria-label={`${r.title}: ${r.tip}`}
+              className={`viz-bcol${hl ? ' hl' : ''}${r.future ? ' future' : ''}${hover === i ? ' on' : ''}${i < 2 ? ' edge-l' : i > rows.length - 3 ? ' edge-r' : ''}`}
+              onPointerEnter={() => setHover(i)} onFocus={() => setHover(i)} onBlur={() => setHover(null)}>
+              <span className="viz-bstack" aria-hidden="true">
+                {Array.from({ length: levels }, (_, s) => {
+                  const f = Math.max(0, Math.min(1, filled - s));
+                  return (
+                    <span key={s} className={`viz-blk${f >= 1 ? ' full' : f > 0 ? ' part' : ''}`} data-lv={Math.min(3, Math.floor((s / levels) * 4))}
+                      style={f > 0 && f < 1 ? { '--f': f } : undefined} />
+                  );
+                })}
+                {hl && r.value > 0 && hover !== i && <em className="viz-bcall" style={{ bottom: `${(Math.min(filled, levels) / levels) * 100}%` }}>{fmt(r.value)}</em>}
+              </span>
+              {hover === i && <span className="viz-tip" role="tooltip"><b>{r.tip}</b><span>{r.title}</span></span>}
+            </button>
+          );
+        })}
+      </div>
+      <div className="viz-blocks-x" aria-hidden="true">
+        {rows.map((r, i) => {
+          // every few columns, plus the highlighted one; a regular label next to the highlight gives way
+          const hi = rows.findIndex((x) => x.key === highlight);
+          const show = i === hi || (i % every === 0 && (hi < 0 || Math.abs(i - hi) > 1));
+          return <span key={r.key} className={i === hi ? 'hl' : ''}>{show ? r.label : ''}</span>;
+        })}
+      </div>
+      {unitText && <p className="viz-blocks-key"><i aria-hidden="true" />One block = {unitText(unit)}<i className="empty" aria-hidden="true" />{rows.some((r) => r.future) ? 'still to come' : 'empty'}</p>}
     </div>
   );
 }

@@ -1201,10 +1201,12 @@
 
 /* ---- the dark side panel */
 .admin .dash-side {
-  position: sticky; top: 84px; display: flex; flex-direction: column; gap: 14px; max-height: calc(100vh - 100px); overflow-y: auto;
+  position: static; display: flex; flex-direction: column; gap: 14px;
   padding: 26px 22px 22px; border-radius: 28px; color: var(--on-dark); background: var(--dark); box-shadow: 0 18px 40px rgb(10 40 22 / .2);
-  scrollbar-width: thin; scrollbar-color: var(--dark-3) transparent; animation: rise .5s var(--ease) .1s both;
+  animation: rise .5s var(--ease) .1s both;
 }
+/* no inner scrollbar: the panel is always shown whole, and stays in view only where it fits the screen */
+@media (min-width: 1101px) and (min-height: 940px) { .admin .dash-side { position: sticky; top: 84px; } }
 .admin .dash-side h2 { font-family: var(--font-sans); font-size: 21px; font-weight: 700; color: #fff; }
 .admin .dash-side h3 { font-family: var(--font-sans); font-size: 15.5px; font-weight: 700; color: #fff; }
 .admin .dash-find { display: flex; align-items: center; gap: 10px; height: 50px; padding: 0 5px 0 18px; border-radius: 999px; background: var(--dark-2); color: var(--on-dark-2); }
@@ -1422,3 +1424,14 @@
 @media (max-width: 600px) { .admin .dash-kpis .adm-kpi .spark { display: none; } }
 .admin .dash-kpis .adm-kpi-label { white-space: normal; line-height: 1.25; }
 .admin .dash-kpis .adm-kpi-head > .ico { padding: 8px; }
+
+/* ---- values always fit their card: sized from the card's own width, and the grids
+   reflow on the main column's width (it narrows when the sidebar is opened) */
+.admin .dash-main { container: dashmain / inline-size; }
+.admin .dash-kpis .adm-kpi { container-type: inline-size; min-width: 0; }
+.admin .dash-kpis .adm-kpi .adm-kpi-value { max-width: 100%; font-size: clamp(20px, 14cqi, 36px); }
+.admin .dash-card { container-type: inline-size; }
+.admin .dash-card .dash-fig b { font-size: clamp(20px, 7cqi, 32px); }
+.admin .dash-card .dash-fig { min-width: 0; }
+@container dashmain (max-width: 900px) { .admin .dash-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container dashmain (max-width: 720px) { .admin .dash-charts { grid-template-columns: minmax(0, 1fr); } }
