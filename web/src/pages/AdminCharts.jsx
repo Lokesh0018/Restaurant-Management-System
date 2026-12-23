@@ -1,19 +1,22 @@
-// Charts and KPI tiles for the admin dashboard. Hand-built SVG / HTML, no chart library.
-// Rules (colours and specs are listed at the top of admin.css):
-//  - one series = one colour (royal blue); gold marks the one thing to look at (today, this hour, the peak)
+// Charts, KPI tiles and page furniture for the admin dashboard. Hand-built SVG / HTML, no chart library.
+// Rules (colours are listed at the top of admin.css):
+//  - one series = one colour (forest green); orange marks the one thing to look at (the peak, today)
+//  - a comparison period is the same hue, lighter (bars) or dashed (lines): never a second colour
 //  - thin marks, hairline grid, 2 px surface gap between touching fills
-//  - every value is reachable without hovering: direct labels, lists, or a "Show as table" view
+//  - every value is reachable without hovering: direct labels, legends with figures, or a "Show as table" view
 //  - hover and keyboard focus show the same tooltip
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { TrendingUp, TrendingDown, Table2, Wallet, Settings, TriangleAlert, CalendarDays, Download } from 'lucide-react';
+import {
+  TrendingUp, TrendingDown, Table2, TriangleAlert, Download, ExternalLink, Link2, Copy, ArrowLeftRight, UserRound, Bell, House,
+} from 'lucide-react';
 import { Icon as BaseIcon } from '../icons.jsx';
 
 // The shared icon set plus the few the dashboard needs (kept here so icons.jsx stays as it is).
 const EXTRA = {
-  trendUp: TrendingUp, trendDown: TrendingDown, table: Table2, wallet: Wallet, settings: Settings, warn: TriangleAlert,
-  calendar: CalendarDays, download: Download,
+  trendUp: TrendingUp, trendDown: TrendingDown, table: Table2, warn: TriangleAlert, download: Download,
+  external: ExternalLink, link: Link2, copy: Copy, swap: ArrowLeftRight, waiter: UserRound, bellOutline: Bell, home: House,
 };
-export function Icon({ name, size = 22, className = '', title, strokeWidth = 1.9 }) {
+export function Icon({ name, size = 22, className = '', title, strokeWidth = 1.8 }) {
   const C = EXTRA[name];
   if (!C) return <BaseIcon name={name} size={size} className={className} title={title} strokeWidth={strokeWidth} />;
   return <C className={`ico ${className}`} size={size} strokeWidth={strokeWidth} aria-hidden={title ? undefined : true} aria-label={title} />;
@@ -21,18 +24,22 @@ export function Icon({ name, size = 22, className = '', title, strokeWidth = 1.9
 
 // ---------------------------------------------------------------- helpers
 export const ymd = (d) => d.toLocaleDateString('en-CA'); // YYYY-MM-DD in this device's time zone
-export const daysAgo = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return ymd(d); };
+export const daysAgo = (n, from = new Date()) => { const d = new Date(from); d.setDate(d.getDate() - n); return ymd(d); };
+export const addDays = (day, n) => { const d = new Date(`${day}T00:00`); d.setDate(d.getDate() + n); return ymd(d); };
+export const daysBetween = (a, b) => Math.round((new Date(`${b}T00:00`) - new Date(`${a}T00:00`)) / 864e5);
 export const shortDay = (d) => new Date(`${d}T00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
 export const longDay = (d) => new Date(`${d}T00:00`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+export const fullDate = (d) => new Date(`${d}T00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 export const hourLabel = (h, short) => {
   const hh = ((h % 24) + 24) % 24;
-  const ap = hh < 12 ? 'am' : 'pm';
+  const ap = hh < 12 ? 'AM' : 'PM';
   const n = hh % 12 || 12;
-  return short ? `${n}${ap[0]}` : `${n} ${ap}`;
+  return short ? `${n} ${ap}` : `${n} ${ap.toLowerCase()}`;
 };
 const compactFmt = new Intl.NumberFormat('en-IN', { notation: 'compact', maximumFractionDigits: 1 });
 /** Axis ticks: in full under 10,000, compact (12K, 1.2L, 2.5Cr) on an axis that reaches it. */
 export const tickMoney = (cur, top) => (n) => (top >= 10000 ? `${cur}${compactFmt.format(n)}` : `${cur}${Number(n).toLocaleString('en-IN')}`);
+export const compactMoney = (cur) => (n) => (Math.abs(n) >= 1000 ? `${cur}${compactFmt.format(n)}` : `${cur}${Math.round(n).toLocaleString('en-IN')}`);
 export const pctText = (share) => `${share >= 0.095 || share === 0 ? Math.round(share * 100) : (share * 100).toFixed(1).replace(/\.0$/, '')}%`;
 /** "Ravi Kumar" → RK; "Waiter W2" → W2 (a short numbered last word tells staff apart better than WW). */
 export function initials(name) {
@@ -43,8 +50,9 @@ export function initials(name) {
   return (parts[0][0] + last[0]).toUpperCase();
 }
 export const plural = (n, one, many = `${one}s`) => `${n} ${Number(n) === 1 ? one : many}`;
+export const pad2 = (n) => String(n).padStart(2, '0');
 
-/** Every day of a report's range, days with no sales included (longer than `cap` days: only days with sales). */
+/** Every day from `from` to `to`, days with no sales included (longer than `cap` days: only days with sales). */
 export function fillDays(r, cap = 62) {
   if (!r) return [];
   const by = new Map(r.days.map((d) => [d.day, d]));
@@ -63,7 +71,7 @@ export function fillHours(r) {
   const by = new Map(r.hours.map((h) => [Number(h.hour), h]));
   const used = [...by.keys()];
   const lo = Math.min(11, ...used);
-  const hi = Math.max(23, ...used);
+  const hi = Math.max(22, ...used);
   return Array.from({ length: hi - lo + 1 }, (_, i) => {
     const h = by.get(lo + i);
     return { hour: lo + i, orders: Number(h?.orders || 0), sales: Number(h?.sales || 0) };
@@ -97,18 +105,62 @@ export function useWidth() {
   return [ref, w];
 }
 
-// Text on a coloured fill: white or near-black, whichever reads better.
-function lum(hex) {
-  const n = parseInt(hex.slice(1), 16);
-  const c = [n >> 16, (n >> 8) & 255, n & 255].map((v) => { const s = v / 255; return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; });
-  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+/** Smooth line through the points that never overshoots them (monotone cubic). Returns one "C…" per segment. */
+function monotoneSegs(pts) {
+  const n = pts.length;
+  if (n < 2) return [];
+  const dx = []; const m = [];
+  for (let i = 0; i < n - 1; i++) {
+    dx[i] = pts[i + 1][0] - pts[i][0] || 1e-6;
+    m[i] = (pts[i + 1][1] - pts[i][1]) / dx[i];
+  }
+  const t = [m[0]];
+  for (let i = 1; i < n - 1; i++) {
+    t[i] = m[i - 1] * m[i] <= 0 ? 0 : (3 * (dx[i - 1] + dx[i])) / ((2 * dx[i] + dx[i - 1]) / m[i - 1] + (dx[i] + 2 * dx[i - 1]) / m[i]);
+  }
+  t[n - 1] = m[n - 2];
+  const f = (v) => v.toFixed(1);
+  return pts.slice(0, -1).map(([x0, y0], i) => {
+    const [x1, y1] = pts[i + 1];
+    const h = dx[i] / 3;
+    return `C${f(x0 + h)},${f(y0 + t[i] * h)} ${f(x1 - h)},${f(y1 - t[i + 1] * h)} ${f(x1)},${f(y1)}`;
+  });
 }
-export function inkOn(hex) {
-  const L = lum(hex);
-  return (1.05) / (L + 0.05) >= (L + 0.05) / (lum('#0b0b0b') + 0.05) ? '#ffffff' : '#0b0b0b';
+const startAt = (p) => `M${p[0].toFixed(1)},${p[1].toFixed(1)}`;
+
+// ---------------------------------------------------------------- page furniture
+/** Page title (serif), one-line description and the page's actions on the right. */
+export function PageHead({ title, sub, children }) {
+  return (
+    <header className="adm-page-head">
+      <div className="adm-page-title">
+        <h1>{title}</h1>
+        {sub && <p>{sub}</p>}
+      </div>
+      {children && <div className="adm-page-actions">{children}</div>}
+    </header>
+  );
 }
 
-// ---------------------------------------------------------------- small pieces
+/** Card with a serif title, a description line and optional tools on the right. */
+export function Panel({ title, sub, icon, tools, className = '', children, as: Tag = 'section' }) {
+  return (
+    <Tag className={`adm-card ${className}`}>
+      {(title || tools) && (
+        <header className="adm-card-head">
+          {icon && <span className="adm-card-ico"><Icon name={icon} size={26} strokeWidth={1.6} /></span>}
+          <div className="adm-card-title">
+            {title && <h2>{title}</h2>}
+            {sub && <p>{sub}</p>}
+          </div>
+          {tools && <div className="adm-card-tools">{tools}</div>}
+        </header>
+      )}
+      {children}
+    </Tag>
+  );
+}
+
 export function Empty({ icon = 'chart', text, children }) {
   return (
     <div className="viz-empty">
@@ -119,16 +171,18 @@ export function Empty({ icon = 'chart', text, children }) {
   );
 }
 
-/** Signed change against a named period. Colour = direction × whether up is good; always with an arrow and text. */
-export function Delta({ value, goodWhenUp = true, vs }) {
+/** Signed change against a named period: a filled triangle, the signed figure, then the period in plain text. */
+export function Delta({ value, goodWhenUp = true, vs, unit = '%', digits = 0 }) {
   if (value == null || !Number.isFinite(value)) return null;
-  const pct = Math.round(value * 100);
-  const dir = Math.sign(pct);
+  const shown = unit === '%' ? Math.round(value * 100) : +value.toFixed(digits);
+  const dir = Math.sign(shown);
   const tone = dir === 0 ? 'flat' : (dir > 0) === goodWhenUp ? 'good' : 'bad';
   return (
     <span className={`delta ${tone}`}>
-      <Icon name={dir > 0 ? 'trendUp' : dir < 0 ? 'trendDown' : 'minus'} size={14} strokeWidth={2.2} />
-      {dir > 0 ? '+' : dir < 0 ? '−' : ''}{Math.abs(pct)}%
+      <svg width="11" height="10" viewBox="0 0 11 10" aria-hidden="true" className={dir < 0 ? 'down' : dir === 0 ? 'flat' : ''}>
+        {dir === 0 ? <rect x="1" y="4" width="9" height="2" rx="1" /> : <path d="M5.5 0.8 10.6 9.2H0.4Z" />}
+      </svg>
+      <b>{dir > 0 ? '+' : dir < 0 ? '−' : ''}{Math.abs(shown)}{unit === '%' ? '%' : ` ${unit}`}</b>
       {vs && <span className="delta-vs">{vs}</span>}
     </span>
   );
@@ -140,8 +194,8 @@ export function TableView({ caption, cols, rows }) {
   return (
     <details className="viz-table">
       <summary><Icon name="table" size={15} />Show as table</summary>
-      <div className="table-scroll">
-        <table className="grid">
+      <div className="adm-scroll">
+        <table className="adm-table compact">
           <caption className="sr-only">{caption}</caption>
           <thead><tr>{cols.map((c) => <th key={c.label} className={c.num ? 'num' : ''}>{c.label}</th>)}</tr></thead>
           <tbody>{rows.map((r, i) => <tr key={i}>{r.map((v, j) => <td key={j} className={cols[j].num ? 'num' : ''}>{v}</td>)}</tr>)}</tbody>
@@ -151,14 +205,14 @@ export function TableView({ caption, cols, rows }) {
   );
 }
 
+/** Inline legend for a chart header: a line, a dashed line or a swatch per series. */
 export function Legend({ items }) {
   return (
     <ul className="viz-legend">
       {items.map((it) => (
-        <li key={it.key} className={it.dim ? 'dim' : ''}>
-          <i className="swatch" style={{ background: it.color }} />
+        <li key={it.key}>
+          <i className={`key ${it.kind || 'box'}`} style={{ '--c': it.color }} />
           <span>{it.label}</span>
-          {it.value != null && <b>{it.value}</b>}
         </li>
       ))}
     </ul>
@@ -167,23 +221,27 @@ export function Legend({ items }) {
 
 // ---------------------------------------------------------------- KPI tile
 /**
- * label · value · optional delta (vs a named period) · optional sub line · optional sparkline or meter.
- * The big number uses proportional figures; the sparkline is decoration for the trend the sub line states.
+ * icon + label, the big number, a delta (vs a named period) or a sub line, and a small trend on the right
+ * (or a fill meter). The trend is decoration for what the foot line states.
  */
-export function StatTile({ icon, label, value, sub, delta, spark, meter, tone = '', loading, style }) {
+export function StatTile({ icon, label, value, sub, delta, spark, meter, loading, tone = '' }) {
   return (
-    <div className={`kpi ${tone}`} style={style}>
-      <div className="kpi-head">
-        <span className="kpi-ico"><Icon name={icon} size={18} /></span>
-        <span className="kpi-label">{label}</span>
+    <div className={`adm-kpi ${tone}`}>
+      <div className="adm-kpi-head">
+        <Icon name={icon} size={24} strokeWidth={1.6} />
+        <span className="adm-kpi-label">{label}</span>
       </div>
-      <div className="kpi-value">{value}</div>
-      <div className="kpi-foot">
-        {loading ? <span className="skel skel-line" /> : <>{delta}{sub && <span className="kpi-sub">{sub}</span>}</>}
+      <div className="adm-kpi-body">
+        <div className="adm-kpi-main">
+          <div className="adm-kpi-value">{value}</div>
+          <div className="adm-kpi-foot">
+            {loading ? <span className="skel skel-line" /> : <>{delta}{sub && <span className="adm-kpi-sub">{sub}</span>}</>}
+          </div>
+        </div>
+        {spark && (loading ? <span className="skel skel-spark" /> : <Sparkline values={spark} />)}
       </div>
-      {spark && (loading ? <span className="skel skel-spark" /> : <Sparkline values={spark} />)}
       {meter != null && (
-        <div className="kpi-meter" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(meter * 100)} aria-label={`${label}: ${Math.round(meter * 100)}%`}>
+        <div className="adm-kpi-meter" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(meter * 100)} aria-label={`${label}: ${Math.round(meter * 100)}%`}>
           <i style={{ width: `${Math.min(1, Math.max(0, meter)) * 100}%` }} />
         </div>
       )}
@@ -191,29 +249,28 @@ export function StatTile({ icon, label, value, sub, delta, spark, meter, tone = 
   );
 }
 
-/** Tiny trend line: de-emphasis blue, the latest point in gold. */
-export function Sparkline({ values, height = 34 }) {
+/** Small smooth trend with a soft fill, no axes. */
+export function Sparkline({ values, height = 52 }) {
   const [ref, w] = useWidth();
   const gid = useId().replace(/:/g, '');
   const n = values.length;
   const max = Math.max(1, ...values);
-  const pad = 5;
-  const x = (i) => pad + (n > 1 ? (i * (w - pad * 2)) / (n - 1) : 0);
-  const y = (v) => height - 4 - (v / max) * (height - 10);
-  const pts = values.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`);
+  const pad = 3;
+  const pts = values.map((v, i) => [pad + (n > 1 ? (i * (w - pad * 2)) / (n - 1) : 0), height - 3 - (v / max) * (height - 10)]);
+  const segs = monotoneSegs(pts);
+  const line = n > 1 ? startAt(pts[0]) + segs.join('') : '';
   return (
     <div ref={ref} className="spark" aria-hidden="true">
       {w > 0 && n > 1 && (
         <svg width={w} height={height}>
           <defs>
             <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" style={{ stopColor: 'var(--viz-1)', stopOpacity: 0.3 }} />
+              <stop offset="0" style={{ stopColor: 'var(--viz-1)', stopOpacity: 0.26 }} />
               <stop offset="1" style={{ stopColor: 'var(--viz-1)', stopOpacity: 0 }} />
             </linearGradient>
           </defs>
-          <path d={`M${pts.join('L')}L${x(n - 1)},${height}L${x(0)},${height}Z`} fill={`url(#${gid})`} />
-          <path d={`M${pts.join('L')}`} className="spark-line" pathLength="1" />
-          <circle cx={x(n - 1)} cy={y(values[n - 1])} r="4" className="spark-dot" />
+          <path d={`${line}L${pts[n - 1][0]},${height}L${pts[0][0]},${height}Z`} fill={`url(#${gid})`} />
+          <path d={line} className="spark-line" pathLength="1" />
         </svg>
       )}
     </div>
@@ -222,38 +279,43 @@ export function Sparkline({ values, height = 34 }) {
 
 // ---------------------------------------------------------------- area chart (trend over time)
 /**
- * One series over time. Crosshair snaps to the nearest point; arrow keys walk the points.
- * rows: [{ key, label (x tick), title (full date), value, extra? }]
- * refLine: { label, value } drawn dashed, named at its right end.
+ * One series over time, optionally against the same days of an earlier period (dashed line, no fill).
+ * Crosshair snaps to the nearest point; arrow keys walk the points.
+ * rows: [{ key, label (x tick), title (full date), value, prev?, prevTitle?, extra? }]
  * partialLast: the last point is still filling up (today), so its segment is dashed.
  */
-export function AreaChart({ rows, fmt, tickFmt, name, refLine, partialLast, height = 220, labelMax = true }) {
+export function AreaChart({ rows, fmt, tickFmt, name, partialLast, height = 230, labelMax = true, prevName = 'Previous' }) {
   const [ref, width] = useWidth();
   const [idx, setIdx] = useState(null);
   const gid = useId().replace(/:/g, '');
   const n = rows.length;
-  const max = Math.max(0, ...rows.map((r) => r.value), refLine?.value || 0);
+  const hasPrev = rows.some((r) => r.prev != null);
+  const max = Math.max(0, ...rows.map((r) => r.value), ...rows.map((r) => r.prev || 0));
   const ticks = niceTicks(max);
   const top = ticks[ticks.length - 1];
   const tf = tickFmt || fmt;
-  const M = { l: Math.max(...ticks.map((t) => tf(t).length)) * 6.8 + 12, r: 16, t: 22, b: 28 };
+  const M = { l: Math.max(...ticks.map((t) => tf(t).length)) * 7 + 14, r: 14, t: 24, b: 30 };
   const W = Math.max(width, 240);
   const pw = W - M.l - M.r;
   const ph = height - M.t - M.b;
   const x = (i) => M.l + (n > 1 ? (i * pw) / (n - 1) : pw / 2);
   const y = (v) => M.t + ph - (v / top) * ph;
   const pts = rows.map((r, i) => [x(i), y(r.value)]);
-  const path = (p) => p.map(([a, b], i) => `${i ? 'L' : 'M'}${a.toFixed(1)},${b.toFixed(1)}`).join('');
-  const solid = partialLast && n > 2 ? pts.slice(0, -1) : pts;
+  const segs = monotoneSegs(pts);
+  const split = partialLast && n > 2;
+  const solid = n > 1 ? startAt(pts[0]) + (split ? segs.slice(0, -1) : segs).join('') : '';
+  const partial = split ? startAt(pts[n - 2]) + segs[n - 2] : '';
+  const prevPts = hasPrev ? rows.map((r, i) => [x(i), y(r.prev || 0)]) : [];
+  const prevLine = prevPts.length > 1 ? startAt(prevPts[0]) + monotoneSegs(prevPts).join('') : '';
   const maxI = labelMax && max > 0 ? rows.reduce((b, r, i) => (r.value > rows[b].value ? i : b), 0) : -1;
   const cur = idx != null ? rows[idx] : null;
 
   // x labels: first and last always; in between every k-th, dropping any that would touch a neighbour
   const xLabels = useMemo(() => {
     if (!n) return [];
-    const every = Math.ceil(n / Math.max(2, Math.floor(pw / 62)));
+    const every = Math.ceil(n / Math.max(2, Math.floor(pw / 64)));
     const box = (i) => {
-      const w = String(rows[i].label).length * 6.4;
+      const w = String(rows[i].label).length * 7;
       const anchor = i === 0 && n > 1 ? 'start' : i === n - 1 && n > 1 ? 'end' : 'middle';
       const l = anchor === 'start' ? x(i) : anchor === 'end' ? x(i) - w : x(i) - w / 2;
       return { i, anchor, l, r: l + w };
@@ -291,8 +353,8 @@ export function AreaChart({ rows, fmt, tickFmt, name, refLine, partialLast, heig
         <svg width={W} height={height} aria-hidden="true">
           <defs>
             <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" style={{ stopColor: 'var(--viz-1)', stopOpacity: 0.32 }} />
-              <stop offset="1" style={{ stopColor: 'var(--viz-1)', stopOpacity: 0.02 }} />
+              <stop offset="0" style={{ stopColor: 'var(--viz-1)', stopOpacity: 0.24 }} />
+              <stop offset="1" style={{ stopColor: 'var(--viz-1)', stopOpacity: 0.03 }} />
             </linearGradient>
           </defs>
           {ticks.map((t) => (
@@ -304,56 +366,51 @@ export function AreaChart({ rows, fmt, tickFmt, name, refLine, partialLast, heig
           {xLabels.map(({ i, anchor }) => (
             <text key={rows[i].key} className="viz-tick" x={x(i)} y={height - 8} textAnchor={anchor}>{rows[i].label}</text>
           ))}
-          <path d={`${path(pts)}L${x(n - 1)},${y(0)}L${x(0)},${y(0)}Z`} fill={`url(#${gid})`} className="viz-fill" />
-          <path d={path(solid)} className="viz-line draw" pathLength="1" />
-          {solid !== pts && <path d={path(pts.slice(-2))} className="viz-line partial" />}
-          {refLine && refLine.value > 0 && (
-            <g className="viz-ref">
-              <line x1={M.l} x2={W - M.r} y1={y(refLine.value)} y2={y(refLine.value)} />
-              <text x={W - M.r} y={y(refLine.value) - 7} textAnchor="end">{refLine.label} {fmt(refLine.value)}</text>
-            </g>
-          )}
+          {n > 1 && <path d={`${startAt(pts[0])}${segs.join('')}L${x(n - 1)},${y(0)}L${x(0)},${y(0)}Z`} fill={`url(#${gid})`} className="viz-fill" />}
+          {prevLine && <path d={prevLine} className="viz-prev" />}
+          <path d={solid} className="viz-line draw" pathLength="1" />
+          {partial && <path d={partial} className="viz-line partial" />}
           {maxI >= 0 && idx == null && (
             <g className="viz-peak">
-              <circle cx={x(maxI)} cy={y(rows[maxI].value)} r="4.5" />
-              <text x={x(maxI)} y={y(rows[maxI].value) - 11} textAnchor={maxI === 0 ? 'start' : maxI >= n - 2 ? 'end' : 'middle'}>{fmt(rows[maxI].value)}</text>
+              <text x={x(maxI)} y={y(rows[maxI].value) - 12} textAnchor={maxI === 0 ? 'start' : maxI >= n - 1 ? 'end' : 'middle'}>{fmt(rows[maxI].value)}</text>
             </g>
           )}
-          {n > 0 && (maxI !== n - 1 || idx != null) && <circle className="viz-end" cx={x(n - 1)} cy={y(rows[n - 1].value)} r="5" />}
+          {n > 0 && idx == null && <circle className="viz-end" cx={x(n - 1)} cy={y(rows[n - 1].value)} r="5" />}
           {cur && (
             <g className="viz-cross">
               <line x1={x(idx)} x2={x(idx)} y1={M.t - 6} y2={y(0)} />
+              {hasPrev && <circle className="prev" cx={x(idx)} cy={y(cur.prev || 0)} r="4.5" />}
               <circle cx={x(idx)} cy={y(cur.value)} r="5.5" />
             </g>
           )}
         </svg>
       )}
       {cur && (
-        <div className={`viz-tip float ${flip ? "flip" : ""}`} role="tooltip" style={{ left: x(idx) + (flip ? -12 : 12), top: M.t }}>
-          <b><i className="viz-key" />{fmt(cur.value)}</b>
-          <span>{cur.title}</span>
+        <div className={`viz-tip float ${flip ? 'flip' : ''}`} role="tooltip" style={{ left: x(idx) + (flip ? -14 : 14), top: M.t }}>
+          <span className="viz-tip-title">{cur.title}</span>
+          <b><i className="key line" />{fmt(cur.value)}</b>
+          {hasPrev && <span><i className="key dash" />{fmt(cur.prev || 0)} {cur.prevTitle ? `· ${cur.prevTitle}` : prevName}</span>}
           {cur.extra && <span>{cur.extra}</span>}
         </div>
       )}
-      <span className="sr-only" aria-live="polite">{cur ? `${cur.title}: ${fmt(cur.value)}${cur.extra ? `, ${cur.extra}` : ''}` : ''}</span>
+      <span className="sr-only" aria-live="polite">{cur ? `${cur.title}: ${fmt(cur.value)}${hasPrev ? `, ${prevName} ${fmt(cur.prev || 0)}` : ''}${cur.extra ? `, ${cur.extra}` : ''}` : ''}</span>
     </div>
   );
 }
 
-// ---------------------------------------------------------------- column chart (values per hour / per day)
+// ---------------------------------------------------------------- column chart (values per hour)
 /**
- * Thin columns (max 24 px) from one baseline. `highlight` paints one column gold (this hour, the peak);
- * the tallest column carries its value on the cap. Each column is focusable and shows a tooltip.
- * rows: [{ key, label, value, tip, title }]
+ * Thin columns from one baseline. In the default "focus" look every column is a light tint and the
+ * highlighted one (the peak, or this hour) is solid forest with its value in an orange callout above it.
+ * Each column is focusable and shows a tooltip.  rows: [{ key, label, value, tip, title }]
  */
-export function ColumnChart({ rows, tickFmt = String, highlight, height = 200, labelPeak = true, whole = true }) {
+export function ColumnChart({ rows, tickFmt = String, highlight, height = 220, callout, whole = true }) {
   const [hover, setHover] = useState(null);
   const max = Math.max(0, ...rows.map((r) => r.value));
   const ticks = niceTicks(max, whole);
   const top = ticks[ticks.length - 1];
   const every = Math.ceil(rows.length / 12);
-  const peak = labelPeak && max > 0 ? rows.findIndex((r) => r.value === max) : -1;
-  const yW = Math.max(...ticks.map((t) => tickFmt(t).length)) * 6.8 + 4;
+  const yW = Math.max(...ticks.map((t) => tickFmt(t).length)) * 7 + 6;
   return (
     <div className="viz-cols" style={{ '--h': `${height}px` }} onPointerLeave={() => setHover(null)}>
       <div className="viz-cols-y" style={{ width: yW }} aria-hidden="true">
@@ -361,14 +418,66 @@ export function ColumnChart({ rows, tickFmt = String, highlight, height = 200, l
       </div>
       <div className="viz-cols-area">
         {ticks.map((t) => <i key={t} className={t ? 'viz-grid' : 'viz-grid base'} style={{ bottom: `${(t / top) * 100}%` }} />)}
+        {rows.map((r, i) => {
+          const hl = r.key === highlight;
+          return (
+            <button type="button" key={r.key} aria-label={`${r.title}: ${r.tip}`}
+              className={`viz-col ${hover === i ? 'on' : ''} ${hl ? 'hl' : ''} ${i < 2 ? 'edge-l' : i > rows.length - 3 ? 'edge-r' : ''}`}
+              onPointerEnter={() => setHover(i)} onFocus={() => setHover(i)} onBlur={() => setHover(null)}>
+              <span className="viz-col-bar" style={{ height: `${(r.value / top) * 100}%`, '--d': `${i * 22}ms` }}>
+                {hl && callout && r.value > 0 && hover !== i && <em className="viz-callout">{callout(r)}</em>}
+              </span>
+              {hover === i && <span className="viz-tip" role="tooltip"><b>{r.tip}</b><span>{r.title}</span></span>}
+            </button>
+          );
+        })}
+      </div>
+      <div className="viz-cols-x" aria-hidden="true">
+        {rows.map((r, i) => <span key={r.key}>{i % every === 0 ? r.label : ''}</span>)}
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- grouped columns (this period vs the one before)
+/**
+ * Two thin columns per day: this period (forest) and the same day of the previous period (light tint).
+ * With room, every current column carries its value; the best day's value is orange.
+ * rows: [{ key, label, title, value, prev, prevTitle }]
+ */
+export function PairColumns({ rows, fmt, tickFmt, height = 230, name, prevName = 'Previous period' }) {
+  const [hover, setHover] = useState(null);
+  const max = Math.max(0, ...rows.map((r) => Math.max(r.value, r.prev || 0)));
+  const ticks = niceTicks(max);
+  const top = ticks[ticks.length - 1];
+  const tf = tickFmt || fmt;
+  const yW = Math.max(...ticks.map((t) => tf(t).length)) * 7 + 6;
+  const labels = rows.length <= 10;
+  const best = max > 0 ? rows.reduce((b, r, i) => (r.value > rows[b].value ? i : b), 0) : -1;
+  const every = Math.ceil(rows.length / 10);
+  return (
+    <div className={`viz-cols pair ${labels ? 'labelled' : ''}`} style={{ '--h': `${height}px` }} onPointerLeave={() => setHover(null)} role="group" aria-label={name}>
+      <div className="viz-cols-y" style={{ width: yW }} aria-hidden="true">
+        {ticks.map((t) => <span key={t} style={{ bottom: `${(t / top) * 100}%` }}>{tf(t)}</span>)}
+      </div>
+      <div className="viz-cols-area">
+        {ticks.map((t) => <i key={t} className={t ? 'viz-grid' : 'viz-grid base'} style={{ bottom: `${(t / top) * 100}%` }} />)}
         {rows.map((r, i) => (
-          <button type="button" key={r.key} aria-label={`${r.title}: ${r.tip}`}
-            className={`viz-col ${hover === i ? 'on' : ''} ${r.key === highlight ? 'hl' : ''} ${i < 2 ? 'edge-l' : i > rows.length - 3 ? 'edge-r' : ''}`}
+          <button type="button" key={r.key}
+            aria-label={`${r.title}: ${fmt(r.value)}. ${prevName}${r.prevTitle ? ` (${r.prevTitle})` : ''}: ${fmt(r.prev || 0)}`}
+            className={`viz-col ${hover === i ? 'on' : ''} ${i < 2 ? 'edge-l' : i > rows.length - 3 ? 'edge-r' : ''}`}
             onPointerEnter={() => setHover(i)} onFocus={() => setHover(i)} onBlur={() => setHover(null)}>
-            <span className="viz-col-bar" style={{ height: `${(r.value / top) * 100}%`, '--d': `${i * 22}ms` }}>
-              {i === peak && <em className="viz-col-cap">{tickFmt(r.value)}</em>}
+            <span className="viz-col-bar" style={{ height: `${(r.value / top) * 100}%`, '--d': `${i * 30}ms` }}>
+              {labels && r.value > 0 && <em className={`viz-col-cap ${i === best ? 'best' : ''}`}>{tf(r.value)}</em>}
             </span>
-            {hover === i && <span className="viz-tip" role="tooltip"><b>{r.tip}</b><span>{r.title}</span></span>}
+            <span className="viz-col-bar prev" style={{ height: `${((r.prev || 0) / top) * 100}%`, '--d': `${i * 30 + 60}ms` }} />
+            {hover === i && (
+              <span className="viz-tip" role="tooltip">
+                <span className="viz-tip-title">{r.title}</span>
+                <b><i className="key box" />{fmt(r.value)}</b>
+                <span><i className="key box soft" />{fmt(r.prev || 0)}{r.prevTitle ? ` · ${r.prevTitle}` : ''}</span>
+              </span>
+            )}
           </button>
         ))}
       </div>
@@ -379,7 +488,64 @@ export function ColumnChart({ rows, tickFmt = String, highlight, height = 200, l
   );
 }
 
-// ---------------------------------------------------------------- ranked bars (top dishes, staff)
+// ---------------------------------------------------------------- donut (a few parts of one whole)
+/**
+ * At most four parts, always next to a legend that prints every figure (the ring alone is never the only read).
+ * parts: [{ key, label, value, color }]; center: { value, caption }.
+ */
+export function Donut({ parts, center, size = 196, thickness = 30, label, fmt = String }) {
+  const [hover, setHover] = useState(null);
+  const total = parts.reduce((s, p) => s + p.value, 0);
+  const r = size / 2 - thickness / 2 - 2;
+  const c = size / 2;
+  const shown = parts.filter((p) => p.value > 0);
+  const gap = shown.length > 1 ? 2.2 / r : 0; // 2 px of surface between parts, in radians
+  let a = -Math.PI / 2;
+  const arcs = shown.map((p) => {
+    const sweep = (p.value / total) * Math.PI * 2;
+    const a0 = a + gap / 2;
+    const a1 = a + sweep - gap / 2;
+    a += sweep;
+    const big = a1 - a0 > Math.PI ? 1 : 0;
+    const pt = (t) => `${(c + r * Math.cos(t)).toFixed(2)},${(c + r * Math.sin(t)).toFixed(2)}`;
+    const d = shown.length === 1 ? `M${c},${c - r}A${r},${r} 0 1 1 ${c - 0.01},${c - r}` : `M${pt(a0)}A${r},${r} 0 ${big} 1 ${pt(a1)}`;
+    return { ...p, d };
+  });
+  const cur = hover ? shown.find((p) => p.key === hover) : null;
+  return (
+    <div className="viz-donut" style={{ width: size, height: size }} role="img" aria-label={`${label}: ${parts.map((p) => `${p.label} ${fmt(p.value)}`).join(', ')}`}>
+      <svg width={size} height={size} aria-hidden="true">
+        <circle cx={c} cy={c} r={r} className="viz-donut-track" strokeWidth={thickness} />
+        {arcs.map((p) => (
+          <path key={p.key} d={p.d} stroke={p.color} strokeWidth={hover === p.key ? thickness + 6 : thickness} fill="none"
+            onPointerEnter={() => setHover(p.key)} onPointerLeave={() => setHover(null)} className="viz-donut-arc" />
+        ))}
+      </svg>
+      <div className="viz-donut-center">
+        {cur ? <><b>{fmt(cur.value)}</b><span>{cur.label}</span></> : <><b>{center?.value}</b><span>{center?.caption}</span></>}
+      </div>
+    </div>
+  );
+}
+
+/** Legend rows for a donut: dot, name, figure, share. */
+export function PartList({ parts, fmt = String, shares = false }) {
+  const total = parts.reduce((s, p) => s + p.value, 0);
+  return (
+    <ul className="viz-parts">
+      {parts.map((p) => (
+        <li key={p.key} className={p.value ? '' : 'zero'}>
+          <i className="dot" style={{ background: p.color }} />
+          <span className="viz-parts-l">{p.label}{p.sub && <small>{p.sub}</small>}</span>
+          <b>{fmt(p.value)}</b>
+          {shares && <span className="viz-parts-pct">{pctText(total ? p.value / total : 0)}</span>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+// ---------------------------------------------------------------- ranked bars and cell bars
 /** Largest first, one hue, the value printed at the bar's end. rows: [{ key, label, sub, value, display }] */
 export function RankBars({ rows, max }) {
   const top = max ?? Math.max(1, ...rows.map((r) => r.value));
@@ -411,62 +577,21 @@ export function CellBar({ value, max, children }) {
   );
 }
 
-// ---------------------------------------------------------------- segmented bar (one whole, split into parts)
-/**
- * tall: 28 px blocks with the share printed inside where it fits (a legend names the parts).
- * thin: 8 px, no text, for use above a list that already gives each part's figures.
- * parts: [{ key, label, value, color }]; zero parts draw nothing.
- */
-export function SegmentBar({ parts, fmt = String, tall, label }) {
-  const [ref, w] = useWidth();
-  const [hover, setHover] = useState(null);
-  const total = parts.reduce((s, p) => s + p.value, 0);
-  const shown = parts.filter((p) => p.value > 0);
-  const room = w - Math.max(0, shown.length - 1) * 2;
-  return (
-    <div ref={ref} className={`segbar ${tall ? 'tall' : 'thin'}`} role="group" aria-label={label}>
-      {total === 0 && <span className="segbar-empty" />}
-      {shown.map((p) => {
-        const share = p.value / total;
-        const pct = pctText(share);
-        const fits = tall && share * room >= pct.length * 7.8 + 16;
-        return (
-          <button type="button" key={p.key} className={`seg ${hover === p.key ? 'on' : ''}`}
-            style={{ flexGrow: p.value, background: p.color, color: inkOn(p.color) }}
-            aria-label={`${p.label}: ${fmt(p.value)}, ${pct}`}
-            onPointerEnter={() => setHover(p.key)} onPointerLeave={() => setHover(null)} onFocus={() => setHover(p.key)} onBlur={() => setHover(null)}>
-            {fits && <span className="seg-txt">{pct}</span>}
-            {hover === p.key && <span className="viz-tip" role="tooltip"><b>{fmt(p.value)} · {pct}</b><span>{p.label}</span></span>}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
+// ---------------------------------------------------------------- payment breakdown (Reports)
+// Validated as a set on the card surface (#fffdf8), all pairs: UPI forest green, card blue, cash orange.
+// Cash is a light step (2.5:1 on the card), so the list beside the ring always prints every figure.
+export const PAY = { upi: ['UPI', '#1d7744'], card: ['Card', '#4f7fbf'], cash: ['Cash', '#e0914a'] };
+export const payInfo = (m) => PAY[m] || [m === 'other' ? 'Other' : String(m).toUpperCase(), '#9a9f94'];
 
-// ---------------------------------------------------------------- payment mix (shared by Overview and Reports)
-// Validated on the card surface (#0e1d46), all pairs: cash royal blue, UPI gold, card aqua. Anything else is context grey.
-const PAY = { cash: ['Cash', '#3d68e6'], upi: ['UPI', '#d28e05'], card: ['Card', '#00a888'] };
-const payInfo = (m) => PAY[m] || [m === 'other' ? 'Other' : String(m).toUpperCase(), '#4b5b8f'];
-
-export function PaymentMix({ payments, m }) {
-  const rows = payments.map((p) => ({ ...p, amount: Number(p.amount), bills: Number(p.bills) }));
+export function PaymentBreakdown({ payments, m, cur }) {
+  const rows = payments.map((p) => ({ ...p, amount: Number(p.amount), bills: Number(p.bills) })).sort((a, b) => b.amount - a.amount);
   const total = rows.reduce((s, p) => s + p.amount, 0);
   if (!rows.length) return <Empty icon="wallet" text="No paid bills in this period yet." />;
+  const parts = rows.map((p) => ({ key: p.method, label: payInfo(p.method)[0], value: p.amount, color: payInfo(p.method)[1], sub: plural(p.bills, 'bill') }));
   return (
-    <div className="paymix">
-      <SegmentBar label="Share of money taken by payment method" fmt={m}
-        parts={rows.map((p) => ({ key: p.method, label: payInfo(p.method)[0], value: p.amount, color: payInfo(p.method)[1] }))} />
-      <ul className="pay-list">
-        {rows.map((p) => (
-          <li key={p.method}>
-            <i className="swatch" style={{ background: payInfo(p.method)[1] }} />
-            <span className="pay-name">{payInfo(p.method)[0]}<span className="muted small">{plural(p.bills, 'bill')}</span></span>
-            <b>{m(p.amount)}</b>
-            <span className="pay-pct">{pctText(total ? p.amount / total : 0)}</span>
-          </li>
-        ))}
-      </ul>
+    <div className="viz-split">
+      <Donut parts={parts} label="Money taken by payment method" fmt={m} center={{ value: compactMoney(cur)(total), caption: 'Total sales' }} />
+      <PartList parts={parts} fmt={m} shares />
     </div>
   );
 }

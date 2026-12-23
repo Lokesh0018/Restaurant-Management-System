@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api, enableSound, soundEnabled, ORDER_LABEL, TABLE_LABEL } from './lib.js';
 import { Icon, Logo } from './icons.jsx';
 
@@ -22,26 +22,71 @@ export function Toasts({ toasts, dismiss }) {
 
 export function SoundButton() {
   const [on, setOn] = useState(soundEnabled());
-  if (on) return <span className="sound-on"><Icon name="ring" size={16} /> Sound on</span>;
+  if (on) return <span className="sound-on" title="Sound alerts are on"><Icon name="ring" size={18} /><span className="sound-txt">Sound on</span></span>;
   return (
-    <button className="btn btn-ghost" onClick={() => { enableSound(); setOn(true); }}>Tap to enable sound</button>
+    <button type="button" className="btn btn-ghost sound-btn" onClick={() => { enableSound(); setOn(true); }} title="Tap to enable sound alerts">
+      <Icon name="bell" size={18} /><span className="sound-txt">Tap to enable sound</span>
+    </button>
   );
 }
 
-// Staff login (email + password, the same form on every portal) lives in StaffLogin.jsx.
-export { StaffLogin } from './StaffLogin.jsx';
+const ROLE_NAME = { ADMIN: 'Admin', MANAGER: 'Manager', CHEF: 'Chef', EXPO: 'Expo', WAITER: 'Waiter', CASHIER: 'Cashier' };
+export const initials = (name) => String(name || '?').trim().split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
 
-export function ItemsList({ items, tickable, onTick }) {
+/** Avatar button with the signed-in name; opens a small menu with Log out. Closes on outside click or Escape. */
+export function UserMenu({ user, onLogout, children }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const close = (e) => { const d = ref.current; if (d?.open && (e.type === 'keydown' ? e.key === 'Escape' : !d.contains(e.target))) d.open = false; };
+    document.addEventListener('pointerdown', close);
+    document.addEventListener('keydown', close);
+    return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', close); };
+  }, []);
   return (
-    <ul className="items">
+    <details className="user-menu" ref={ref}>
+      <summary aria-label={`${user.name}: account menu`}>
+        <span className="avatar sm" aria-hidden="true">{initials(user.name)}</span>
+        <span className="user-menu-name" aria-hidden="true">{user.name}</span>
+        <Icon name="down" size={16} className="user-menu-caret" />
+      </summary>
+      <div className="user-menu-pop">
+        <p className="user-menu-who"><b>{user.name}</b><small>{ROLE_NAME[user.role] || user.role}</small></p>
+        {children}
+        <button type="button" className="user-menu-item" onClick={onLogout}><Icon name="logout" size={18} />Log out</button>
+      </div>
+    </details>
+  );
+}
+
+/** On/off switch. label is shown beside it; ariaLabel names what is switched (e.g. "Paneer Tikka available"). */
+export function Switch({ on, onChange, label, ariaLabel, disabled }) {
+  return (
+    <span className={`switch-wrap ${on ? 'on' : 'off'}`}>
+      <button type="button" role="switch" aria-checked={!!on} aria-label={ariaLabel || label} className="switch" onClick={onChange} disabled={disabled}>
+        <span className="switch-knob" />
+      </button>
+      {label && <span className="switch-label" aria-hidden="true">{label}</span>}
+    </span>
+  );
+}
+
+
+/** Order lines. tickable: each line has a checkbox button (kitchen, while cooking); checks: show done/not-done boxes read-only. */
+export function ItemsList({ items, tickable, onTick, checks, itemClass }) {
+  const box = (i) => <span className="tick-box">{i.isDone ? <Icon name="tick" size={14} strokeWidth={3.2} /> : null}</span>;
+  return (
+    <ul className={`items ${tickable || checks ? 'items-checks' : ''}`}>
       {items.map((i) => (
-        <li key={i.id} className={i.isDone ? 'done' : ''}>
+        <li key={i.id} className={[i.isDone ? 'done' : '', itemClass ? itemClass(i) : ''].join(' ').trim() || undefined}>
           {tickable ? (
-            <button className="tick" onClick={() => onTick(i)} aria-label="Mark item done">{i.isDone ? <Icon name="check" size={20} /> : <span className="tick-box" />}</button>
-          ) : null}
-          <span className="qty">{i.qty}×</span> {i.name}
-          {i.options?.length ? <div className="item-opts">{i.options.map((o) => o.label).join(' · ')}</div> : null}
-          {i.note ? <div className="item-note">“{i.note}”</div> : null}
+            <button type="button" className={`tick ${i.isDone ? 'on' : ''}`} onClick={() => onTick(i)} aria-pressed={!!i.isDone}
+              aria-label={`${i.isDone ? 'Untick' : 'Tick'} ${i.qty} × ${i.name}`}>{box(i)}</button>
+          ) : checks ? <span className={`tick static ${i.isDone ? 'on' : ''}`} aria-hidden="true">{box(i)}</span> : null}
+          <span className="item-txt">
+            <span className="qty">{i.qty} ×</span> {i.name}
+            {i.options?.length ? <span className="item-opts">{i.options.map((o) => o.label).join(' · ')}</span> : null}
+            {i.note ? <span className="item-note">“{i.note}”</span> : null}
+          </span>
         </li>
       ))}
     </ul>

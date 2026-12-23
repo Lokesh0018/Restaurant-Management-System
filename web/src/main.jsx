@@ -1,22 +1,45 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
-import '@fontsource-variable/inter';
-import '@fontsource-variable/playfair-display'; // headings
+import '@fontsource-variable/manrope'; // UI and body text (styles.css --font-sans, --font-num)
+import '@fontsource-variable/cormorant-garamond'; // headings and dish names (--font-display)
+import './legacy.css';
 import './styles.css';
 import Customer from './pages/Customer.jsx';
 import Kitchen from './pages/Kitchen.jsx';
 import Waiter from './pages/Waiter.jsx';
 import Admin from './pages/Admin.jsx';
-import Home from './pages/Home.jsx';
+import { StaffLogin } from './StaffLogin.jsx';
+import { useStaffAuth } from './lib.js';
+import './euphoria.css'; // admin look (scoped to .admin); loads after admin.css on purpose
+
 
 function App() {
   const path = window.location.pathname;
   const table = path.match(/^\/t\/(\d+)\/?$/);
   if (table) return <Customer tableNo={Number(table[1])} k={new URLSearchParams(window.location.search).get('k') || ''} />;
-  if (path.startsWith('/kds')) return <Kitchen />;
-  if (path.startsWith('/waiter')) return <Waiter />;
-  if (path.startsWith('/admin')) return <Admin />;
-  return <Home />;
+  return <StaffApp />;
+}
+
+const workspaces = { admin: Admin, kds: Kitchen, waiter: Waiter };
+const byRole = new Map([
+  ['ADMIN', 'admin'], ['MANAGER', 'admin'], ['CHEF', 'kds'], ['EXPO', 'kds'], ['WAITER', 'waiter'],
+]);
+
+function StaffApp() {
+  const { auth, login, logout } = useStaffAuth();
+  const home = byRole.get(auth?.user?.role);
+  const requested = window.location.pathname.split('/')[1];
+  const workspace = home === 'admin' && Object.hasOwn(workspaces, requested) ? requested : home;
+  React.useEffect(() => {
+    const target = workspace ? '/' + workspace : '/';
+    if (window.location.pathname !== target) window.history.replaceState(null, '', target);
+  }, [workspace]);
+  if (!home) return <StaffLogin onLogin={(result, remember) => {
+    if (!byRole.has(result.user?.role) || !result.token) throw new Error('This account has no staff access.');
+    login(result, remember);
+  }} />;
+  const Page = workspaces[workspace];
+  return <Page auth={auth} logout={logout} />;
 }
 
 // Ripple from the touch point on every button (styles: .ripple in styles.css).

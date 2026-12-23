@@ -1,0 +1,62 @@
+/* Admin look: dark sidebar and header, service bar, admin cards and buttons.
+   Everything here is scoped to .admin (the :where() adds no specificity), so it can't reach the
+   guest, kitchen, waiter, home or login pages; those are styled in styles.css. */
+.admin {
+  color-scheme: light;
+  --forest:#103c24; --sage:#e7efdb; --ink:#1e261e; --muted:#576053;
+  --midnight:#f8f7f3; --surface-2:#f5f4ee; --surface-3:#e9eee4;
+  --line:#ddd9cf; --panel-line:var(--line); --header:var(--forest);
+  --cyan:var(--forest); --accent:#97410b; --on-bright:white; --icon:#255834;
+  --c-ready:#176036; --c-bad:#ab3025; --c-prepared:#076863; --c-preparing:#83520b;
+  --t-bill:#aa4608; --t-paid:#176036; --cyan-glow:none;
+}
+:where(.admin) h1, :where(.admin) h2, :where(.admin) h3, :where(.admin) .food-name, :where(.admin) .tile-no, :where(.admin) .kpi-value { font-family:var(--font-display); letter-spacing:-.02em }
+body :where(.admin) :is(.card,.food,.kpi,.kpi.gold,.tile,.modal,.ov-card) {
+  color:var(--ink); background:#fffefa; border:1px solid var(--line);
+  box-shadow:0 3px 8px #30281905; border-radius:16px;
+}
+body :where(.admin) :is(input:not([type=checkbox],[type=radio]),textarea,select) {
+  color:var(--ink); background-color:white; border-color:#cbcabe; box-shadow:none;
+}
+body :where(.admin) .btn { background:var(--sage); color:var(--forest); box-shadow:none; text-shadow:none; border-radius:10px; }
+body :where(.admin) .btn::before { display:none }
+/* the never-matching .cust arm keeps this rule as strong as it always was */
+body :where(.admin) :is(.btn-primary,.btn-dark,.cust .tabs button.on) { background:var(--forest); color:white; box-shadow:none; }
+body :where(.admin) .btn-ghost { background:transparent; color:var(--forest); border:1px solid currentColor }
+body :where(.admin) .btn-danger { background:#fff0e9; color:#97251a }
+body :where(.admin) .btn:hover:not(:disabled) { filter:brightness(.91); box-shadow:none }
+body :where(.admin) .a-head {
+  background:#092f1c; color:white; --ink:white; --muted:#dce7d8; --icon:#f0d6a0;
+  --accent:#f7d47e; --gold-hi:#ffdf87; border:0; box-shadow:none;
+}
+.a-head .btn-ghost {color:white; border-color:#ffffff52}
+body :where(.admin) .portal-tag, body :where(.admin) .table-chip, :where(.admin) .avatar.sm { color:var(--forest); background:var(--sage); box-shadow:none }
+:where(.admin) .ov-hero::before, :where(.admin) .ov-hero::after, :where(.admin) .kpi::before { display:none }
+.admin {
+  --viz-1:#29663d;--viz-line:#186138;--viz-hl:#b74b0d;--viz-surface:#fffefa;
+  --good-txt:#226029;--warn-txt:#984407;--bad-txt:#a32b21;--rule:var(--line);
+}
+.admin .ov-hero {background:none;padding:0;border:0;box-shadow:none}
+.admin .ov-hero h2,.section-title {font-size:clamp(28px,3vw,42px);margin:0 0 16px}
+.admin .kpi-label,.admin .kpi-value,.admin .ov-card h3 {color:var(--ink)}
+.admin .kpi-ico,.admin .kpi.gold .kpi-ico,.admin table.grid th {background:var(--sage);color:var(--forest)}
+.admin .tile.sel {border:2px solid var(--forest);background:#f0f5e6}
+.admin .tile-BILL_REQUESTED {border-color:#d37b37;animation:none!important}
+.admin .tile-chip,.admin .tile-free {background:var(--sage);color:var(--forest)}
+.admin .tile-BILL_REQUESTED .tile-chip {background:#ffead7;color:#993905}
+.admin .a-head .tabs {background:none;border:none}
+.admin .a-head .tabs button.on,.admin .a-head .tabs button:hover {background:#385c38;color:white;box-shadow:none}
+.service-bar {display:none}
+@media screen and (min-width:1100px) {
+  .admin {margin-left:224px;padding:0 24px 40px}
+  .admin .a-head {position:fixed;inset:0 auto 0 0;width:224px;margin:0;flex-flow:column nowrap;align-items:stretch;padding:28px 14px;overflow:auto}
+  .a-head .head-id {justify-content:center}
+  .a-head .head-brand {width:190px}
+  .admin .a-head :is(.portal-tag,.live-pill),.admin .ov-date {display:none}
+  .admin .a-head .tabs {display:grid;grid-template-columns:1fr;align-content:start;order:0;width:100%;padding:0;gap:5px;overflow:visible}
+  .admin .a-head .tabs button {justify-content:flex-start;gap:14px;padding:14px;color:#f6f6ed;font-weight:500}
+  .admin .a-head .user-btn {margin-top:auto}
+  .service-bar {display:flex;gap:24px;padding:16px 0;margin-bottom:20px;border-bottom:1px solid var(--line);font-size:14px}
+  .service-bar span {color:var(--forest);font-weight:700}
+}
+@media print {.service-bar,.section-title {display:none}}

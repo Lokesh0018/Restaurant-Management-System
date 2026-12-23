@@ -1,20 +1,34 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { api, useInfo, useSocket, useStaffAuth, useToasts, useNow, elapsed, money, clock, menuImageUrl, shrinkImage, uploadMenuImage, TABLE_LABEL } from '../lib.js';
-import { Brand } from '../icons.jsx';
-import { StaffLogin, Toasts, StatusPill, TablePill, ItemsList, ConfirmDialog } from '../components.jsx';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  api, useInfo, useSocket, useToasts, useNow, minutesSince, money, clock, menuImageUrl, shrinkImage, uploadMenuImage,
+} from '../lib.js';
+import { Brand, TableIcon, Sprig } from '../icons.jsx';
+import { Toasts, StatusPill, ConfirmDialog, Switch } from '../components.jsx';
 import { SettingsTab, OffersTab, ReportsTab, OptionsEditor } from './AdminExtras.jsx';
-import { Icon, StatTile, plural, initials } from './AdminCharts.jsx';
-import { OverviewTab } from './AdminOverview.jsx';
+import { Icon, PageHead, Panel, Empty, plural, initials, pad2 } from './AdminCharts.jsx';
+import { OverviewTab, FLOOR_STATES, tableState, durText, orderValue } from './AdminOverview.jsx';
 import './admin.css';
 
 const TABS = [
-  ['overview', 'Overview', 'dashboard'], ['floor', 'Floor', 'tables'], ['waiters', 'Waiters', 'users'], ['menu', 'Menu', 'utensils'],
+  ['overview', 'Overview', 'home'], ['floor', 'Floor', 'grid'], ['waiters', 'Waiters', 'person'], ['menu', 'Menu', 'concierge'],
   ['offers', 'Offers', 'tag'], ['reports', 'Reports', 'chart'], ['settings', 'Settings', 'settings'], ['qr', 'QR codes', 'qr'],
 ];
 const TAB_KEY = 'rms.admin.tab';
 
-export default function Admin() {
-  const { auth, login, logout } = useStaffAuth('admin');
+/** Closes an open <details> popover on a click outside it or on Escape. */
+function useDismiss(ref) {
+  useEffect(() => {
+    const close = (e) => {
+      const d = ref.current;
+      if (d?.open && (e.type === 'keydown' ? e.key === 'Escape' : !d.contains(e.target))) d.open = false;
+    };
+    document.addEventListener('pointerdown', close);
+    document.addEventListener('keydown', close);
+    return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', close); };
+  }, [ref]);
+}
+
+export default function Admin({ auth, logout }) {
   const info = useInfo();
   const [tab, setTabState] = useState(() => {
     try { const t = localStorage.getItem(TAB_KEY); return TABS.some(([k]) => k === t) ? t : 'overview'; } catch { return 'overview'; }
@@ -27,6 +41,7 @@ export default function Admin() {
   const [data, setData] = useState(null);
   const [selected, setSelected] = useState(null);
   const [alerts, setAlerts] = useState([]);
+  const [seen, setSeen] = useState(0);
   const [menuTick, setMenuTick] = useState(0);
   const { toasts, push, dismiss } = useToasts();
   const [ask, setAsk] = useState(null); // open "are you sure?" dialog
@@ -46,12 +61,13 @@ export default function Admin() {
   }, [auth, logout, push]);
   useEffect(() => { load(); }, [load]);
 
+  const addAlert = (text, tableNo) => setAlerts((a) => [{ at: new Date(), text, tableNo }, ...a].slice(0, 30));
   const connected = useSocket(auth ? { token: auth.token } : null, (name, p) => {
     if (name === 'auth_error') { logout(); return; }
     if (name === 'menu.changed') { setMenuTick((n) => n + 1); return; }
-    if (name === 'alert') setAlerts((a) => [{ at: new Date(), text: p.text }, ...a].slice(0, 30));
-    if (name === 'table.bill_requested') setAlerts((a) => [{ at: new Date(), text: `Table ${p.tableNo} requested the bill` }, ...a].slice(0, 30));
-    if (name === 'table.upi_paid') setAlerts((a) => [{ at: new Date(), text: `Table ${p.tableNo} says they paid ${money(p.amount, data?.currency || '₹')} by UPI. Waiter to check and confirm.` }, ...a].slice(0, 30));
+    if (name === 'alert') addAlert(p.text, p.tableNo);
+    if (name === 'table.bill_requested') addAlert(`Table ${p.tableNo} requested the bill`, p.tableNo);
+    if (name === 'table.upi_paid') addAlert(`Table ${p.tableNo} says they paid ${money(p.amount, data?.currency || '₹')} by UPI. Waiter to check and confirm.`, p.tableNo);
     load();
   });
 
@@ -60,210 +76,481 @@ export default function Admin() {
       await api(path, { method, token: auth.token, body });
       if (okText) push(okText, 'ok');
       load();
+      return true;
     } catch (e) {
-      push(e.message, 'error');
+      push(e.message, 'error', 8000);
+      return false;
     }
   }
 
-  if (!auth) return <StaffLogin title="Admin Dashboard" icon="dashboard" roles={['MANAGER', 'ADMIN']} onLogin={login} />;
 
   const cur = data?.currency || '₹';
-  const sel = data?.tables.find((t) => t.table_no === selected);
-  const counts = {};
-  data?.tables.forEach((t) => { const st = t.session?.status || 'INACTIVE'; counts[st] = (counts[st] || 0) + 1; });
+  const openTable = (no) => { setSelected(no); setTab('floor'); };
+  const billWaiting = data ? data.tables.filter((t) => t.session?.status === 'BILL_REQUESTED').length : 0;
+  const loading = <div className="adm-loading" aria-busy="true"><span className="skel skel-kpis" /><span className="skel skel-chart" /></div>;
 
   return (
-    <div className="admin">
-      <header className="a-head">
-        <div className="head-id">
-          <h1 className="sr-only">{info.restaurantName} Admin</h1>
-          <Brand name={info.restaurantName} className="head-brand" />
-          <span className="portal-tag"><Icon name="dashboard" size={14} />Admin</span>
+    <div className="admin adm">
+      <aside className="adm-side">
+        <div className="adm-brand">
+          <h1 className="sr-only">{info.restaurantName || 'Euphoria'} Admin</h1>
+          <Brand name={info.restaurantName} className="adm-logo" />
         </div>
-        <nav className="tabs" aria-label="Admin sections">
+        <nav className="adm-nav" aria-label="Admin sections">
           {TABS.map(([k, l, ic]) => (
-            <button key={k} className={tab === k ? 'on' : ''} aria-current={tab === k ? 'page' : undefined} onClick={() => setTab(k)}>
-              <Icon name={ic} size={17} /><span>{l}</span>
+            <button key={k} type="button" className={tab === k ? 'on' : ''} aria-current={tab === k ? 'page' : undefined} onClick={() => setTab(k)}>
+              <Icon name={ic} size={22} strokeWidth={1.6} /><span>{l}</span>
+              {k === 'floor' && billWaiting > 0 && <em className="adm-nav-badge" title={`${plural(billWaiting, 'table')} waiting for the bill`}>{billWaiting}</em>}
             </button>
           ))}
         </nav>
-        <div className="grow" />
-        <span className={`live-pill ${connected ? 'live' : 'off'}`} title={connected ? 'Updates arrive as they happen' : 'Re-checking every 20 s until the live connection is back'}>
-          {connected ? 'Live' : 'Reconnecting…'}
-        </span>
-        <button className="btn btn-ghost user-btn" onClick={logout} aria-label={`Log out ${auth.user.name}`} title="Log out">
-          <span className="avatar sm" aria-hidden="true">{initials(auth.user.name)}</span>
-          <span className="user-name">{auth.user.name}</span>
-          <Icon name="logout" size={17} />
-        </button>
-      </header>
+        <UserCard user={auth.user} onLogout={logout} />
+      </aside>
 
-      {!data && <div className="admin-loading" aria-busy="true"><span className="skel skel-kpis" /><span className="skel skel-chart" /></div>}
-
-      {data && tab === 'overview' && (
-        <OverviewTab data={data} token={auth.token} push={push} cur={cur} alerts={alerts} user={auth.user}
-          onTab={setTab} onOpenTable={(no) => { setSelected(no); setTab('floor'); }} />
-      )}
-
-      {data && ['floor', 'waiters'].includes(tab) && (
-        <div className="kpis compact">
-          <StatTile icon="receipt" label="Orders today" value={data.today.orders} />
-          <StatTile icon="timer" label="Avg cooking time" value={`${Number(data.today.avg_prep_min).toFixed(1)} min`} />
-          <StatTile icon="rupee" label="Paid today" value={money(data.today.revenue, cur)} tone="gold" />
-          <StatTile icon="tables" label="Tables in use" value={<>{data.tables.length - (counts.INACTIVE || 0)}<small> / {data.tables.length}</small></>}
-            meter={data.tables.length ? (data.tables.length - (counts.INACTIVE || 0)) / data.tables.length : 0} />
-          <StatTile icon="users" label="Waiters on shift" value={data.waiters.filter((w) => w.on_shift).length}
-            sub={`of ${plural(data.waiters.length, 'waiter')}`} />
+      <div className="adm-main">
+        <div className="adm-topbar">
+          <span className={`adm-live ${connected ? 'on' : 'off'}`} title={connected ? 'Updates arrive as they happen' : 'Re-checking every 20 s until the live connection is back'}>
+            {connected ? 'Live service' : 'Reconnecting…'}
+          </span>
+          <span className="adm-topbar-sep" aria-hidden="true" />
+          <span className="adm-today"><Icon name="calendar" size={20} strokeWidth={1.6} />{new Date(now).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+          <div className="grow" />
+          <AlertsBell alerts={alerts} unread={alerts.length - seen} onOpen={() => setSeen(alerts.length)} onOpenTable={openTable} />
         </div>
-      )}
 
-      {tab === 'floor' && data && (
-        <div className="floor-wrap">
-          <div>
-            <div className="legend">
-              {['INACTIVE', 'OPENED', 'ACTIVE', 'BILL_REQUESTED', 'PAID'].map((s) => <span key={s}><TablePill status={s} /> {counts[s] || 0}</span>)}
-            </div>
-            {['A', 'B', 'C'].map((sec) => (
-              <div key={sec} className="section-row">
-                <div className="section-label">Section {sec}</div>
-                <div className="floor">
-                  {data.tables.filter((t) => t.section === sec).map((t) => {
-                    const st = t.session?.status || 'INACTIVE';
-                    const open = t.session?.orders.filter((o) => !['SERVED', 'REJECTED', 'CANCELLED'].includes(o.status)).length || 0;
-                    return (
-                      <button key={t.table_no} className={`tile tile-${st} ${selected === t.table_no ? 'sel' : ''}`} onClick={() => setSelected(t.table_no)}>
-                        <div className="tile-no">T{t.table_no}</div>
-                        {st === 'INACTIVE'
-                          ? <div className="tile-free"><i />Free</div>
-                          : <div className="tile-chip"><Icon name={st === 'BILL_REQUESTED' ? 'file' : st === 'PAID' ? 'check' : 'utensils'} size={14} />{TABLE_LABEL[st]}</div>}
-                        {t.session && <div className="tile-w">{t.session.waiter_name || 'No waiter yet'}</div>}
-                        {open > 0 && <div className="tile-badge" title={`${open} order(s) in progress`}>{open}</div>}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            ))}
-          </div>
-          <aside className="side-panel">
-            {!sel && <div className="empty-box"><Icon name="clipboard" size={52} /><p>Select a table to see its orders.</p></div>}
-            {sel && !sel.session && <><h2>Table {sel.table_no}</h2><p className="muted">Inactive. Waiting for guests to scan the QR code.</p></>}
-            {sel?.session && (
-              <>
-                <div className="row between"><h2>Table {sel.table_no}</h2><TablePill status={sel.session.status} /></div>
-                <p className="muted small">Opened {clock(sel.session.opened_at)} · {elapsed(sel.session.opened_at, now)} ago</p>
-                <label className="small">Waiter
-                  <select value={sel.session.waiter_id || ''} onChange={(e) => call(`/admin/sessions/${sel.session.id}/reassign`, { waiterId: Number(e.target.value) }, 'Waiter changed')}>
-                    <option value="" disabled>— choose —</option>
-                    {data.waiters.map((w) => <option key={w.id} value={w.id}>{w.name}{w.on_shift ? '' : ' (off shift)'}</option>)}
-                  </select>
-                </label>
-                {sel.session.orders.map((o) => (
-                  <div key={o.id} className={`w-order st-b-${o.status}`}>
-                    <div className="row between"><strong>#{o.order_no}</strong><StatusPill status={o.status} small /></div>
-                    <ItemsList items={o.items} />
-                    {['PENDING', 'ACCEPTED'].includes(o.status) && (
-                      <button className="link danger small" onClick={() => setAsk({
-                        title: `Cancel Table ${sel.table_no} order #${o.order_no}?`,
-                        items: o.items,
-                        text: o.status === 'ACCEPTED' ? 'The kitchen may already have started on it. This cannot be undone.' : 'This cannot be undone.',
-                        keepLabel: 'No, keep the order',
-                        confirmLabel: 'Yes, cancel order',
-                        reasons: ['Guest changed their mind', 'Ordered by mistake', 'Duplicate order'],
-                        needReason: true,
-                        onConfirm: (reason) => call(`/orders/${o.id}/status`, { to: 'CANCELLED', reason }, 'Order cancelled'),
-                      })}>Cancel order</button>
-                    )}
-                  </div>
-                ))}
-                {sel.session.bill && <p><b>Bill:</b> {money(sel.session.bill.total, cur)} · {sel.session.bill.status}{Number(sel.session.bill.discount) > 0 ? ` · offer −${money(sel.session.bill.discount, cur)}` : ''}</p>}
-                {sel.session.upi_claimed_at && sel.session.bill?.status !== 'PAID' && <div className="banner banner-info">Guests say they paid by UPI. The waiter checks and confirms.</div>}
-              </>
-            )}
-            <hr className="side-sep" />
-            <h3 className="side-title"><Icon name="bell" />Alerts</h3>
-            {!alerts.length && <div className="alert-row empty"><Icon name="check" size={20} />No alerts.</div>}
-            {alerts.map((a, i) => <div key={i} className="alert-row"><Icon name="bell" size={18} /><span><span className="muted small">{clock(a.at)}</span> {a.text}</span></div>)}
-          </aside>
-        </div>
-      )}
-
-      {tab === 'waiters' && data && (
-        <div className="waiters-tab">
-          <div className="rotation-row">
-            {data.sections.map((sec) => (
-              <div key={sec.id} className="card rotation" style={{ borderTopColor: sec.color }}>
-                <div className="muted small">Section {sec.name} · next new table goes to</div>
-                {sec.rotation.length ? (
-                  <>
-                    <div className="rot-next">{sec.rotation[0]}</div>
-                    <div className="muted small">
-                      {sec.rotation.length > 1 ? `then ${sec.rotation.slice(1).join(' → ')} → ${sec.rotation[0]} …` : 'only waiter in rotation'}
-                    </div>
-                    {sec.overflow && <div className="rot-warn">Nobody from section {sec.name} is on shift: rotating among all waiters</div>}
-                  </>
-                ) : <div className="rot-warn">No waiter on shift</div>}
-              </div>
-            ))}
-          </div>
-          <div className="card">
-            <table className="grid">
-              <thead><tr><th>Waiter</th><th>Sections</th><th>Shift</th><th>Tables today</th><th>Open tables</th><th>Active orders</th><th>Ready, not served</th><th /></tr></thead>
-              <tbody>
-                {data.waiters.map((w) => (
-                  <tr key={w.id}>
-                    <td>{w.name}</td>
-                    <td>
-                      <div className="sec-chips">
-                        {data.sections.map((sec) => {
-                          const on = w.section_ids.includes(sec.id);
-                          const next = on ? w.section_ids.filter((x) => x !== sec.id) : [...w.section_ids, sec.id];
-                          return (
-                            <button key={sec.id} type="button" className={`sec-chip ${on ? 'on' : ''}`} style={on ? { background: sec.color, borderColor: sec.color } : null}
-                              title={on ? `Remove ${w.name} from section ${sec.name}` : `Add ${w.name} to section ${sec.name}`}
-                              onClick={() => call(`/admin/staff/${w.id}/sections`, { sectionIds: next }, null, 'PUT')}>
-                              {sec.name}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </td>
-                    <td>{w.on_shift ? <span className="pill tb-ACTIVE">On shift</span> : <span className="pill tb-INACTIVE">Off</span>}</td>
-                    <td><strong>{w.tables_today}</strong></td>
-                    <td>{w.open_tables}</td><td>{w.active_orders}</td><td>{w.ready_not_served}</td>
-                    <td>{w.on_shift
-                      ? <button className="btn btn-ghost" onClick={() => call(`/admin/staff/${w.id}/clock-out`, null, `${w.name} clocked out`)}>Clock out</button>
-                      : <button className="btn btn-primary" onClick={() => call(`/admin/staff/${w.id}/clock-in`, null, `${w.name} clocked in`)}>Clock in</button>}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <p className="muted small">
-              Round robin: each new table goes to the next on-shift waiter of its section, in turn, so tables are shared equally.
-              That waiter keeps the table until it is closed. Tap a section letter to add or remove a waiter from it.
-              If nobody from a section is on shift, its tables rotate among all waiters on shift.
-              Waiters must acknowledge within 60 seconds or the table moves to the next waiter in turn.
-            </p>
-          </div>
-        </div>
-      )}
-
-      {tab === 'menu' && <MenuTab token={auth.token} cur={cur} push={push} tick={menuTick} />}
-      {tab === 'offers' && <OffersTab token={auth.token} push={push} cur={cur} />}
-      {tab === 'reports' && <ReportsTab token={auth.token} push={push} cur={cur} />}
-      {tab === 'settings' && <SettingsTab token={auth.token} push={push} />}
-      {tab === 'qr' && <QrTab token={auth.token} />}
+        <main className="adm-page">
+          {tab === 'overview' && (data
+            ? <OverviewTab data={data} token={auth.token} push={push} cur={cur} now={now} onTab={setTab} onOpenTable={openTable} userName={auth?.user?.name} />
+            : <><PageHead title="Service overview" sub="Real-time restaurant performance at a glance." />{loading}</>)}
+          {tab === 'floor' && (data
+            ? <FloorTab data={data} now={now} cur={cur} selected={selected} setSelected={setSelected} call={call} setAsk={setAsk} />
+            : <><PageHead title="Floor management" sub="Manage tables, check status and take quick actions for a smooth service." />{loading}</>)}
+          {tab === 'waiters' && (data
+            ? <WaitersTab data={data} call={call} />
+            : <><PageHead title="Waiter management" sub="Assign sections, track shifts and keep service running smoothly." />{loading}</>)}
+          {tab === 'menu' && <MenuTab token={auth.token} cur={cur} push={push} tick={menuTick} />}
+          {tab === 'offers' && <OffersTab token={auth.token} push={push} cur={cur} />}
+          {tab === 'reports' && <ReportsTab token={auth.token} push={push} cur={cur} tableCount={data?.tables.length || 0} />}
+          {tab === 'settings' && <SettingsTab token={auth.token} push={push} />}
+          {tab === 'qr' && <QrTab token={auth.token} tables={data?.tables || []} brandName={info.restaurantName} />}
+        </main>
+      </div>
       {ask && <ConfirmDialog {...ask} onClose={() => setAsk(null)} />}
       <Toasts toasts={toasts} dismiss={dismiss} />
     </div>
   );
 }
 
+// ---------------------------------------------------------------- sidebar user and alerts
+function UserCard({ user, onLogout }) {
+  const ref = useRef(null);
+  useDismiss(ref);
+  const role = user.role === 'ADMIN' ? 'Admin' : user.role === 'MANAGER' ? 'Manager' : user.role;
+  return (
+    <details className="adm-user" ref={ref}>
+      <summary aria-label={`${user.name}, ${role}: account menu`}>
+        <span className="adm-avatar" aria-hidden="true">{initials(user.name)}</span>
+        <span className="adm-user-txt"><b>{user.name}</b><small>{role}</small></span>
+        <Icon name="down" size={20} className="adm-user-caret" />
+      </summary>
+      <div className="adm-user-menu" role="menu">
+        <button type="button" role="menuitem" onClick={onLogout}><Icon name="logout" size={18} />Log out</button>
+      </div>
+    </details>
+  );
+}
+
+function AlertsBell({ alerts, unread, onOpen, onOpenTable }) {
+  const ref = useRef(null);
+  useDismiss(ref);
+  return (
+    <details className="adm-bell" ref={ref} onToggle={(e) => e.currentTarget.open && onOpen()}>
+      <summary aria-label={unread > 0 ? `Alerts, ${unread} new` : 'Alerts'} title="Alerts">
+        <Icon name="bellOutline" size={24} strokeWidth={1.6} />
+        {unread > 0 && <i className="adm-bell-dot" aria-hidden="true" />}
+      </summary>
+      <div className="adm-bell-panel">
+        <div className="adm-bell-head"><h2>Alerts</h2><span className="muted small">Since you opened this page</span></div>
+        {!alerts.length ? <Empty icon="check" text="No alerts. All quiet." /> : (
+          <ul className="adm-feed">
+            {alerts.map((a, i) => (
+              <li key={i}>
+                <span className="adm-feed-t">{clock(a.at)}</span>
+                <span className="adm-feed-txt">{a.text}</span>
+                {a.tableNo && <button type="button" className="link small" onClick={() => { ref.current.open = false; onOpenTable(a.tableNo); }}>Open table</button>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </details>
+  );
+}
+
+// ---------------------------------------------------------------- floor
+function FloorTab({ data, now, cur, selected, setSelected, call, setAsk }) {
+  const [sec, setSec] = useState('all');
+  const [status, setStatus] = useState('all');
+  const [waiter, setWaiter] = useState('all');
+  const [paying, setPaying] = useState(null);
+  const counts = useMemo(() => {
+    const c = Object.fromEntries(FLOOR_STATES.map((s) => [s.key, 0]));
+    for (const t of data.tables) c[tableState(t)] += 1;
+    return c;
+  }, [data]);
+  const sections = [...new Set(data.tables.map((t) => t.section).filter(Boolean))].sort();
+  const shown = data.tables.filter((t) => (sec === 'all' || t.section === sec)
+    && (status === 'all' || tableState(t) === status)
+    && (waiter === 'all' || (waiter === 'none' ? t.session && !t.session.waiter_id : String(t.session?.waiter_id) === waiter)));
+  const sel = data.tables.find((t) => t.table_no === selected);
+
+  return (
+    <div className="adm-floor-page">
+      <PageHead title="Floor management" sub="Manage tables, check status and take quick actions for a smooth service." />
+
+      <div className="adm-filterbar">
+        <label className="adm-select"><span className="sr-only">Tables</span>
+          <select value={sec} onChange={(e) => setSec(e.target.value)}>
+            <option value="all">All tables ({data.tables.length})</option>
+            {sections.map((s) => <option key={s} value={s}>Section {s} ({data.tables.filter((t) => t.section === s).length})</option>)}
+          </select>
+        </label>
+        <label className="adm-select with-ico"><Icon name="layers" size={18} /><span className="sr-only">Status</span>
+          <select value={status} onChange={(e) => setStatus(e.target.value)}>
+            <option value="all">All status</option>
+            {FLOOR_STATES.map((s) => <option key={s.key} value={s.key}>{s.label} ({counts[s.key]})</option>)}
+          </select>
+        </label>
+        <label className="adm-select with-ico"><Icon name="person" size={18} /><span className="sr-only">Waiter</span>
+          <select value={waiter} onChange={(e) => setWaiter(e.target.value)}>
+            <option value="all">All waiters</option>
+            {data.waiters.map((w) => <option key={w.id} value={String(w.id)}>{w.name}</option>)}
+            <option value="none">No waiter yet</option>
+          </select>
+        </label>
+        <ul className="adm-floor-legend" aria-label="Tables by status">
+          {FLOOR_STATES.map((s) => <li key={s.key} className={counts[s.key] ? '' : 'zero'}><i style={{ background: s.color }} />{s.label} ({counts[s.key]})</li>)}
+        </ul>
+      </div>
+
+      <div className="adm-floor">
+        <section className="adm-card adm-tiles-card" aria-label="Tables">
+          {!shown.length ? <Empty icon="tables" text="No tables match these filters." /> : (
+            <div className="adm-tiles">
+              {shown.map((t) => {
+                const s = t.session;
+                const st = tableState(t);
+                const meta = FLOOR_STATES.find((x) => x.key === st);
+                const open = s?.orders.filter((o) => !['SERVED', 'REJECTED', 'CANCELLED'].includes(o.status)).length || 0;
+                const ready = s?.orders.some((o) => o.status === 'READY');
+                return (
+                  <button key={t.table_no} type="button" className={`adm-tile s-${st} ${selected === t.table_no ? 'sel' : ''}`}
+                    aria-pressed={selected === t.table_no} onClick={() => setSelected(t.table_no)}>
+                    <span className="adm-tile-top">
+                      <TableIcon size={24} /><b className="adm-tile-no">{pad2(t.table_no)}</b>
+                      {open > 0 && <em className={`adm-tile-badge ${ready ? 'ready' : ''}`} title={ready ? 'Food ready to serve' : `${plural(open, 'order')} in progress`}>{open}</em>}
+                    </span>
+                    <span className={`adm-state s-${st}`}><i />{meta.label}</span>
+                    <span className="adm-tile-line"><Icon name="clock" size={16} />{s ? durText(minutesSince(s.opened_at, now)) : '—'}</span>
+                    <span className="adm-tile-line"><Icon name="person" size={16} />{s ? (s.waiter_name || 'No waiter') : '—'}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </section>
+        <aside className="adm-card adm-detail" aria-live="polite">
+          {!sel ? <Empty icon="tables" text="Select a table to see its orders, waiter and bill." />
+            : <TableDetail t={sel} data={data} now={now} cur={cur} call={call} setAsk={setAsk} onPay={() => setPaying(sel)} />}
+        </aside>
+      </div>
+      {paying?.session && <PayDialog t={paying} cur={cur} onClose={() => setPaying(null)}
+        onPay={async (body) => { if (await call(`/sessions/${paying.session.id}/payment`, body, `Table ${paying.table_no} marked as paid`)) setPaying(null); }} />}
+    </div>
+  );
+}
+
+function TableDetail({ t, data, now, cur, call, setAsk, onPay }) {
+  const s = t.session;
+  const st = tableState(t);
+  const meta = FLOOR_STATES.find((x) => x.key === st);
+  const m = (n) => money(n, cur);
+  const billable = s ? s.orders.filter((o) => !['REJECTED', 'CANCELLED'].includes(o.status)) : [];
+  const items = billable.reduce((n, o) => n + o.items.reduce((a, i) => a + Number(i.qty), 0), 0);
+  const value = s ? orderValue(s) : 0;
+  return (
+    <div className="adm-detail-in">
+      <header className="adm-detail-head">
+        <TableIcon size={40} />
+        <div>
+          <h2>Table {pad2(t.table_no)}</h2>
+          <p className="muted">{plural(t.seats || 4, 'seat')}{t.section ? ` · Section ${t.section}` : ''}</p>
+        </div>
+        <span className={`adm-state lg s-${st}`}><i />{meta.label}</span>
+      </header>
+
+      {!s && (
+        <div className="adm-detail-free">
+          <Icon name="qr" size={34} strokeWidth={1.5} />
+          <p>Free. The table opens when guests scan its QR code and send their first order.</p>
+        </div>
+      )}
+
+      {s && (
+        <>
+          <dl className="adm-detail-stats">
+            <div><Icon name="clock" size={24} strokeWidth={1.6} /><dt>Elapsed time</dt><dd>{durText(minutesSince(s.opened_at, now))}</dd></div>
+            <div><Icon name="receipt" size={24} strokeWidth={1.6} /><dt>Orders</dt><dd>{billable.length}</dd></div>
+            <div><Icon name="utensils" size={24} strokeWidth={1.6} /><dt>Order value</dt><dd>{m(value)}</dd></div>
+          </dl>
+
+          <div className="adm-detail-sec">
+            <h3>Assigned waiter</h3>
+            <div className="adm-waiter-row">
+              <span className="adm-waiter-name"><Icon name="person" size={22} strokeWidth={1.6} />{s.waiter_name || <span className="muted">No waiter yet</span>}</span>
+              <label className="adm-select outline with-ico" title="Give this table to another waiter">
+                <Icon name="swap" size={18} />
+                <span className="sr-only">Reassign waiter</span>
+                <select value="" onChange={(e) => e.target.value && call(`/admin/sessions/${s.id}/reassign`, { waiterId: Number(e.target.value) }, 'Waiter changed')}>
+                  <option value="">Reassign waiter</option>
+                  {data.waiters.filter((w) => w.id !== s.waiter_id).map((w) => <option key={w.id} value={w.id}>{w.name}{w.on_shift ? '' : ' (off shift)'}</option>)}
+                </select>
+              </label>
+            </div>
+          </div>
+
+          <div className="adm-detail-sec">
+            <div className="row between"><h3>Order summary</h3><span className="muted">{plural(items, 'item')}</span></div>
+            {!s.orders.length && <p className="muted small">No orders yet.</p>}
+            {s.orders.map((o) => (
+              <div key={o.id} className={`adm-order ${['REJECTED', 'CANCELLED'].includes(o.status) ? 'void' : ''}`}>
+                <div className="adm-order-head">
+                  <b>#{o.order_no}</b><span className="muted small">{clock(o.created_at)}</span>
+                  <StatusPill status={o.status} small />
+                </div>
+                <ul className="adm-lines">
+                  {o.items.map((i) => (
+                    <li key={i.id}><span>{i.name}{i.options?.length ? <small> · {i.options.map((x) => x.label || x).join(', ')}</small> : null}</span><span className="adm-x">×{i.qty}</span><span className="num">{m(Number(i.unitPrice) * Number(i.qty))}</span></li>
+                  ))}
+                </ul>
+                {['PENDING', 'ACCEPTED'].includes(o.status) && (
+                  <button type="button" className="link danger small" onClick={() => setAsk({
+                    title: `Cancel Table ${t.table_no} order #${o.order_no}?`,
+                    items: o.items,
+                    text: o.status === 'ACCEPTED' ? 'The kitchen may already have started on it. This cannot be undone.' : 'This cannot be undone.',
+                    keepLabel: 'No, keep the order',
+                    confirmLabel: 'Yes, cancel order',
+                    reasons: ['Guest changed their mind', 'Ordered by mistake', 'Duplicate order'],
+                    needReason: true,
+                    onConfirm: (reason) => call(`/orders/${o.id}/status`, { to: 'CANCELLED', reason }, 'Order cancelled'),
+                  })}>Cancel order</button>
+                )}
+              </div>
+            ))}
+            <div className="adm-total"><span>Total <small>(order value)</small></span><b>{m(value)}</b></div>
+          </div>
+
+          {s.bill && (
+            <div className="adm-bill">
+              <div className="row between"><h3>Bill #{s.bill.bill_no}</h3>
+                <span className={`adm-state s-${s.bill.status === 'PAID' ? 'PAID' : 'BILL_REQUESTED'}`}><i />{s.bill.status === 'PAID' ? `Paid${s.bill.payment_method ? ` · ${String(s.bill.payment_method).toUpperCase()}` : ''}` : 'Issued'}</span>
+              </div>
+              <dl>
+                <div><dt>Food</dt><dd>{m(s.bill.subtotal)}</dd></div>
+                {Number(s.bill.discount) > 0 && <div><dt>{s.bill.offer_text || 'Offer'}</dt><dd>−{m(s.bill.discount)}</dd></div>}
+                <div><dt>Tax</dt><dd>{m(s.bill.tax)}</dd></div>
+                <div className="tot"><dt>Total</dt><dd>{m(s.bill.total)}</dd></div>
+              </dl>
+            </div>
+          )}
+          {s.upi_claimed_at && s.bill?.status !== 'PAID' && <div className="banner banner-info"><Icon name="mobile" size={18} />Guests say they paid by UPI. Check the money arrived before marking it paid.</div>}
+
+          <div className="adm-detail-actions">
+            {!s.bill && ['ACTIVE', 'BILL_REQUESTED'].includes(s.status) && (
+              <button type="button" className="btn btn-primary" onClick={() => call(`/sessions/${s.id}/bill`, null, `Bill ready for Table ${t.table_no}`)}>
+                <Icon name="file" size={19} />Generate bill
+              </button>
+            )}
+            {s.bill?.status === 'ISSUED' && (
+              <>
+                <button type="button" className="btn btn-ghost adm-outline" onClick={() => call(`/sessions/${s.id}/bill`, null, 'Bill updated')} title="Recalculate the bill (for example after an order was served)">
+                  <Icon name="refresh" size={18} />Update bill
+                </button>
+                <button type="button" className="btn btn-primary" onClick={onPay}><Icon name="tick" size={19} />Mark as paid</button>
+              </>
+            )}
+            {s.status === 'PAID' && (
+              <button type="button" className="btn btn-primary" onClick={() => setAsk({
+                title: `Close Table ${t.table_no}?`,
+                text: 'The table becomes free for the next guests. Its orders and bill stay in the reports.',
+                keepLabel: 'Not yet',
+                confirmLabel: 'Yes, close table',
+                onConfirm: () => call(`/sessions/${s.id}/close`, null, `Table ${t.table_no} is free again`),
+              })}><Icon name="check" size={19} />Close table</button>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+const PAY_METHODS = [['cash', 'Cash', 'cash'], ['upi', 'UPI', 'mobile'], ['card', 'Card', 'card']];
+
+function PayDialog({ t, cur, onClose, onPay }) {
+  const [method, setMethod] = useState(t.session.upi_claimed_at ? 'upi' : 'cash');
+  const [ref, setRef] = useState('');
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className="modal-bg" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <form className="modal adm-modal" onSubmit={async (e) => { e.preventDefault(); setBusy(true); await onPay({ method, ref: ref.trim() || undefined }); setBusy(false); }}>
+        <div className="adm-modal-head"><h2>Mark Table {t.table_no} as paid</h2><button type="button" className="icon-btn" aria-label="Close" onClick={onClose}><Icon name="x" size={20} /></button></div>
+        <p className="adm-pay-total">{money(t.session.bill.total, cur)}<span className="muted small">Bill #{t.session.bill.bill_no}</span></p>
+        <div className="seg" role="radiogroup" aria-label="Payment method">
+          {PAY_METHODS.map(([k, l, ic]) => (
+            <button key={k} type="button" role="radio" aria-checked={method === k} className={method === k ? 'on' : ''} onClick={() => setMethod(k)}><Icon name={ic} size={18} />{l}</button>
+          ))}
+        </div>
+        {method !== 'cash' && <label>Reference <span className="muted small">(optional: UPI or card slip number)</span><input value={ref} onChange={(e) => setRef(e.target.value)} maxLength={80} /></label>}
+        <div className="row gap end">
+          <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
+          <button className="btn btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Mark as paid'}</button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- waiters
+function WaitersTab({ data, call }) {
+  const [sec, setSec] = useState('all');
+  const [shift, setShift] = useState('all');
+  const [q, setQ] = useState('');
+  const onShift = data.waiters.filter((w) => w.on_shift);
+  const query = q.trim().toLowerCase();
+  const shown = data.waiters.filter((w) => (sec === 'all' || w.section_ids.includes(Number(sec)))
+    && (shift === 'all' || (shift === 'on') === w.on_shift)
+    && (!query || w.name.toLowerCase().includes(query)));
+  return (
+    <div className="adm-waiters-page">
+      <PageHead title="Waiter management" sub="Assign sections, track shifts and keep service running smoothly." />
+      <div className="adm-grid two">
+        <Panel title="Current section rotation" sub="Waiters on shift in each section." icon="refresh"
+          tools={<span className="adm-soft-chip"><Icon name="users" size={17} />{plural(onShift.length, 'waiter')} on shift</span>}>
+          <div className="adm-sections">
+            {data.sections.map((s) => {
+              const members = data.waiters.filter((w) => w.section_ids.includes(s.id));
+              const on = members.filter((w) => w.on_shift).length;
+              return (
+                <div key={s.id} className={`adm-section ${on ? '' : 'empty'}`} style={{ '--sec': s.color }}>
+                  <TableIcon size={30} />
+                  <b>Section {s.name}</b>
+                  <span>{on} of {plural(members.length, 'waiter')} on shift</span>
+                </div>
+              );
+            })}
+          </div>
+        </Panel>
+        <Panel title="Next table goes to" sub="Round robin: each new table goes to the next on-shift waiter of its section." icon="calendar">
+          <ul className="adm-next">
+            {data.sections.map((s) => (
+              <li key={s.id}>
+                <span className="adm-next-sec"><i style={{ background: s.color }} />Section {s.name}</span>
+                {s.rotation.length ? (
+                  <>
+                    <b className="adm-next-who"><Icon name="person" size={18} />{s.rotation[0]}</b>
+                    {s.rotation.length > 1 && <><Icon name="arrow" size={18} className="adm-next-arrow" /><span className="adm-soft-pill">then {s.rotation.slice(1, 3).join(', ')}{s.rotation.length > 3 ? '…' : ''}</span></>}
+                    {s.overflow && <span className="adm-warn-pill" title={`Nobody from section ${s.name} is on shift, so its tables rotate among all waiters on shift`}><Icon name="warn" size={15} />Shared</span>}
+                  </>
+                ) : <span className="adm-warn-pill"><Icon name="warn" size={15} />No waiter on shift</span>}
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      </div>
+
+      <Panel title={`Waiter roster (${data.waiters.length})`} sub="Live staff, shifts, sections and service load."
+        tools={(
+          <div className="adm-tools">
+            <label className="adm-select"><span className="sr-only">Section</span>
+              <select value={sec} onChange={(e) => setSec(e.target.value)}>
+                <option value="all">All sections</option>
+                {data.sections.map((s) => <option key={s.id} value={s.id}>Section {s.name}</option>)}
+              </select>
+            </label>
+            <label className="adm-select"><span className="sr-only">Shift</span>
+              <select value={shift} onChange={(e) => setShift(e.target.value)}>
+                <option value="all">All shifts</option><option value="on">On shift</option><option value="off">Off shift</option>
+              </select>
+            </label>
+            <label className="search-field adm-search"><Icon name="search" size={18} /><span className="sr-only">Search waiter</span>
+              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search waiter…" />
+            </label>
+          </div>
+        )}>
+        <div className="adm-scroll">
+          <table className="adm-table roster">
+            <thead><tr><th>Waiter</th><th>Shift</th><th>Sections</th><th className="num">Open tables</th><th className="num">Active orders</th><th className="num">Ready orders</th><th className="num">Tables today</th><th>Action</th></tr></thead>
+            <tbody>
+              {shown.map((w) => (
+                <tr key={w.id}>
+                  <td><span className="adm-who"><span className="adm-avatar" aria-hidden="true">{initials(w.name)}</span><span><b>{w.name}</b><small>ID W{String(w.id).padStart(3, '0')}</small></span></span></td>
+                  <td>{w.on_shift ? <span className="adm-state s-ACTIVE"><i />On shift</span> : <span className="adm-state s-INACTIVE"><i />Off shift</span>}</td>
+                  <td>
+                    <div className="adm-sec-chips">
+                      {data.sections.map((s) => {
+                        const on = w.section_ids.includes(s.id);
+                        const next = on ? w.section_ids.filter((x) => x !== s.id) : [...w.section_ids, s.id];
+                        return (
+                          <button key={s.id} type="button" className={`adm-sec-chip ${on ? 'on' : ''}`} aria-pressed={on}
+                            title={on ? `Remove ${w.name} from section ${s.name}` : `Add ${w.name} to section ${s.name}`}
+                            onClick={() => call(`/admin/staff/${w.id}/sections`, { sectionIds: next }, null, 'PUT')}>
+                            {on && <Icon name="tick" size={14} strokeWidth={2.4} />}{s.name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </td>
+                  <td className="num"><span className="adm-count"><TableIcon size={20} />{w.open_tables}</span></td>
+                  <td className="num"><span className="adm-count"><Icon name="receipt" size={18} />{w.active_orders}</span></td>
+                  <td className="num"><span className={`adm-count ${w.ready_not_served ? 'hot' : ''}`}><Icon name="concierge" size={19} />{w.ready_not_served}</span></td>
+                  <td className="num"><b>{w.tables_today}</b></td>
+                  <td>{w.on_shift
+                    ? <button type="button" className="btn btn-sm adm-outline" onClick={() => call(`/admin/staff/${w.id}/clock-out`, null, `${w.name} clocked out`)}><Icon name="clock" size={17} />Clock out</button>
+                    : <button type="button" className="btn btn-sm btn-primary" onClick={() => call(`/admin/staff/${w.id}/clock-in`, null, `${w.name} clocked in`)}><Icon name="clock" size={17} />Clock in</button>}</td>
+                </tr>
+              ))}
+              {!shown.length && <tr><td colSpan={8}><Empty icon="users" text="No waiters match these filters." /></td></tr>}
+            </tbody>
+          </table>
+        </div>
+        <p className="adm-footnote">
+          <Icon name="info" size={16} />
+          Tap a section letter to add or remove a waiter from it. A waiter keeps a table until it is closed. If nobody from a section is on shift,
+          its tables rotate among all waiters on shift. Waiters must acknowledge a new table within 60 seconds or it moves to the next waiter in turn.
+        </p>
+      </Panel>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- menu
+const CAT_ICONS = [
+  [/biryani|rice|pulao/i, 'pot'], [/starter|tikka|kebab|tandoor|grill|snack/i, 'drumstick'], [/dessert|sweet|ice/i, 'icecream'],
+  [/bread|naan|roti|paratha|kulcha/i, 'bread'], [/beverage|drink|juice|shake|mocktail|bar|soda/i, 'drink'], [/coffee|tea|chai/i, 'coffee'],
+  [/south|dosa|idli|vada/i, 'leaf'], [/salad/i, 'salad'], [/soup|curr|gravy|dal|masala|paneer/i, 'soup'], [/cake|bak/i, 'cake'], [/chinese|noodle/i, 'cross'],
+];
+const catIcon = (name) => (CAT_ICONS.find(([re]) => re.test(name)) || [null, 'utensils'])[1];
+
 function MenuTab({ token, cur, push, tick }) {
   const [items, setItems] = useState([]);
   const [cats, setCats] = useState([]);
   const [editing, setEditing] = useState(null); // null | {} (new) | item
   const [query, setQuery] = useState('');
+  const [cat, setCat] = useState('all');
+  const [avail, setAvail] = useState('all');
+  const [stock, setStock] = useState('all');
+  const [newCat, setNewCat] = useState(null);
   const load = useCallback(async () => {
     try {
       const [i, c] = await Promise.all([api('/admin/menu', { token }), api('/admin/categories', { token })]);
@@ -286,56 +573,111 @@ function MenuTab({ token, cur, push, tick }) {
       return null;
     }
   }
-  const toggle = (i) => run(`/admin/menu/${i.id}`, { method: 'PATCH', body: { isAvailable: !i.is_available } });
+  const toggle = (i) => run(`/admin/menu/${i.id}`, { method: 'PATCH', body: { isAvailable: !i.is_available } }, i.is_available ? `${i.name} marked sold out` : `${i.name} is available again`);
   const remove = (i) => {
     if (window.confirm(`Remove "${i.name}" from the menu? Customers will no longer see it. Past orders and bills keep it.`)) {
       run(`/admin/menu/${i.id}`, { method: 'DELETE' }, `${i.name} removed from the menu`);
     }
   };
+  async function addCategory(e) {
+    e.preventDefault();
+    const name = newCat.trim();
+    if (!name) return;
+    if (await run('/admin/categories', { method: 'POST', body: { name } }, `Category "${name}" added`)) setNewCat(null);
+  }
 
   const q = query.trim().toLowerCase();
-  const shown = q ? items.filter((i) => i.name.toLowerCase().includes(q) || i.category.toLowerCase().includes(q)) : items;
-  const groups = cats.map((c) => ({ ...c, list: shown.filter((i) => i.category_id === c.id) })).filter((c) => c.list.length || !q);
+  const shown = items.filter((i) => (cat === 'all' || i.category_id === cat)
+    && (!q || i.name.toLowerCase().includes(q) || i.category.toLowerCase().includes(q) || (i.description || '').toLowerCase().includes(q))
+    && (avail === 'all' || (avail === 'on') === !!i.is_available)
+    && (stock === 'all' || (stock === 'none' ? i.stock_left == null : stock === 'low' ? i.stock_left != null && i.stock_left <= 5 : i.stock_left != null)));
+  const catName = cat === 'all' ? 'All dishes' : cats.find((c) => c.id === cat)?.name || 'Dishes';
 
   return (
-    <div className="menu-admin">
-      <div className="row between gap wrap menu-tools">
-        <input className="menu-search" placeholder="Search items or categories" value={query} onChange={(e) => setQuery(e.target.value)} />
-        <span className="muted small">{items.length} items · {cats.length} categories</span>
-        <button className="btn btn-primary" onClick={() => setEditing({})}>+ Add food item</button>
-      </div>
-      {groups.map((c) => (
-        <div key={c.id} className="card menu-cat">
-          <h3>{c.name} <span className="muted small">({c.list.length})</span></h3>
-          {!c.list.length && <p className="muted small">No items yet. <button className="link" onClick={() => setEditing({ category_id: c.id })}>Add one</button></p>}
-          {c.list.length > 0 && (
-            <table className="grid">
-              <thead><tr><th>Photo</th><th>Item</th><th>Station</th><th>Prep</th><th>Price</th><th>Left</th><th>Status</th><th /></tr></thead>
-              <tbody>
-                {c.list.map((i) => (
-                  <tr key={i.id} className={i.is_available ? '' : 'soldout-row'}>
-                    <td><PhotoCell item={i} token={token} push={push} onChanged={load} /></td>
-                    <td>
-                      <div><span className={`veg ${i.is_veg ? 'v' : 'nv'}`} title={i.is_veg ? 'Veg' : 'Non-veg'} />{i.name}</div>
-                      {i.description && <div className="muted small">{i.description}</div>}
-                      {i.options?.length > 0 && <div className="opt-tags">{i.options.map((g) => <span key={g.name} className="opt-tag">{g.name}</span>)}</div>}
-                    </td>
-                    <td className="cap">{i.station}</td>
-                    <td>{i.prep_minutes} min</td>
-                    <td>{money(i.price, cur)}</td>
-                    <td><StockCell item={i} onSave={(v) => run(`/admin/menu/${i.id}`, { method: 'PATCH', body: { stockLeft: v } }, v === null ? `${i.name}: no limit` : `${i.name}: ${v} left`)} /></td>
-                    <td><button className={`btn btn-sm ${i.is_available ? 'btn-ok' : 'btn-ghost'}`} onClick={() => toggle(i)}>{i.is_available ? 'Available' : 'Sold out'}</button></td>
-                    <td className="right nowrap">
-                      <button className="btn btn-sm btn-ghost" onClick={() => setEditing(i)}>Edit</button>{' '}
-                      <button className="btn btn-sm btn-ghost danger" onClick={() => remove(i)}>Remove</button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+    <div className="adm-menu-page">
+      <PageHead title="Menu management" sub="Create, update and organise your restaurant menu.">
+        <label className="search-field adm-search wide"><Icon name="search" size={20} /><span className="sr-only">Search dishes</span>
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search dishes or categories…" />
+        </label>
+        <button type="button" className="btn btn-primary btn-big" onClick={() => setEditing(cat === 'all' ? {} : { category_id: cat })}><Icon name="plus" size={20} />Add dish</button>
+      </PageHead>
+
+      <div className="adm-menu">
+        <Panel title="Categories" sub="Tap one to filter the list." className="adm-cats-card">
+          <ul className="adm-cats">
+            <li><button type="button" className={cat === 'all' ? 'on' : ''} onClick={() => setCat('all')}><Icon name="soup" size={22} strokeWidth={1.6} /><span>All dishes</span><em>{items.length}</em></button></li>
+            {cats.map((c) => (
+              <li key={c.id}><button type="button" className={cat === c.id ? 'on' : ''} onClick={() => setCat(c.id)}>
+                <Icon name={catIcon(c.name)} size={22} strokeWidth={1.6} /><span>{c.name}</span><em>{items.filter((i) => i.category_id === c.id).length}</em>
+              </button></li>
+            ))}
+          </ul>
+          {newCat == null
+            ? <button type="button" className="btn adm-outline adm-full" onClick={() => setNewCat('')}><Icon name="plus" size={18} />New category</button>
+            : (
+              <form className="adm-newcat" onSubmit={addCategory}>
+                <input value={newCat} onChange={(e) => setNewCat(e.target.value)} placeholder="e.g. Soups" maxLength={40} autoFocus aria-label="New category name" />
+                <button className="btn btn-primary btn-sm">Add</button>
+                <button type="button" className="icon-btn" aria-label="Cancel" onClick={() => setNewCat(null)}><Icon name="x" size={18} /></button>
+              </form>
+            )}
+        </Panel>
+
+        <Panel title={`${catName} (${shown.length})`} sub={q ? `Matching “${query.trim()}”.` : 'Photos, prices, stock and availability. Changes reach guests at once.'}
+          tools={(
+            <div className="adm-tools">
+              <label className="adm-select"><span className="sr-only">Availability</span>
+                <select value={avail} onChange={(e) => setAvail(e.target.value)}>
+                  <option value="all">Availability: All</option><option value="on">Available</option><option value="off">Sold out</option>
+                </select>
+              </label>
+              <label className="adm-select"><span className="sr-only">Stock</span>
+                <select value={stock} onChange={(e) => setStock(e.target.value)}>
+                  <option value="all">Stock: All</option><option value="limited">Limited</option><option value="low">5 or fewer left</option><option value="none">No limit</option>
+                </select>
+              </label>
+            </div>
+          )}>
+          {!shown.length ? (
+            <Empty icon="utensils" text={items.length ? 'No dishes match.' : 'No dishes yet.'}>
+              <button type="button" className="btn btn-primary btn-sm" onClick={() => setEditing(cat === 'all' ? {} : { category_id: cat })}><Icon name="plus" size={17} />Add dish</button>
+            </Empty>
+          ) : (
+            <div className="adm-scroll">
+              <table className="adm-table dishes">
+                <thead><tr><th>Dish</th><th>Category</th><th className="num">Price ({cur})</th><th className="center">Stock</th><th className="center">Available</th><th className="center">Action</th></tr></thead>
+                <tbody>
+                  {shown.map((i) => (
+                    <tr key={i.id} className={i.is_available ? '' : 'off'}>
+                      <td>
+                        <div className="adm-dish">
+                          <PhotoCell item={i} token={token} push={push} onChanged={load} />
+                          <div className="adm-dish-txt">
+                            <b><span className={`veg ${i.is_veg ? 'v' : 'nv'}`} title={i.is_veg ? 'Veg' : 'Non-veg'} />{i.name}</b>
+                            {i.description && <span className="adm-dish-desc">{i.description}</span>}
+                            <span className="adm-dish-meta">
+                              <span className="cap">{i.station}</span> · {i.prep_minutes} min
+                              {i.options?.map((g) => <em key={g.name}>{g.name}</em>)}
+                            </span>
+                          </div>
+                        </div>
+                      </td>
+                      <td><span className="adm-cat-pill"><Icon name={catIcon(i.category)} size={18} strokeWidth={1.6} />{i.category}</span></td>
+                      <td className="num adm-price">{money(i.price, cur).replace(cur, '')}</td>
+                      <td className="center"><StockCell item={i} onSave={(v) => run(`/admin/menu/${i.id}`, { method: 'PATCH', body: { stockLeft: v } }, v === null ? `${i.name}: no limit` : `${i.name}: ${v} left`)} /></td>
+                      <td className="center"><Switch on={!!i.is_available} onChange={() => toggle(i)} ariaLabel={`${i.name} available to order`} /></td>
+                      <td className="center nowrap">
+                        <button type="button" className="icon-btn adm-icon-btn" title="Edit" aria-label={`Edit ${i.name}`} onClick={() => setEditing(i)}><Icon name="edit" size={18} /></button>
+                        <button type="button" className="icon-btn adm-icon-btn danger" title="Remove" aria-label={`Remove ${i.name}`} onClick={() => remove(i)}><Icon name="trash" size={18} /></button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
-        </div>
-      ))}
+        </Panel>
+      </div>
       {editing && (
         <ItemForm
           item={editing} cats={cats} cur={cur} token={token} push={push}
@@ -352,12 +694,14 @@ export function StockCell({ item, onSave }) {
   const [v, setV] = useState(null);
   if (v === null) {
     return (
-      <button type="button" className={`stock-btn ${item.stock_left == null ? 'none' : item.stock_left <= 5 ? 'low' : ''}`} onClick={() => setV(item.stock_left == null ? '' : String(item.stock_left))}
-        title="Set how many portions are left">{item.stock_left == null ? 'No limit' : `${item.stock_left} left`}</button>
+      <button type="button" className={`adm-stock ${item.stock_left == null ? 'none' : item.stock_left <= 5 ? 'low' : ''}`} onClick={() => setV(item.stock_left == null ? '' : String(item.stock_left))}
+        title="Set how many portions are left" aria-label={`${item.name}: ${item.stock_left == null ? 'no limit' : `${item.stock_left} left`}. Change`}>
+        {item.stock_left == null ? '∞' : item.stock_left}
+      </button>
     );
   }
   const done = () => { const n = v.trim() === '' ? null : Number(v); setV(null); if (n !== item.stock_left && (n === null || (Number.isInteger(n) && n >= 0))) onSave(n); };
-  return <input className="stock-in" type="number" min="0" autoFocus value={v} placeholder="∞" onChange={(e) => setV(e.target.value)} onBlur={done} onKeyDown={(e) => { if (e.key === 'Enter') done(); if (e.key === 'Escape') setV(null); }} />;
+  return <input className="adm-stock-in" type="number" min="0" autoFocus value={v} placeholder="∞" aria-label="Portions left (empty for no limit)" onChange={(e) => setV(e.target.value)} onBlur={done} onKeyDown={(e) => { if (e.key === 'Enter') done(); if (e.key === 'Escape') setV(null); }} />;
 }
 
 // Dish photo: tap the square to add or change it, ✕ to remove. Stored in the database.
@@ -393,12 +737,12 @@ function PhotoCell({ item, token, push, onChanged }) {
   }
 
   return (
-    <div className="photo-cell">
-      <button type="button" className={`photo-btn ${src ? '' : 'empty'}`} disabled={busy}
-        title={src ? 'Change photo' : 'Add photo'} onClick={() => input.current?.click()}>
-        {busy ? '…' : src ? <img src={src} alt="" loading="lazy" /> : '+ Photo'}
+    <div className="adm-photo">
+      <button type="button" className={`adm-photo-btn ${src ? '' : 'empty'}`} disabled={busy}
+        title={src ? 'Change photo' : 'Add photo'} aria-label={src ? `Change photo of ${item.name}` : `Add a photo of ${item.name}`} onClick={() => input.current?.click()}>
+        {busy ? <span className="adm-photo-busy" /> : src ? <img src={src} alt="" loading="lazy" /> : <><Icon name="photo" size={22} strokeWidth={1.6} /><span>Add photo</span></>}
       </button>
-      {src && !busy && <button type="button" className="photo-x" title="Remove photo" aria-label={`Remove photo of ${item.name}`} onClick={remove}><Icon name="x" size={14} strokeWidth={2.6} /></button>}
+      {src && !busy && <button type="button" className="adm-photo-x" title="Remove photo" aria-label={`Remove photo of ${item.name}`} onClick={remove}><Icon name="x" size={13} strokeWidth={2.6} /></button>}
       <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={pick} />
     </div>
   );
@@ -453,8 +797,8 @@ function ItemForm({ item, cats, cur, token, push, onClose, onSaved }) {
 
   return (
     <div className="modal-bg" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <form className="modal" onSubmit={save}>
-        <div className="row between"><h2>{isNew ? 'Add food item' : `Edit ${item.name}`}</h2><button type="button" className="btn btn-ghost" onClick={onClose}>Close</button></div>
+      <form className="modal adm-modal wide" onSubmit={save}>
+        <div className="adm-modal-head"><h2>{isNew ? 'Add dish' : `Edit ${item.name}`}</h2><button type="button" className="icon-btn" aria-label="Close" onClick={onClose}><Icon name="x" size={20} /></button></div>
         <label>Name<input value={f.name} onChange={set('name')} placeholder="e.g. Paneer Tikka" autoFocus required maxLength={60} /></label>
         <div className="form-2">
           <label>Category
@@ -469,11 +813,11 @@ function ItemForm({ item, cats, cur, token, push, onClose, onSaved }) {
           <label>New category name<input value={f.newCategory} onChange={set('newCategory')} placeholder="e.g. Soups" required maxLength={40} /></label>
         )}
         <div className="seg" role="radiogroup" aria-label="Food type">
-          <button type="button" className={f.isVeg ? 'on veg-on' : ''} onClick={() => setF((x) => ({ ...x, isVeg: true }))}><span className="veg v" />Veg</button>
-          <button type="button" className={!f.isVeg ? 'on nveg-on' : ''} onClick={() => setF((x) => ({ ...x, isVeg: false }))}><span className="veg nv" />Non-veg</button>
+          <button type="button" role="radio" aria-checked={f.isVeg} className={f.isVeg ? 'on veg-on' : ''} onClick={() => setF((x) => ({ ...x, isVeg: true }))}><span className="veg v" />Veg</button>
+          <button type="button" role="radio" aria-checked={!f.isVeg} className={!f.isVeg ? 'on nveg-on' : ''} onClick={() => setF((x) => ({ ...x, isVeg: false }))}><span className="veg nv" />Non-veg</button>
         </div>
-        <label>Description <span className="muted small">(optional, shown to customers)</span>
-          <input value={f.description} onChange={set('description')} placeholder="e.g. Cottage cheese marinated and grilled in tandoor" maxLength={200} />
+        <label>Description <span className="muted small">(optional, shown to guests)</span>
+          <input value={f.description} onChange={set('description')} placeholder="e.g. Cottage cheese marinated and grilled in the tandoor" maxLength={200} />
         </label>
         <div className="form-2">
           <label>Prepared at
@@ -488,7 +832,9 @@ function ItemForm({ item, cats, cur, token, push, onClose, onSaved }) {
         <label>Portions left today <span className="muted small">(optional: empty = no limit; guests see "Only 3 left" and it sells out at 0)</span>
           <input type="number" min="0" max="10000" value={f.stockLeft} onChange={set('stockLeft')} placeholder="No limit" />
         </label>
-        <label className="check"><input type="checkbox" checked={f.isAvailable} onChange={set('isAvailable')} /> Available to order now</label>
+        <div className="adm-switch-row">
+          <Switch on={f.isAvailable} onChange={() => setF((x) => ({ ...x, isAvailable: !x.isAvailable }))} label={f.isAvailable ? 'Available to order now' : 'Sold out for now'} />
+        </div>
         {error && <p className="form-error">{error}</p>}
         <div className="row gap end">
           <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
@@ -499,25 +845,64 @@ function ItemForm({ item, cats, cur, token, push, onClose, onSaved }) {
   );
 }
 
-function QrTab({ token }) {
-  const [codes, setCodes] = useState([]);
-  useEffect(() => { api('/admin/qr', { token }).then(setCodes); }, [token]);
+// ---------------------------------------------------------------- QR codes
+function QrTab({ token, tables, brandName }) {
+  const [codes, setCodes] = useState(null);
+  const [copied, setCopied] = useState(null);
+  useEffect(() => { api('/admin/qr', { token }).then(setCodes).catch(() => setCodes([])); }, [token]);
+  const shortUrl = (u) => { try { const x = new URL(u); return `${x.host}${x.pathname}`; } catch { return u; } };
+  async function copy(c) {
+    try { await navigator.clipboard.writeText(c.url); setCopied(c.tableNo); setTimeout(() => setCopied(null), 1600); } catch { /* clipboard blocked */ }
+  }
   return (
-    <div>
-      <div className="row between no-print">
-        <p className="muted">Print these and stick one on each table. Each code works only for its own table.</p>
-        <button className="btn btn-primary" onClick={() => window.print()}>Print all</button>
-      </div>
-      <div className="qr-grid">
-        {codes.map((c) => (
-          <div key={c.tableNo} className="qr-card">
-            <div className="qr-title">Table {c.tableNo}</div>
-            <img src={c.qr} alt={`QR code for table ${c.tableNo}`} />
-            <div className="small">Scan to see the menu &amp; order</div>
-            <a className="small no-print" href={c.url} target="_blank" rel="noreferrer">open link</a>
-          </div>
-        ))}
-      </div>
+    <div className="adm-qr-page">
+      <PageHead title="Table QR codes" sub="A unique QR code for each table. Guests scan it to see the menu and order.">
+        <button type="button" className="btn btn-primary btn-big" onClick={() => window.print()} disabled={!codes?.length}><Icon name="printer" size={20} />Print all</button>
+      </PageHead>
+      {!codes ? <div className="adm-loading" aria-busy="true"><span className="skel skel-chart" /></div> : (
+        <div className="adm-qr">
+          <Panel title={`Tables (${codes.length})`} sub="Each code only opens its own table." className="adm-qr-list-card">
+            <div className="adm-scroll">
+              <table className="adm-table qr-list">
+                <thead><tr><th>Table</th><th>QR link</th><th>Status</th><th><span className="sr-only">Actions</span></th></tr></thead>
+                <tbody>
+                  {codes.map((c) => {
+                    const t = tables.find((x) => x.table_no === c.tableNo);
+                    const st = t ? tableState(t) : 'INACTIVE';
+                    const meta = FLOOR_STATES.find((x) => x.key === st);
+                    return (
+                      <tr key={c.tableNo}>
+                        <td><span className="adm-tno">T{c.tableNo}</span></td>
+                        <td><a className="adm-link" href={c.url} target="_blank" rel="noreferrer" title="Open as a guest (opens in a new tab)"><Icon name="link" size={16} />{shortUrl(c.url)}</a></td>
+                        <td><span className={`adm-state s-${st}`}><i />{meta.label}</span></td>
+                        <td className="nowrap">
+                          <button type="button" className="icon-btn adm-icon-btn" title="Copy link" aria-label={`Copy the link for table ${c.tableNo}`} onClick={() => copy(c)}>
+                            <Icon name={copied === c.tableNo ? 'tick' : 'copy'} size={17} />
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </Panel>
+          <Panel title="Printable table QR codes" sub="Print on card stock and stand one on each table." className="adm-qr-print">
+            <div className="adm-qr-cards">
+              {codes.map((c) => (
+                <article key={c.tableNo} className="adm-qr-card">
+                  <div className="adm-qr-brand"><Brand name={brandName} className="adm-qr-logo" /></div>
+                  <h3>Table T{c.tableNo}</h3>
+                  <span className="adm-diamond" aria-hidden="true" />
+                  <img src={c.qr} alt={`QR code for table ${c.tableNo}`} />
+                  <span className="adm-qr-scan"><Icon name="mobile" size={16} />Scan to order</span>
+                  <Sprig className="adm-qr-sprig l" /><Sprig className="adm-qr-sprig r" />
+                </article>
+              ))}
+            </div>
+          </Panel>
+        </div>
+      )}
     </div>
   );
 }

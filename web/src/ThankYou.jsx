@@ -1,70 +1,61 @@
 // "Thank you for visiting" screen, shown on the guest's phone once the table is paid and closed.
-// Bubbly lettering on grid paper; little "window" chips, sparkles and a steaming-bowl mascot pop in one after another.
-import '@fontsource/pacifico';
 import { useState } from 'react';
-import { Icon } from './icons.jsx';
-import { api } from './lib.js';
+import { Icon, Brand, Sprig } from './icons.jsx';
+import { api, money } from './lib.js';
 
-function Letters({ text, from = 0, step = 55 }) {
-  return [...text].map((ch, i) => (
-    <span key={i} className="ty-ch" style={{ '--d': `${from + i * step}ms` }}>{ch === ' ' ? ' ' : ch}</span>
-  ));
-}
+const en = (key, v = {}) => ({
+  tyTitle: 'Thank you for visiting!', tyHope: `We hope you enjoyed your meal at ${v.name}.`, tyClosed: `Table ${v.n} is now closed. Come back soon!`,
+  newOrder: 'Start a new order', rateTitle: 'How was your visit?', rateHint: 'Tap the stars', rateComment: 'Anything we can do better? (optional)',
+  rateSend: 'Send rating', rateThanks: 'Thank you for your feedback!', rateStars: `${v.n} of 5 stars`, feedbackLabel: 'Share your feedback',
+  tyOrder: 'Your order', tyDone: 'Completed', tyPaid: 'Total paid', tyDineIn: 'Dine-in', table: `Table ${v.n}`, total: 'Total',
+}[key] || key);
 
-function Bowl() {
+export default function ThankYou({ restaurantName, tableNo, k, t = en, cur = '₹', summary, onNewOrder }) {
   return (
-    <svg className="ty-bowl" viewBox="0 0 80 64" aria-hidden="true">
-      <g className="ty-steam" fill="none" stroke="#8fb0ff" strokeWidth="3" strokeLinecap="round">
-        <path d="M28 14c-4-4 4-6 0-11" /><path d="M40 14c-4-4 4-6 0-11" /><path d="M52 14c-4-4 4-6 0-11" />
-      </g>
-      <path d="M8 30h64a32 26 0 0 1-64 0Z" fill="#ffe8a3" stroke="#13287a" strokeWidth="2.5" />
-      <path d="M8 30h64" stroke="#13287a" strokeWidth="2.5" />
-      <ellipse cx="40" cy="29" rx="31" ry="4" fill="#fde68a" stroke="#13287a" strokeWidth="2" />
-      <circle cx="31" cy="41" r="2.6" fill="#13287a" /><circle cx="49" cy="41" r="2.6" fill="#13287a" />
-      <path d="M36 46q4 4 8 0" fill="none" stroke="#13287a" strokeWidth="2.2" strokeLinecap="round" />
-      <circle cx="26" cy="46" r="3" fill="#e0a526" opacity=".55" /><circle cx="54" cy="46" r="3" fill="#e0a526" opacity=".55" />
-    </svg>
+    <div className="g-ty">
+      <header className="g-top bar-dark"><div className="g-top-in g-top-center"><Brand name={restaurantName} className="g-logo" /></div></header>
+      <main className="g-ty-main">
+        {summary && <Visit summary={summary} tableNo={tableNo} cur={cur} t={t} />}
+        <section className="g-ty-hero">
+          <div className="g-ty-mark" aria-hidden="true">
+            <Sprig className="g-ty-sprig" />
+            <span className="g-ty-check"><Icon name="check" size={32} strokeWidth={2.2} /></span>
+            <Sprig className="g-ty-sprig flip" />
+          </div>
+          <h1>{t('tyTitle')}</h1>
+          <span className="dash" aria-hidden="true" />
+          <p>{t('tyHope', { name: restaurantName || 'our restaurant' })}</p>
+          <p className="g-ty-small">{t('tyClosed', { n: String(tableNo).padStart(2, '0') })}</p>
+        </section>
+        {k && <Rating tableNo={tableNo} k={k} t={t} />}
+        <button type="button" className="btn btn-ghost g-big" onClick={onNewOrder}>
+          <Icon name="concierge" size={24} /><span className="g-sep" aria-hidden="true" />{t('newOrder')}
+        </button>
+      </main>
+    </div>
   );
 }
 
-const en = (key, v = {}) => ({ tyHope: `We hope you enjoyed your meal at ${v.name}.`, tyClosed: `Table ${v.n} is now closed. Come back soon!`, newOrder: 'Start a new order' }[key] || key);
-
-export default function ThankYou({ restaurantName, tableNo, k, t = en, onNewOrder }) {
-  const site = (restaurantName || 'our-kitchen').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+// What they had: shown when this phone was at the table as it closed.
+function Visit({ summary, tableNo, cur, t }) {
   return (
-    <div className="ty">
-      <div className="ty-stage" role="img" aria-label="Thank you for visiting!">
-        <div className="ty-url ty-pop" style={{ '--d': '1100ms' }}>
-          <span>https://{site}.thanks/see-you-soon</span><b>+</b>
+    <section className="g-visit rise" aria-label={t('tyOrder')}>
+      <header className="g-visit-head">
+        <Icon name="concierge" size={26} strokeWidth={1.5} />
+        <span className="g-sep" aria-hidden="true" />
+        <div>
+          <h2>{t('tyOrder')}</h2>
+          <small>{t('table', { n: String(tableNo).padStart(2, '0') })} · {t('tyDineIn')}</small>
         </div>
-        <div className="ty-win ty-btns ty-pop" style={{ '--d': '1300ms' }}><i>–</i><i>▢</i><i>×</i></div>
-        <div className="ty-win ty-ico ty-l1 ty-pop" style={{ '--d': '1450ms' }}><Icon name="receipt" size={20} /></div>
-        <div className="ty-win ty-ico ty-l2 ty-pop" style={{ '--d': '1600ms' }}><Icon name="utensils" size={18} /></div>
-        <div className="ty-win ty-ico ty-r1 ty-pop" style={{ '--d': '1750ms' }}><Icon name="chef" size={20} /></div>
-
-        <Bowl />
-        <h1 className="ty-word"><Letters text="Thank you" /></h1>
-        <div className="ty-sub"><Letters text="for visiting!" from={600} step={35} /></div>
-
-        <div className="ty-win ty-arrows ty-pop" style={{ '--d': '1900ms' }}><i>←</i><i>→</i></div>
-        <div className="ty-win ty-soon ty-pop" style={{ '--d': '2050ms' }}>see you soon<span className="ty-dots"><i>.</i><i>.</i><i>.</i></span></div>
-
-        {[
-          ['8%', '30%', 'plus', 2200, '#fde68a'], ['88%', '22%', 'plus', 2350, '#8fb0ff'], ['92%', '66%', 'dot', 2450, '#f2c14e'],
-          ['4%', '70%', 'dot', 2300, '#8fb0ff'], ['20%', '86%', 'plus', 2550, '#f2c14e'], ['74%', '90%', 'dot', 2650, '#fde68a'],
-          ['60%', '8%', 'dot', 2500, '#f2c14e'], ['30%', '6%', 'plus', 2700, '#8fb0ff'],
-        ].map(([x, y, kind, d, c], i) => (
-          <span key={i} className={`ty-spark ty-${kind}`} style={{ left: x, top: y, '--d': `${d}ms`, '--c': c }} />
+        <span className="g-visit-done"><Icon name="check" size={15} strokeWidth={2.4} />{t('tyDone')}</span>
+      </header>
+      <ul className="g-visit-lines">
+        {summary.lines.map((l) => (
+          <li key={l.name}><span>{l.name}{l.qty > 1 ? ` (${l.qty})` : ''}</span><span>{money(l.amount, cur)}</span></li>
         ))}
-      </div>
-
-      <div className="ty-card ty-pop" style={{ '--d': '1500ms' }}>
-        <p>{t('tyHope', { name: restaurantName || 'our restaurant' })}</p>
-        <p className="muted small">{t('tyClosed', { n: tableNo })}</p>
-        {k && <Rating tableNo={tableNo} k={k} t={t} />}
-        <button className="btn btn-primary btn-lg" onClick={onNewOrder}>{t('newOrder')}</button>
-      </div>
-    </div>
+      </ul>
+      <div className="g-total"><span>{t(summary.paid ? 'tyPaid' : 'total')}</span><strong>{money(summary.total, cur)}</strong></div>
+    </section>
   );
 }
 
@@ -87,28 +78,42 @@ function Rating({ tableNo, k, t }) {
       setState('idle');
     }
   }
-  if (state === 'done') return <div className="rate-done pop"><Icon name="check" size={20} /> {t('rateThanks')}</div>;
+  if (state === 'done') {
+    return (
+      <section className="g-rate done pop" role="status">
+        <span className="g-rate-ok"><Icon name="check" size={24} strokeWidth={2.4} /></span>
+        <p>{t('rateThanks')}</p>
+      </section>
+    );
+  }
   const shown = hover || stars;
   return (
-    <div className="rate">
-      <div className="rate-title">{t('rateTitle')}</div>
-      <div className="rate-stars" role="radiogroup" aria-label={t('rateTitle')} onMouseLeave={() => setHover(0)}>
+    <section className="g-rate" aria-labelledby="rate-title">
+      <div className="g-rate-head">
+        <Icon name="star" size={24} strokeWidth={1.6} />
+        <div>
+          <h2 id="rate-title">{t('rateTitle')}</h2>
+          <p>{t('rateHint')}</p>
+        </div>
+      </div>
+      <div className="g-stars" role="radiogroup" aria-labelledby="rate-title" onMouseLeave={() => setHover(0)}>
         {[1, 2, 3, 4, 5].map((n) => (
           <button type="button" key={n} role="radio" aria-checked={stars === n} aria-label={t('rateStars', { n })}
-            className={`rate-star ${n <= shown ? 'on' : ''}`} style={{ '--d': `${n * 40}ms` }}
+            className={`g-star${n <= shown ? ' on' : ''}`} style={{ '--d': `${n * 50}ms` }}
             onMouseEnter={() => setHover(n)} onClick={() => setStars(n)}>
-            <Icon name="star" size={34} strokeWidth={1.6} />
+            <Icon name="star" size={36} strokeWidth={1.5} />
           </button>
         ))}
       </div>
-      {!stars && <div className="muted small">{t('rateHint')}</div>}
-      {stars > 0 && (
-        <div className="rate-more pop">
-          <textarea rows={2} maxLength={500} placeholder={t('rateComment')} value={comment} onChange={(e) => setComment(e.target.value)} />
-          {error && <p className="form-error">{error}</p>}
-          <button className="btn btn-dark" disabled={state === 'sending'} onClick={send}>{t('rateSend')}</button>
-        </div>
-      )}
-    </div>
+      <label className="g-rate-label" htmlFor="rate-comment"><Icon name="chat" size={21} strokeWidth={1.7} />{t('feedbackLabel')}</label>
+      <div className="g-ta">
+        <textarea id="rate-comment" rows={3} maxLength={500} placeholder={t('rateComment')} value={comment} onChange={(e) => setComment(e.target.value)} />
+        <span className="g-ta-count" aria-hidden="true">{comment.length}/500</span>
+      </div>
+      {error && <p className="form-error" role="alert">{error}</p>}
+      <button type="button" className="btn btn-primary btn-lg g-rate-send" disabled={!stars || state === 'sending'} onClick={send}>
+        {t('rateSend')}<Icon name="arrow" size={18} />
+      </button>
+    </section>
   );
 }

@@ -1,35 +1,52 @@
 // Admin screens added on top of the floor / waiters / menu / QR tabs:
 // Settings (bill details, UPI, tax), Offers, Reports, and the dish options editor used in the menu form.
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { api, money } from '../lib.js';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { api, money, menuImageUrl } from '../lib.js';
+import { Brand, Sprig } from '../icons.jsx';
+import { Switch } from '../components.jsx';
 import {
-  Icon, StatTile, AreaChart, ColumnChart, PaymentMix, TableView, CellBar, Empty,
-  fillDays, fillHours, ymd, shortDay, longDay, hourLabel, tickMoney, plural, pctText, initials,
+  Icon, PageHead, Panel, StatTile, AreaChart, ColumnChart, PairColumns, PaymentBreakdown, TableView, CellBar, Empty, Delta, Legend,
+  change, fillDays, fillHours, ymd, addDays, daysBetween, shortDay, longDay, fullDate, hourLabel, tickMoney, plural, pctText, initials,
 } from './AdminCharts.jsx';
 
 // ---------------------------------------------------------------- settings
-const SETTINGS = [
-  ['restaurantName', 'Restaurant name', 'e.g. Euphoria Fine Dine', 60],
-  ['tagline', 'Tagline (under the name)', 'e.g. Multicuisine Restaurant', 150],
-  ['address', 'Address (printed on the bill)', 'e.g. 12 MG Road, Bengaluru 560001', 200],
-  ['phone', 'Phone (printed on the bill)', 'e.g. 98765 43210', 40],
-  ['gstin', 'GSTIN', '15 letters and digits', 15],
-  ['fssai', 'FSSAI licence no.', '14 digits', 14],
-  ['upiId', 'UPI ID for payments', 'e.g. euphoria@okhdfcbank', 80],
-  ['upiName', 'Name shown in the UPI app', 'e.g. Euphoria Fine Dine', 60],
-];
+const F = {
+  restaurantName: ['Restaurant name', 'e.g. Euphoria Fine Dine', 60],
+  tagline: ['Tagline (optional)', 'e.g. Multicuisine Restaurant', 150],
+  address: ['Address', 'e.g. Shop 12, Crescent Plaza, MG Road, Bengaluru 560001', 200],
+  phone: ['Phone number', 'e.g. +91 98765 43210', 40],
+  gstin: ['GSTIN', '15 letters and digits', 15],
+  fssai: ['FSSAI licence no.', '14 digits', 14],
+  upiId: ['UPI ID', 'e.g. euphoria@okhdfcbank', 80],
+  upiName: ['Name shown in the UPI app', 'e.g. Euphoria Fine Dine', 60],
+};
 
 export function SettingsTab({ token, push }) {
   const [f, setF] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [dirty, setDirty] = useState(false);
   useEffect(() => { api('/admin/settings', { token }).then(setF).catch((e) => push(e.message, 'error')); }, [token, push]);
-  if (!f) return <p className="muted pad">Loading…</p>;
+  const head = <PageHead title="Restaurant settings" sub="Manage your restaurant details, billing and payment preferences." />;
+  if (!f) return <>{head}<div className="adm-loading" aria-busy="true"><span className="skel skel-chart" /></div></>;
+  const set = (k) => (e) => { setDirty(true); setF((x) => ({ ...x, [k]: e.target.value })); };
+  const field = (k, { required, area } = {}) => {
+    const [label, ph, max] = F[k];
+    return (
+      <label key={k}>
+        <span>{label}{required && <i className="adm-req" aria-hidden="true">*</i>}</span>
+        {area
+          ? <textarea rows={3} value={f[k] ?? ''} placeholder={ph} maxLength={max} required={required} onChange={set(k)} />
+          : <input value={f[k] ?? ''} placeholder={ph} maxLength={max} required={required} onChange={set(k)} />}
+      </label>
+    );
+  };
   async function save(e) {
     e.preventDefault();
     setBusy(true);
     try {
       await api('/admin/settings', { method: 'PUT', token, body: f });
       push('Settings saved', 'ok');
+      setDirty(false);
     } catch (err) {
       push(err.message, 'error', 8000);
     } finally {
@@ -37,33 +54,49 @@ export function SettingsTab({ token, push }) {
     }
   }
   return (
-    <form className="card settings-form" onSubmit={save}>
-      <h2>Restaurant details</h2>
-      <p className="muted small">These appear at the top of every bill. Leave a field empty to hide it.</p>
-      <div className="form-2">
-        {SETTINGS.slice(0, 6).map(([k, label, ph, max]) => (
-          <label key={k} className={k === 'address' || k === 'tagline' ? 'span-2' : ''}>{label}
-            <input value={f[k] ?? ''} placeholder={ph} maxLength={max} required={k === 'restaurantName'}
-              onChange={(e) => setF((x) => ({ ...x, [k]: e.target.value }))} />
-          </label>
-        ))}
-        <label>Tax (GST %)
-          <input type="number" min="0" max="40" step="0.5" value={f.taxPercent} onChange={(e) => setF((x) => ({ ...x, taxPercent: e.target.value }))} />
-        </label>
+    <form className="adm-settings-page" onSubmit={save}>
+      {head}
+      <div className="adm-settings">
+        <div className="adm-col">
+          <Panel title="Restaurant identity" sub="The name and tagline guests see on the menu and the bill." icon="store">
+            <div className="adm-identity">
+              <div className="adm-logo-tile"><Brand name={f.restaurantName} /></div>
+              <div className="adm-fields">{field('restaurantName', { required: true })}{field('tagline')}</div>
+            </div>
+          </Panel>
+          <Panel title="Restaurant address" sub="Where you are. Printed at the top of every bill." icon="pin">
+            <div className="adm-fields">{field('address', { area: true })}</div>
+          </Panel>
+        </div>
+        <div className="adm-col">
+          <Panel title="Contact & billing" sub="Phone, tax and licence numbers for the bill." icon="phone">
+            <div className="adm-fields">
+              <div className="form-2">
+                {field('phone')}
+                <label><span>Tax rate (GST)</span>
+                  <span className="adm-suffix"><input type="number" min="0" max="40" step="0.5" value={f.taxPercent} onChange={set('taxPercent')} /><em>%</em></span>
+                </label>
+              </div>
+              <div className="form-2">{field('gstin')}{field('fssai')}</div>
+              <p className="adm-note"><Icon name="info" size={18} />Tax is added to every bill. Leave GSTIN or FSSAI empty to hide them on the bill.</p>
+            </div>
+          </Panel>
+          <Panel title="Payments (UPI)" sub="Accept payments straight to your UPI ID." icon="qr">
+            <div className="adm-fields">
+              <div className="form-2">{field('upiId')}{field('upiName')}</div>
+              <p className="adm-note"><Icon name="wallet" size={18} />
+                Guests see a Pay with UPI button and QR code on their bill for the exact amount: no gateway, no fees.
+                Your waiter still checks the money arrived before marking the bill paid.
+              </p>
+            </div>
+          </Panel>
+        </div>
       </div>
-      <h2>UPI payments</h2>
-      <p className="muted small">
-        Guests see a "Pay with UPI" button and QR code on their bill for the exact amount. Money goes straight to this UPI ID:
-        no payment gateway and no fees. Your waiter still checks the money arrived before marking the bill paid.
-      </p>
-      <div className="form-2">
-        {SETTINGS.slice(6).map(([k, label, ph, max]) => (
-          <label key={k}>{label}
-            <input value={f[k] ?? ''} placeholder={ph} maxLength={max} onChange={(e) => setF((x) => ({ ...x, [k]: e.target.value }))} />
-          </label>
-        ))}
+      <div className={`adm-savebar ${dirty ? 'dirty' : ''}`}>
+        <Icon name={dirty ? 'edit' : 'check'} size={24} strokeWidth={1.6} />
+        <span>{dirty ? 'You have unsaved changes.' : 'These details appear on every bill. Leave a field empty to hide it.'}</span>
+        <button className="btn btn-primary btn-big" disabled={busy}><Icon name="tick" size={20} />{busy ? 'Saving…' : 'Save changes'}</button>
       </div>
-      <div className="row end"><button className="btn btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Save settings'}</button></div>
     </form>
   );
 }
@@ -75,14 +108,19 @@ const EMPTY_OFFER = { title: '', kind: 'percent', value: '', categoryId: '', min
 export function OffersTab({ token, push, cur }) {
   const [list, setList] = useState([]);
   const [cats, setCats] = useState([]);
+  const [menu, setMenu] = useState([]);
   const [editing, setEditing] = useState(null);
+  const [loaded, setLoaded] = useState(false);
   const load = useCallback(async () => {
     try {
-      const [o, c] = await Promise.all([api('/admin/offers', { token }), api('/admin/categories', { token })]);
+      const [o, c, mn] = await Promise.all([api('/admin/offers', { token }), api('/admin/categories', { token }), api('/admin/menu', { token }).catch(() => [])]);
       setList(o);
       setCats(c);
+      setMenu(mn);
     } catch (e) {
       push(e.message, 'error');
+    } finally {
+      setLoaded(true);
     }
   }, [token, push]);
   useEffect(() => { load(); }, [load]);
@@ -98,42 +136,79 @@ export function OffersTab({ token, push, cur }) {
       return false;
     }
   }
-  const when = (o) => {
-    const days = o.days?.length ? o.days.map((d) => DAY_NAMES[d]).join(', ') : 'Every day';
-    const time = o.start_time ? `${o.start_time.slice(0, 5)}–${o.end_time.slice(0, 5)}` : 'all day';
-    return `${days} · ${time}`;
-  };
+  const days = (o) => (o.days?.length ? o.days.map((d) => DAY_NAMES[d]).join(', ') : 'Every day');
+  const time = (o) => (o.start_time ? `${o.start_time.slice(0, 5)} – ${o.end_time.slice(0, 5)}` : 'All day');
   const toForm = (o) => ({
     id: o.id, title: o.title, kind: o.kind, value: String(Number(o.value)), categoryId: o.category_id ? String(o.category_id) : '',
     minBill: Number(o.min_bill) ? String(Number(o.min_bill)) : '', days: o.days || [],
     startTime: o.start_time?.slice(0, 5) || '', endTime: o.end_time?.slice(0, 5) || '', isActive: o.is_active,
   });
+  const photos = menu.filter((i) => i.image_v);
+  const imageFor = (o) => {
+    const own = o.category_id ? photos.filter((i) => i.category_id === o.category_id) : photos;
+    const pool = own.length ? own : photos;
+    return pool.length ? menuImageUrl(pool[o.id % pool.length]) : null;
+  };
+  const running = list.filter((o) => o.running);
+  const create = () => setEditing({ ...EMPTY_OFFER });
 
   return (
-    <div className="offers-tab">
-      <div className="row between gap wrap menu-tools">
-        <p className="muted small grow">The bill takes the single best offer running when the waiter gives the bill. Running offers show as a banner on the guests' menu.</p>
-        <button className="btn btn-primary" onClick={() => setEditing({ ...EMPTY_OFFER })}>New offer</button>
+    <div className="adm-offers-page">
+      <PageHead title="Offers" sub="Create and manage promotions to attract more diners.">
+        <button type="button" className="btn btn-primary btn-big" onClick={create}><Icon name="plus" size={20} />Create offer</button>
+      </PageHead>
+      {loaded && !list.length && (
+        <Panel><Empty icon="tag" text='No offers yet. Try "Happy hour: 20% off Beverages, 4–6 pm".'><button type="button" className="btn btn-primary btn-sm" onClick={create}><Icon name="plus" size={17} />Create offer</button></Empty></Panel>
+      )}
+      <div className="adm-offer-grid">
+        {list.map((o, i) => {
+          const src = imageFor(o);
+          const state = o.running ? ['run', 'Running now', 'sparkles'] : o.is_active ? ['sched', 'Scheduled', 'clock'] : ['paused', 'Paused', 'x'];
+          return (
+            <article key={o.id} className={`adm-offer ${o.is_active ? '' : 'off'}`} style={{ '--d': `${i * 60}ms` }}>
+              <div className="adm-offer-img">
+                {src ? <img src={src} alt="" loading="lazy" /> : <span className="adm-offer-ph"><Sprig /></span>}
+                <span className={`adm-offer-badge ${state[0]}`}><Icon name={state[2]} size={16} />{state[1]}</span>
+              </div>
+              <div className="adm-offer-body">
+                <h3>{o.title}</h3>
+                <p className="muted">{o.category ? `On all ${o.category}` : 'On the whole bill'}{Number(o.min_bill) ? ` · bills above ${money(o.min_bill, cur)}` : ''}</p>
+                <span className="adm-offer-big">{o.kind === 'percent' ? `${Number(o.value)}% off` : `${money(o.value, cur)} off`}</span>
+                <ul className="adm-offer-meta">
+                  <li><Icon name="calendar" size={20} strokeWidth={1.6} />{days(o)}</li>
+                  <li><Icon name="clock" size={20} strokeWidth={1.6} />{time(o)}</li>
+                  <li><Icon name="layers" size={20} strokeWidth={1.6} />{o.category || 'Whole bill'}</li>
+                </ul>
+                <div className="adm-offer-foot">
+                  <Switch on={!!o.is_active} label={o.is_active ? 'Active' : 'Paused'} ariaLabel={`${o.title}: offer on`}
+                    onChange={() => run(`/admin/offers/${o.id}`, { method: 'PUT', body: { ...toForm(o), isActive: !o.is_active } }, o.is_active ? 'Offer paused' : 'Offer turned on')} />
+                  <div className="grow" />
+                  <button type="button" className="icon-btn adm-icon-btn danger" title="Delete offer" aria-label={`Delete ${o.title}`}
+                    onClick={() => window.confirm(`Delete the offer "${o.title}"? Bills already given keep their discount.`) && run(`/admin/offers/${o.id}`, { method: 'DELETE' }, 'Offer deleted')}>
+                    <Icon name="trash" size={18} />
+                  </button>
+                  <button type="button" className="btn btn-sm adm-outline" onClick={() => setEditing(toForm(o))}><Icon name="edit" size={16} />Edit</button>
+                </div>
+              </div>
+            </article>
+          );
+        })}
       </div>
-      {!list.length && <div className="card center-msg"><p className="muted">No offers yet. Try "Happy hour: 20% off Beverages, 4–6 pm".</p></div>}
-      <div className="offer-grid">
-        {list.map((o) => (
-          <div key={o.id} className={`card offer-card rise ${o.running ? 'running' : ''} ${o.is_active ? '' : 'off'}`}>
-            <div className="row between gap">
-              <h3>{o.title}</h3>
-              <span className={`pill ${o.running ? 'tb-PAID' : o.is_active ? 'tb-OPENED' : 'tb-INACTIVE'}`}>{o.running ? 'Running now' : o.is_active ? 'Scheduled' : 'Paused'}</span>
-            </div>
-            <div className="offer-big">{o.kind === 'percent' ? `${Number(o.value)}% off` : `${money(o.value, cur)} off`}</div>
-            <div className="muted small">{o.category ? `On ${o.category}` : 'On the whole bill'}{Number(o.min_bill) ? ` · bills above ${money(o.min_bill, cur)}` : ''}</div>
-            <div className="muted small">{when(o)}</div>
-            <div className="row gap offer-actions">
-              <button className="btn btn-sm btn-ghost" onClick={() => setEditing(toForm(o))}>Edit</button>
-              <button className="btn btn-sm btn-ghost" onClick={() => run(`/admin/offers/${o.id}`, { method: 'PUT', body: { ...toForm(o), isActive: !o.is_active } }, o.is_active ? 'Offer paused' : 'Offer turned on')}>{o.is_active ? 'Pause' : 'Turn on'}</button>
-              <button className="btn btn-sm btn-ghost danger" onClick={() => window.confirm(`Delete the offer "${o.title}"? Bills already given keep their discount.`) && run(`/admin/offers/${o.id}`, { method: 'DELETE' }, 'Offer deleted')}>Delete</button>
-            </div>
+      {list.length > 0 && (
+        <section className="adm-offer-banner">
+          <Sprig className="adm-banner-sprig" />
+          <div className="adm-offer-banner-txt">
+            <span className="kicker-sm">Live menu preview</span>
+            <h2>Today&rsquo;s special offers</h2>
+            <p>{running.length
+              ? `${plural(running.length, 'offer')} running now: ${running.map((o) => o.title).join(' · ')}. Guests see ${running.length > 1 ? 'them' : 'it'} as a banner on the menu, and each bill gets the single best offer.`
+              : 'No offer is running right now. Running offers show as a banner at the top of the guests’ menu.'}</p>
           </div>
-        ))}
-      </div>
+          <div className="adm-offer-banner-art" aria-hidden="true">
+            {photos.slice(0, 3).map((p) => <img key={p.id} src={menuImageUrl(p)} alt="" loading="lazy" />)}
+          </div>
+        </section>
+      )}
       {editing && <OfferForm offer={editing} cats={cats} cur={cur} onClose={() => setEditing(null)}
         onSave={async (body) => { if (await run(body.id ? `/admin/offers/${body.id}` : '/admin/offers', { method: body.id ? 'PUT' : 'POST', body }, body.id ? 'Offer updated' : 'Offer created')) setEditing(null); }} />}
     </div>
@@ -147,12 +222,12 @@ function OfferForm({ offer, cats, cur, onClose, onSave }) {
   const toggleDay = (d) => setF((x) => ({ ...x, days: x.days.includes(d) ? x.days.filter((y) => y !== d) : [...x.days, d] }));
   return (
     <div className="modal-bg" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <form className="modal" onSubmit={async (e) => { e.preventDefault(); setBusy(true); await onSave(f); setBusy(false); }}>
-        <div className="row between"><h2>{f.id ? 'Edit offer' : 'New offer'}</h2><button type="button" className="btn btn-ghost" onClick={onClose}>Close</button></div>
+      <form className="modal adm-modal" onSubmit={async (e) => { e.preventDefault(); setBusy(true); await onSave(f); setBusy(false); }}>
+        <div className="adm-modal-head"><h2>{f.id ? 'Edit offer' : 'Create offer'}</h2><button type="button" className="icon-btn" aria-label="Close" onClick={onClose}><Icon name="x" size={20} /></button></div>
         <label>Title (shown to guests)<input value={f.title} onChange={set('title')} placeholder="e.g. Happy hour: 20% off drinks" required maxLength={80} autoFocus /></label>
         <div className="seg" role="radiogroup" aria-label="Offer type">
-          <button type="button" className={f.kind === 'percent' ? 'on' : ''} onClick={() => setF((x) => ({ ...x, kind: 'percent' }))}>% off</button>
-          <button type="button" className={f.kind === 'flat' ? 'on' : ''} onClick={() => setF((x) => ({ ...x, kind: 'flat' }))}>{cur} off</button>
+          <button type="button" role="radio" aria-checked={f.kind === 'percent'} className={f.kind === 'percent' ? 'on' : ''} onClick={() => setF((x) => ({ ...x, kind: 'percent' }))}><Icon name="percent" size={17} />Percent off</button>
+          <button type="button" role="radio" aria-checked={f.kind === 'flat'} className={f.kind === 'flat' ? 'on' : ''} onClick={() => setF((x) => ({ ...x, kind: 'flat' }))}><Icon name="rupee" size={17} />{cur} off</button>
         </div>
         <div className="form-2">
           <label>{f.kind === 'percent' ? 'Percent off' : `Amount off (${cur})`}<input type="number" min="1" max={f.kind === 'percent' ? 100 : 100000} step="0.5" value={f.value} onChange={set('value')} required /></label>
@@ -165,14 +240,14 @@ function OfferForm({ offer, cats, cur, onClose, onSave }) {
         </div>
         <label>Only on bills above ({cur}) <span className="muted small">(optional)</span><input type="number" min="0" step="1" value={f.minBill} onChange={set('minBill')} placeholder="0" /></label>
         <div>
-          <div className="small field-label">Days <span className="muted">(none picked = every day)</span></div>
-          <div className="chips">{DAY_NAMES.map((d, i) => <button type="button" key={d} className={`chip ${f.days.includes(i) ? 'on' : ''}`} onClick={() => toggleDay(i)}>{d}</button>)}</div>
+          <div className="adm-field-label">Days <span className="muted">(none picked = every day)</span></div>
+          <div className="chips">{DAY_NAMES.map((d, i) => <button type="button" key={d} aria-pressed={f.days.includes(i)} className={`chip ${f.days.includes(i) ? 'on' : ''}`} onClick={() => toggleDay(i)}>{d}</button>)}</div>
         </div>
         <div className="form-2">
           <label>From <span className="muted small">(optional)</span><input type="time" value={f.startTime} onChange={set('startTime')} /></label>
           <label>Until<input type="time" value={f.endTime} onChange={set('endTime')} /></label>
         </div>
-        <label className="check"><input type="checkbox" checked={f.isActive} onChange={set('isActive')} /> Offer is on</label>
+        <div className="adm-switch-row"><Switch on={f.isActive} onChange={() => setF((x) => ({ ...x, isActive: !x.isActive }))} label={f.isActive ? 'Offer is on' : 'Offer is paused'} /></div>
         <div className="row gap end">
           <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
           <button className="btn btn-primary" disabled={busy}>{busy ? 'Saving…' : f.id ? 'Save offer' : 'Create offer'}</button>
@@ -193,25 +268,25 @@ export function OptionsEditor({ value, onChange, cur }) {
     ['Extras', { name: 'Extras', required: false, multi: true, choices: [{ label: '', price: 0 }] }],
   ];
   return (
-    <div className="opt-editor">
+    <div className="adm-opts">
       <div className="row between gap wrap">
-        <span className="field-label small">Options <span className="muted">(spice level, half / full, extras)</span></span>
+        <span className="adm-field-label">Options <span className="muted">(spice level, half / full, extras)</span></span>
         <div className="chips">{presets.map(([l, g]) => (
           <button type="button" key={l} className="chip" disabled={groups.some((x) => x.name === g.name)} onClick={() => onChange([...groups, JSON.parse(JSON.stringify(g))])}>+ {l}</button>
         ))}</div>
       </div>
       {groups.map((g, i) => (
-        <div key={i} className="opt-group">
+        <div key={i} className="adm-opt-group">
           <div className="row gap wrap">
-            <input className="grow" value={g.name} placeholder="Group name, e.g. Spice level" maxLength={30} onChange={(e) => setGroup(i, { name: e.target.value })} />
+            <input className="grow" value={g.name} placeholder="Group name, e.g. Spice level" maxLength={30} aria-label="Group name" onChange={(e) => setGroup(i, { name: e.target.value })} />
             <label className="check small"><input type="checkbox" checked={g.required} onChange={(e) => setGroup(i, { required: e.target.checked })} /> Must choose</label>
             <label className="check small"><input type="checkbox" checked={g.multi} onChange={(e) => setGroup(i, { multi: e.target.checked })} /> Can pick several</label>
             <button type="button" className="link danger small" onClick={() => onChange(groups.filter((_, n) => n !== i))}>Remove group</button>
           </div>
           {g.choices.map((c, j) => (
-            <div key={j} className="opt-choice row gap">
-              <input className="grow" value={c.label} placeholder="Choice, e.g. Hot" maxLength={30} onChange={(e) => setChoice(i, j, { label: e.target.value })} />
-              <label className="opt-price small">{cur}<input type="number" step="1" value={c.price} onChange={(e) => setChoice(i, j, { price: e.target.value })} aria-label="Price change" /></label>
+            <div key={j} className="adm-opt-choice">
+              <input className="grow" value={c.label} placeholder="Choice, e.g. Hot" maxLength={30} aria-label="Choice" onChange={(e) => setChoice(i, j, { label: e.target.value })} />
+              <span className="adm-suffix pre"><em>{cur}</em><input type="number" step="1" value={c.price} onChange={(e) => setChoice(i, j, { price: e.target.value })} aria-label="Price change" /></span>
               <button type="button" className="link danger small" disabled={g.choices.length < 2} onClick={() => setGroup(i, { choices: g.choices.filter((_, n) => n !== j) })}>Remove</button>
             </div>
           ))}
@@ -234,155 +309,191 @@ function rangeFor(kind) {
 }
 const RANGES = [['today', 'Today'], ['7d', 'Last 7 days'], ['30d', 'Last 30 days'], ['month', 'This month']];
 
-export function ReportsTab({ token, push, cur }) {
-  const [range, setRange] = useState('today');
-  const [dates, setDates] = useState(rangeFor('today'));
+/** The date range as one button; its panel holds the presets and the two date inputs. */
+function RangePicker({ range, dates, onPreset, onDates }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const close = (e) => { const d = ref.current; if (d?.open && (e.type === 'keydown' ? e.key === 'Escape' : !d.contains(e.target))) d.open = false; };
+    document.addEventListener('pointerdown', close);
+    document.addEventListener('keydown', close);
+    return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', close); };
+  }, []);
+  const text = dates.from === dates.to ? fullDate(dates.from) : `${fullDate(dates.from)} – ${fullDate(dates.to)}`;
+  return (
+    <details className="adm-range" ref={ref}>
+      <summary aria-label={`Report period: ${text}. Change`}><Icon name="calendar" size={20} strokeWidth={1.6} /><span>{text}</span><Icon name="down" size={18} /></summary>
+      <div className="adm-range-panel">
+        <div className="seg-tabs" role="group" aria-label="Quick periods">
+          {RANGES.map(([k, l]) => <button key={k} type="button" className={range === k ? 'on' : ''} aria-pressed={range === k} onClick={() => { onPreset(k); ref.current.open = false; }}>{l}</button>)}
+        </div>
+        <div className="form-2">
+          <label>From<input type="date" value={dates.from} max={dates.to} onChange={(e) => e.target.value && onDates({ ...dates, from: e.target.value })} /></label>
+          <label>To<input type="date" value={dates.to} min={dates.from} max={ymd(new Date())} onChange={(e) => e.target.value && onDates({ ...dates, to: e.target.value })} /></label>
+        </div>
+      </div>
+    </details>
+  );
+}
+
+export function ReportsTab({ token, push, cur, tableCount }) {
+  const [range, setRange] = useState('7d');
+  const [dates, setDates] = useState(rangeFor('7d'));
   const [r, setR] = useState(null);
+  const [prev, setPrev] = useState(null);
   const [loading, setLoading] = useState(false);
+  const span = daysBetween(dates.from, dates.to) + 1;
+  const prevDates = useMemo(() => ({ from: addDays(dates.from, -span), to: addDays(dates.from, -1) }), [dates, span]);
   useEffect(() => {
     let live = true;
     setLoading(true);
-    api(`/admin/reports?from=${dates.from}&to=${dates.to}`, { token })
-      .then((d) => live && setR(d), (e) => push(e.message, 'error'))
+    Promise.all([
+      api(`/admin/reports?from=${dates.from}&to=${dates.to}`, { token }),
+      api(`/admin/reports?from=${prevDates.from}&to=${prevDates.to}`, { token }).catch(() => null),
+    ]).then(([d, p]) => { if (live) { setR(d); setPrev(p); } }, (e) => push(e.message, 'error'))
       .finally(() => live && setLoading(false));
     return () => { live = false; };
-  }, [dates, token, push]);
-  const pick = (k) => { setRange(k); setDates(rangeFor(k)); };
+  }, [dates, prevDates, token, push]);
   const m = (n) => money(n, cur);
   const s = r?.summary;
+  const ps = prev?.summary;
   const hours = useMemo(() => fillHours(r), [r]);
   const days = useMemo(() => fillDays(r), [r]);
+  const pdays = useMemo(() => fillDays(prev), [prev]);
   const sold = r ? r.dishes.filter((d) => d.qty > 0) : [];
   const slow = r ? [...r.dishes].sort((a, b) => a.qty - b.qty || a.name.localeCompare(b.name)).slice(0, 8) : [];
   const maxSold = Math.max(1, ...sold.map((d) => Number(d.qty)));
   const maxStaff = r ? Math.max(1, ...r.waiters.map((w) => Number(w.revenue))) : 1;
   const peak = hours.reduce((b, h) => (h.orders > (b?.orders ?? 0) ? h : b), null);
-  const dayAvg = days.length ? days.reduce((a, d) => a + d.revenue, 0) / days.length : 0;
   const today = ymd(new Date());
-  const rangeText = r && (r.from === r.to ? longDay(r.from) : `${longDay(r.from)} – ${longDay(r.to)}`);
+  const rangeText = r && (r.from === r.to ? longDay(r.from) : `${shortDay(r.from)} – ${longDay(r.to)}`);
+  const vs = span === 1 ? 'vs. previous day' : `vs. previous ${span} days`;
+  const turnover = (sum) => (sum && tableCount ? Number(sum.bills) / tableCount / span : null);
+  const turn = turnover(s);
+  const pturn = turnover(ps);
 
   return (
-    <div className="reports">
-      <div className="report-bar">
-        <div className="seg-tabs" role="group" aria-label="Report period">
-          {RANGES.map(([k, l]) => <button key={k} type="button" className={range === k ? 'on' : ''} aria-pressed={range === k} onClick={() => pick(k)}>{l}</button>)}
-        </div>
-        <div className="report-dates">
-          <label className="small date-in">From<input type="date" value={dates.from} max={dates.to} onChange={(e) => { setRange(''); setDates((d) => ({ ...d, from: e.target.value })); }} /></label>
-          <label className="small date-in">To<input type="date" value={dates.to} min={dates.from} onChange={(e) => { setRange(''); setDates((d) => ({ ...d, to: e.target.value })); }} /></label>
-        </div>
-        <div className="grow" />
-        <button className="btn btn-primary" disabled={!r} onClick={() => downloadExcel(r)}><Icon name="download" size={18} />Download for Excel</button>
-      </div>
-      {!r && (loading ? <div className="admin-loading" aria-busy="true"><span className="skel skel-kpis" /><span className="skel skel-chart" /></div> : <p className="muted pad">No data</p>)}
+    <div className="adm-reports-page">
+      <PageHead title="Reports" sub="Business performance, sales insights and team productivity.">
+        <RangePicker range={range} dates={dates} onPreset={(k) => { setRange(k); setDates(rangeFor(k)); }} onDates={(d) => { setRange(''); setDates(d); }} />
+        <button type="button" className="btn btn-primary btn-big" disabled={!r} onClick={() => downloadExcel(r)}><Icon name="download" size={20} />Export CSV</button>
+      </PageHead>
+      {!r && (loading ? <div className="adm-loading" aria-busy="true"><span className="skel skel-kpis" /><span className="skel skel-chart" /></div> : <p className="muted pad">No data</p>)}
       {r && (
-        <div className={`report-body ${loading ? 'dim' : ''}`} aria-busy={loading}>
-          <p className="report-range"><Icon name="calendar" size={16} />{rangeText}</p>
-          <div className="kpis">
-            <StatTile icon="rupee" label="Revenue" value={m(s.revenue)} tone="gold" sub="from paid bills" spark={days.length > 2 ? days.map((d) => d.revenue) : null} />
-            <StatTile icon="bill" label="Paid bills" value={s.bills} sub={`average ${m(Math.round(s.avg_bill))}`} />
-            <StatTile icon="receipt" label="Orders" value={s.orders} sub={`${plural(s.items_sold, 'dish', 'dishes')} served`} />
-            <StatTile icon="tag" label="Given as offers" value={m(s.discounts)} sub={Number(s.food) ? `${pctText(s.discounts / s.food)} of food sales` : 'no food sales'} />
-            <StatTile icon="star" label="Guest rating" value={r.ratings.count ? <>{r.ratings.avg}<small>★</small></> : '–'}
-              sub={`${plural(r.ratings.count, 'rating')}${r.ratings.low ? ` · ${r.ratings.low} low` : ''}`} />
+        <div className={`adm-report ${loading ? 'dim' : ''}`} aria-busy={loading}>
+          <div className="adm-kpis">
+            <StatTile icon="wallet" label="Total sales" value={m(s.revenue)}
+              delta={ps && <Delta value={change(Number(s.revenue), Number(ps.revenue))} vs={vs} />} sub={!ps || !Number(ps.revenue) ? 'from paid bills' : null}
+              spark={days.length > 2 ? days.map((d) => d.revenue) : null} />
+            <StatTile icon="concierge" label="Orders" value={Number(s.orders).toLocaleString('en-IN')}
+              delta={ps && <Delta value={change(Number(s.orders), Number(ps.orders))} vs={vs} />} sub={`${plural(s.items_sold, 'dish', 'dishes')} served`} />
+            <StatTile icon="receipt" label="Avg order value" value={s.bills ? m(Math.round(s.avg_bill)) : '–'}
+              delta={ps && s.bills > 0 && <Delta value={change(Number(s.avg_bill), Number(ps.avg_bill))} vs={vs} />} sub={plural(s.bills, 'paid bill')} />
+            <StatTile icon="tables" label="Table turnover" value={turn != null ? `${turn.toFixed(1)}x` : '–'}
+              delta={turn != null && pturn > 0 && <Delta value={change(turn, pturn)} vs={vs} />} sub="bills per table per day" />
           </div>
 
-          <div className="report-grid">
-            <section className="card wide">
-              <header className="ov-card-head">
-                <div>
-                  <h3>{days.length > 1 ? 'Revenue by day' : 'Revenue'}</h3>
-                  <p className="muted small">{days.length > 1 ? `Paid bills per day · daily average ${m(Math.round(dayAvg))}` : 'Paid bills'}</p>
-                </div>
-              </header>
-              {days.length > 1 ? (
-                <>
-                  <AreaChart name="Revenue by day" fmt={m} tickFmt={tickMoney(cur, Math.max(...days.map((d) => d.revenue)))}
-                    partialLast={r.to >= today} refLine={{ label: 'Daily avg', value: Math.round(dayAvg) }}
-                    rows={days.map((d) => ({ key: d.day, label: shortDay(d.day), value: d.revenue, title: d.day === today ? 'Today, so far' : longDay(d.day), extra: plural(d.bills, 'paid bill') }))} />
-                  <TableView caption="Revenue by day" cols={[{ label: 'Date' }, { label: 'Paid bills', num: true }, { label: 'Revenue', num: true }]}
-                    rows={days.map((d) => [longDay(d.day), d.bills, m(d.revenue)])} />
-                </>
-              ) : <div className="hero-num">{m(s.revenue)}<span className="muted small"> from {plural(s.bills, 'bill')}</span></div>}
-            </section>
-            <section className="card">
-              <header className="ov-card-head"><div><h3>How guests paid</h3><p className="muted small">Share of money taken</p></div></header>
-              <PaymentMix payments={r.payments} m={m} />
-            </section>
+          <div className="adm-rep-grid a">
+            <Panel title="Revenue by day" sub={`Daily sales revenue, ${rangeText}.`}
+              tools={<Legend items={[{ key: 'c', label: 'Revenue', color: 'var(--viz-1)' }, { key: 'p', label: span === 1 ? 'Previous day' : `Previous ${span} days`, color: 'var(--viz-soft)', kind: days.length > 14 ? 'dash' : 'box' }]} />}>
+              {days.length > 14 ? (
+                <AreaChart name="Revenue by day" fmt={m} tickFmt={tickMoney(cur, Math.max(...days.map((d) => d.revenue), ...pdays.map((d) => d.revenue)))} partialLast={r.to >= today}
+                  prevName={`Previous ${span} days`}
+                  rows={days.map((d, i) => ({ key: d.day, label: shortDay(d.day), value: d.revenue, title: d.day === today ? 'Today, so far' : longDay(d.day), extra: plural(d.bills, 'paid bill'), prev: pdays[i]?.revenue ?? 0, prevTitle: pdays[i] ? shortDay(pdays[i].day) : '' }))} />
+              ) : (
+                <PairColumns name="Revenue by day against the previous period" fmt={m} prevName={span === 1 ? 'Previous day' : `Previous ${span} days`}
+                  tickFmt={tickMoney(cur, Math.max(...days.map((d) => d.revenue), ...pdays.map((d) => d.revenue)))}
+                  rows={days.map((d, i) => ({ key: d.day, label: d.day === today ? 'Today' : shortDay(d.day), title: d.day === today ? 'Today, so far' : longDay(d.day), value: d.revenue, prev: pdays[i]?.revenue ?? 0, prevTitle: pdays[i] ? shortDay(pdays[i].day) : '' }))} />
+              )}
+              <TableView caption="Revenue by day" cols={[{ label: 'Date' }, { label: 'Paid bills', num: true }, { label: 'Revenue', num: true }, { label: 'Previous period', num: true }]}
+                rows={days.map((d, i) => [longDay(d.day), d.bills, m(d.revenue), pdays[i] ? m(pdays[i].revenue) : '–'])} />
+            </Panel>
+            <Panel title="Payment breakdown" sub={`Sales by payment method, ${rangeText}.`}>
+              <PaymentBreakdown payments={r.payments} m={m} cur={cur} />
+              {Number(s.discounts) > 0 && <p className="adm-status-foot">{m(s.discounts)} given as offers ({Number(s.food) ? pctText(s.discounts / s.food) : '0%'} of food sales).</p>}
+            </Panel>
           </div>
 
-          <div className="report-grid">
-            <section className="card wide">
-              <header className="ov-card-head">
-                <div>
-                  <h3>Busiest hours</h3>
-                  <p className="muted small">Orders placed per hour{peak ? <> · busiest <b className="ink">{hourLabel(peak.hour)}</b> <i className="swatch hl" /></> : ''}</p>
-                </div>
-              </header>
-              <ColumnChart highlight={peak?.hour}
+          <div className="adm-rep-grid b">
+            <Panel title="Peak hours" sub={`Orders by hour${peak ? `. Busiest: ${hourLabel(peak.hour)}–${hourLabel(peak.hour + 1)}` : ''}.`}>
+              <ColumnChart highlight={peak?.hour} callout={(row) => plural(row.value, 'order')}
                 rows={hours.map((h) => ({ key: h.hour, label: hourLabel(h.hour, true), value: h.orders, tip: `${plural(h.orders, 'order')} · ${m(h.sales)}`, title: `${hourLabel(h.hour)}–${hourLabel(h.hour + 1)}` }))} />
               <TableView caption="Orders by hour" cols={[{ label: 'Hour' }, { label: 'Orders', num: true }, { label: 'Sales served', num: true }]}
                 rows={hours.filter((h) => h.orders).map((h) => [`${hourLabel(h.hour)}–${hourLabel(h.hour + 1)}`, h.orders, m(h.sales)])} />
-            </section>
-            <section className="card">
-              <header className="ov-card-head"><div><h3>Kitchen &amp; service</h3><p className="muted small">Orders in this period</p></div></header>
-              <dl className="metrics">
-                <div><dt><Icon name="timer" size={16} />Average cooking time</dt><dd>{r.kitchen.avg_prep_min ?? '–'}<small> min</small></dd></div>
-                <div><dt><Icon name="wait" size={16} />Wait before cooking starts</dt><dd>{r.kitchen.avg_start_min ?? '–'}<small> min</small></dd></div>
-                <div className={r.kitchen.late_in_kitchen ? 'warn' : ''}><dt><Icon name="chef" size={16} />Late in the kitchen</dt><dd>{r.kitchen.late_in_kitchen}</dd></div>
-                <div className={s.late ? 'warn' : ''}><dt><Icon name="clock" size={16} />Ran late (any step)</dt><dd>{s.late}</dd></div>
-                <div className={s.cancelled ? 'warn' : ''}><dt><Icon name="x" size={16} />Cancelled</dt><dd>{s.cancelled}</dd></div>
-                <div className={s.rejected ? 'warn' : ''}><dt><Icon name="cross" size={16} />Rejected by kitchen</dt><dd>{s.rejected}</dd></div>
+            </Panel>
+            <Panel title="Waiter performance" sub="Sales and service for the selected period.">
+              {!r.waiters.length ? <Empty icon="users" text="No waiter served a table in this period." /> : (
+                <div className="adm-scroll">
+                  <table className="adm-table perf">
+                    <thead><tr><th>Waiter</th><th className="num">Tables</th><th className="num">Orders</th><th className="num">Sales ({cur})</th><th className="num">Avg table ({cur})</th><th className="num">Rating</th></tr></thead>
+                    <tbody>
+                      {[...r.waiters].sort((a, b) => b.revenue - a.revenue).map((w) => (
+                        <tr key={w.id}>
+                          <td><span className="adm-who-sm"><Icon name="person" size={18} />{w.name}</span></td>
+                          <td className="num">{w.tables}</td>
+                          <td className="num">{w.orders_served ?? 0}</td>
+                          <td className="num"><CellBar value={Number(w.revenue)} max={maxStaff}><b>{Number(w.revenue).toLocaleString('en-IN')}</b></CellBar></td>
+                          <td className="num">{w.tables ? Math.round(Number(w.revenue) / w.tables).toLocaleString('en-IN') : '–'}</td>
+                          <td className="num">{w.rating != null ? <span className="adm-soft-pill">{w.rating}★</span> : '–'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </Panel>
+          </div>
+
+          <div className="adm-rep-grid c">
+            <Panel title="Kitchen & service" sub="Orders in this period.">
+              <dl className="adm-metrics">
+                <div><dt><Icon name="timer" size={18} />Average cooking time</dt><dd>{r.kitchen.avg_prep_min ?? '–'}<small> min</small></dd></div>
+                <div><dt><Icon name="wait" size={18} />Wait before cooking starts</dt><dd>{r.kitchen.avg_start_min ?? '–'}<small> min</small></dd></div>
+                <div className={r.kitchen.late_in_kitchen ? 'warn' : ''}><dt><Icon name="chef" size={18} />Late in the kitchen</dt><dd>{r.kitchen.late_in_kitchen}</dd></div>
+                <div className={s.late ? 'warn' : ''}><dt><Icon name="clock" size={18} />Ran late (any step)</dt><dd>{s.late}</dd></div>
+                <div className={s.cancelled ? 'warn' : ''}><dt><Icon name="x" size={18} />Cancelled</dt><dd>{s.cancelled}</dd></div>
+                <div className={s.rejected ? 'warn' : ''}><dt><Icon name="cross" size={18} />Rejected by kitchen</dt><dd>{s.rejected}</dd></div>
+                <div><dt><Icon name="star" size={18} />Guest rating</dt><dd>{r.ratings.count ? <>{r.ratings.avg}<small>★ · {plural(r.ratings.count, 'rating')}</small></> : '–'}</dd></div>
               </dl>
-            </section>
-          </div>
-
-          <div className="report-grid two">
-            <section className="card">
-              <header className="ov-card-head"><div><h3>Best sellers</h3><p className="muted small">Top 10 by dishes served</p></div></header>
+            </Panel>
+            <Panel title="Best sellers" sub="Top 10 by dishes served.">
               <DishTable rows={sold.slice(0, 10)} m={m} max={maxSold} empty="No dishes served in this period." />
-            </section>
-            <section className="card">
-              <header className="ov-card-head"><div><h3>Slowest movers</h3><p className="muted small">Fewest served: consider a special or a menu change</p></div></header>
+            </Panel>
+            <Panel title="Slowest movers" sub="Fewest served: consider a special or a menu change.">
               <DishTable rows={slow} m={m} max={maxSold} empty="No dishes on the menu." />
-            </section>
+            </Panel>
           </div>
 
-          <section className="card">
-            <header className="ov-card-head"><div><h3>Staff performance</h3><p className="muted small">Bar = revenue from the waiter's tables</p></div></header>
-            <div className="table-scroll">
-              <table className="grid">
-                <thead><tr><th>Waiter</th><th className="num">Tables</th><th className="num">Orders served</th><th className="num">Confirms in</th><th className="num">Picks up food in</th><th className="num">Late orders</th><th className="num">Rating</th><th className="num">Revenue</th></tr></thead>
+          <Panel title="Staff service times" sub="How quickly each waiter confirms orders and collects food, for the selected period.">
+            <div className="adm-scroll">
+              <table className="adm-table">
+                <thead><tr><th>Waiter</th><th className="num">Confirms in</th><th className="num">Picks up food in</th><th className="num">Late orders</th></tr></thead>
                 <tbody>
                   {r.waiters.map((w) => (
                     <tr key={w.id}>
-                      <td><span className="who"><span className="avatar sm" aria-hidden="true">{initials(w.name)}</span>{w.name}</span></td>
-                      <td className="num">{w.tables}</td><td className="num">{w.orders_served ?? 0}</td>
+                      <td><span className="adm-who"><span className="adm-avatar sm" aria-hidden="true">{initials(w.name)}</span><b>{w.name}</b></span></td>
                       <td className="num">{w.avg_confirm_min != null ? `${w.avg_confirm_min} min` : '–'}</td>
                       <td className="num">{w.avg_pickup_min != null ? `${w.avg_pickup_min} min` : '–'}</td>
-                      <td className={`num ${w.late_orders ? 'warn-txt' : ''}`}>{w.late_orders}</td>
-                      <td className="num">{w.rating != null ? `${w.rating}★` : '–'}</td>
-                      <td className="num"><CellBar value={Number(w.revenue)} max={maxStaff}><b>{m(w.revenue)}</b></CellBar></td>
+                      <td className={`num ${w.late_orders ? 'adm-warn-txt' : ''}`}>{w.late_orders}</td>
                     </tr>
                   ))}
+                  {!r.waiters.length && <tr><td colSpan={4} className="muted">No waiter served a table in this period.</td></tr>}
                 </tbody>
               </table>
             </div>
-          </section>
+          </Panel>
 
-          <section className="card">
-            <header className="ov-card-head"><div><h3>What guests said</h3><p className="muted small">{plural(r.comments.length, 'comment')}{r.comments.length >= 50 ? ' (latest 50)' : ''}</p></div></header>
+          <Panel title="What guests said" sub={`${plural(r.comments.length, 'comment')}${r.comments.length >= 50 ? ' (latest 50)' : ''}`}>
             {!r.comments.length && <Empty icon="star" text="No ratings in this period yet. Guests rate their visit on the thank-you screen." />}
-            <div className="comments">
+            <div className="adm-comments">
               {r.comments.map((c, i) => (
-                <div key={i} className={`comment ${c.stars <= 2 ? 'low' : ''}`}>
-                  <div className="row between"><span className="stars-txt" aria-label={`${c.stars} of 5 stars`}>{'★'.repeat(c.stars)}<span className="muted">{'★'.repeat(5 - c.stars)}</span></span>
+                <div key={i} className={`adm-comment ${c.stars <= 2 ? 'low' : ''}`}>
+                  <div className="row between gap wrap"><span className="adm-stars" aria-label={`${c.stars} of 5 stars`}>{'★'.repeat(c.stars)}<span>{'★'.repeat(5 - c.stars)}</span></span>
                     <span className="muted small">Table {c.table_no}{c.waiter_name ? ` · ${c.waiter_name}` : ''} · {new Date(c.created_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</span></div>
                   {c.comment && <p>{c.comment}</p>}
                 </div>
               ))}
             </div>
-          </section>
+          </Panel>
         </div>
       )}
     </div>
@@ -392,14 +503,13 @@ export function ReportsTab({ token, push, cur }) {
 function DishTable({ rows, m, max, empty }) {
   if (!rows.length) return <Empty icon="utensils" text={empty} />;
   return (
-    <table className="grid">
-      <thead><tr><th>Dish</th><th className="num">Sold</th><th className="num">Sales</th><th className="num">Cook time</th></tr></thead>
+    <table className="adm-table compact">
+      <thead><tr><th>Dish</th><th className="num">Sold</th><th className="num">Sales</th></tr></thead>
       <tbody>{rows.map((d) => (
         <tr key={d.id}>
-          <td>{d.name} <span className="muted small">{d.category}</span></td>
+          <td><b className="adm-dish-name">{d.name}</b><span className="muted small"> {d.category}</span></td>
           <td className="num"><CellBar value={Number(d.qty)} max={max}><b>{d.qty}</b></CellBar></td>
           <td className="num">{m(d.sales)}</td>
-          <td className="num">{d.avg_prep_min != null ? `${d.avg_prep_min} min` : '–'}</td>
         </tr>
       ))}</tbody>
     </table>
