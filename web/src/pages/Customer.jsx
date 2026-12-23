@@ -204,7 +204,6 @@ export default function Customer({ tableNo, k }) {
     const withPhoto = popular.filter((i) => i.image_v).slice(0, 3);
     return withPhoto.length ? withPhoto : popular.slice(0, 1);
   }, [popular]);
-  const credits = useMemo(() => items.filter((i) => i.image_v && i.image_credit), [items]);
   const cartLines = Object.entries(cart).filter(([, v]) => v.qty > 0)
     .map(([key, v]) => {
       const item = byId.get(Number(v.id));
@@ -410,12 +409,6 @@ export default function Customer({ tableNo, k }) {
               </section>
             ))}
             {q && !shownMenu.length && <p className="g-nomatch">{t('noMatch', { q: query.trim() })}</p>}
-            {credits.length > 0 && (
-              <details className="g-credits">
-                <summary>{t('photoCredits')}</summary>
-                <ul>{credits.map((i) => <li key={i.id}>{i.name}: {i.image_source ? <a href={i.image_source} target="_blank" rel="noopener noreferrer">{i.image_credit}</a> : i.image_credit}</li>)}</ul>
-              </details>
-            )}
             <div className="g-spacer" aria-hidden="true" />
           </main>
         )}
