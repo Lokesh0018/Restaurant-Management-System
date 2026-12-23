@@ -1,0 +1,58 @@
+/* ============================================================================
+   Admin → Table QR codes: the link list and the printable table cards.
+   Its own file (loaded from main.jsx after admin.css and euphoria.css), so it wins over the
+   older QR rules in admin.css without touching that file.
+   ============================================================================ */
+
+/* ---------------------------------------------------------------- the list */
+/* the link takes the spare width and is cut with an ellipsis, instead of breaking every few letters */
+.admin .adm-table.qr-list td:nth-child(2) { width: 100%; max-width: 0; }
+.admin .qr-list .adm-link { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13.5px; }
+.admin .qr-list .adm-link .ico { margin-right: 6px; vertical-align: -3px; }
+.admin .qr-list .adm-state { white-space: nowrap; }
+.admin .qr-list tbody tr { transition: background-color .15s; }
+/* the narrow list column: tighter cells and a compact status pill leave the link room to show in full */
+.admin .adm-qr { grid-template-columns: minmax(340px, 460px) minmax(0, 1fr); }
+.admin .adm-table.qr-list th, .admin .adm-table.qr-list td { padding-left: 6px; padding-right: 6px; }
+.admin .qr-list .adm-tno { min-width: 46px; }
+.admin .qr-list .adm-state { padding: 4px 10px; font-size: 12.5px; }
+.admin .qr-list .adm-icon-btn { width: 36px; height: 36px; }
+/* on wide screens the list stays in view while the cards scroll past it */
+@media (min-width: 1100px) { .admin .adm-qr-list-card { position: sticky; top: 88px; } }
+.admin .qr-list tbody tr:hover { background: #f6f8f2; }
+
+/* ---------------------------------------------------------------- the printable cards: a table tent */
+.admin .adm-qr-cards { grid-template-columns: repeat(auto-fill, minmax(224px, 1fr)); gap: 18px; }
+.admin .adm-qr-card {
+  gap: 10px; padding: 0 0 24px; border: 0; border-radius: 24px; background: #fff;
+  box-shadow: 0 1px 2px rgb(16 32 20 / .05), 0 12px 30px rgb(16 32 20 / .08); transition: box-shadow .2s;
+}
+.admin .adm-qr-card:hover { box-shadow: 0 2px 4px rgb(16 32 20 / .06), 0 18px 40px rgb(16 32 20 / .13); }
+
+/* forest band with a curved lower edge; the logo keeps its own wide shape
+   (the old ".adm-qr-card img" rule meant for the code squashed it into a square) */
+.admin .adm-qr-brand {
+  padding: 20px 16px 34px;
+  background: radial-gradient(240px 120px at 0% 0%, rgb(56 104 64 / .55), transparent 70%), linear-gradient(135deg, #0f3622, #0a2817);
+  clip-path: ellipse(88% 100% at 50% 0%);
+}
+.admin .adm-qr-logo { --logo-w: 160px; }
+.admin .adm-qr-card .adm-qr-brand img { width: var(--logo-w); height: auto; aspect-ratio: auto; margin: 0; image-rendering: auto; }
+
+.admin .adm-qr-card h3 { margin: 0; font: 600 32px/1.05 var(--font-display); letter-spacing: .01em; color: var(--ink); }
+.admin .adm-qr-card .adm-diamond { width: 96px; }
+
+/* the code sits on its own framed tile, large enough to scan from across the table */
+.admin .adm-qr-card > img {
+  width: 74%; max-width: 210px; aspect-ratio: 1; margin: 4px 0 2px; padding: 10px; border-radius: 18px;
+  background: #fff; box-shadow: inset 0 0 0 1.5px #e1e6da; image-rendering: pixelated;
+}
+.admin .adm-qr-scan { gap: 7px; padding: 7px 16px; font-size: 14px; color: #10301c; background: #edf5e0; }
+.admin .adm-qr-sprig { bottom: 8px; width: 42px; height: 42px; color: #9dbb87; opacity: .7; }
+
+/* ---------------------------------------------------------------- print: three tents per page, with a faint cut line */
+@media print {
+  .admin .adm-qr-cards { grid-template-columns: repeat(3, 1fr); gap: 8mm; }
+  .admin .adm-qr-card { box-shadow: none; outline: 1px dashed #c9cfc0; outline-offset: -1px; }
+  .admin .adm-qr-card > img { box-shadow: inset 0 0 0 1px #d5dacd; }
+}

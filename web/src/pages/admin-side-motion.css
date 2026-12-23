@@ -1,0 +1,68 @@
+/* ============================================================================
+   Admin sidebar: smoother expand and collapse (wide screens, >= 768 px).
+   Sits on top of admin.css, admin-side.css and admin-frame.css (imported from main.jsx).
+   - Every row keeps the same left edge in both states, so icons never jump or drift:
+     the rail is 76 px with 16 px side padding, so a 44 px row centres its 20 px icon at x = 28.
+   - The panel's white card, its shadow and the main column all ease together with the width.
+   - The round black logo stretches into the black brand bar; the wordmark and the X fade in after it.
+   - Labels fade in once there is room for them, instead of showing clipped while the panel grows.
+   ============================================================================ */
+@media (min-width: 768px) {
+  .admin.adm { --side-ease: cubic-bezier(.22, .8, .24, 1); --side-dur: .32s; }
+
+  .admin .adm-side {
+    align-items: stretch; padding-inline: 16px; overflow-x: clip;
+    transition: width var(--side-dur) var(--side-ease), background-color var(--side-dur) var(--side-ease),
+      box-shadow var(--side-dur) var(--side-ease);
+  }
+  .admin .adm-main { transition: margin-left var(--side-dur) var(--side-ease); }
+  /* the collapsed rail shows its labels as tooltips beside it, so it must not clip */
+  .admin:not(.side-open) .adm-side { overflow: visible; }
+  .admin.side-open .adm-side { padding-inline: 16px; }
+
+  /* brand: one black shape that is the round logo when collapsed and the wordmark bar when open */
+  .admin .adm-brand {
+    display: flex; align-items: center; gap: 8px; box-sizing: border-box; height: 44px; margin: 0 0 18px; padding: 0;
+    border-radius: 22px; background: var(--black, #141516); overflow: hidden;
+    transition: height var(--side-dur) var(--side-ease), padding var(--side-dur) var(--side-ease), border-radius var(--side-dur) var(--side-ease);
+  }
+  .admin.side-open .adm-brand { height: 56px; margin: 0 0 18px; padding: 0 8px 0 14px; border-radius: 20px; justify-content: space-between; }
+  .admin .adm-brand-btn { flex: none; }
+  .admin.side-open .adm-brand .adm-logo { --logo-w: 128px; flex: 0 1 auto; min-width: 0; animation: adm-side-fade .26s var(--side-ease) .1s both; }
+  .admin.side-open .adm-side-close { animation: adm-side-spin .3s var(--side-ease) .08s both; }
+
+  /* nav rows: always a pill anchored on the left; collapsed it is exactly as wide as its icon circle */
+  .admin .adm-nav { justify-items: stretch; }
+  .admin .adm-nav button {
+    width: auto; height: 44px; padding: 0 12px; justify-content: flex-start; gap: 12px; border-radius: 999px;
+    transition: background-color .18s ease, color .18s ease, box-shadow .18s ease;
+  }
+  .admin .adm-nav button .ico { flex: none; }
+  .admin.side-open .adm-nav button { width: auto; padding: 0 14px 0 12px; }
+  .admin.side-open .adm-nav button > span { animation: adm-side-fade .24s var(--side-ease) both; }
+  .admin.side-open .adm-nav button:nth-child(1) > span { animation-delay: .08s; }
+  .admin.side-open .adm-nav button:nth-child(2) > span { animation-delay: .1s; }
+  .admin.side-open .adm-nav button:nth-child(3) > span { animation-delay: .12s; }
+  .admin.side-open .adm-nav button:nth-child(4) > span { animation-delay: .14s; }
+  .admin.side-open .adm-nav button:nth-child(5) > span { animation-delay: .16s; }
+  .admin.side-open .adm-nav button:nth-child(n+6) > span { animation-delay: .18s; }
+  .admin.side-open .adm-nav-badge { animation: adm-side-fade .24s var(--side-ease) .16s both; }
+
+  /* account: the avatar stays put; its card fades in around it */
+  .admin .adm-user { justify-items: stretch; }
+  .admin .adm-user > summary {
+    display: flex; align-items: center; gap: 10px; padding: 2px; border-radius: 999px; background-color: transparent;
+    transition: background-color var(--side-dur) var(--side-ease), padding var(--side-dur) var(--side-ease);
+  }
+  .admin .adm-user .adm-avatar, .admin.side-open .adm-user .adm-avatar { flex: none; width: 40px; height: 40px; font-size: 13.5px; }
+  .admin.side-open .adm-user > summary { padding: 2px 12px 2px 2px; border-radius: 999px; }
+  .admin.side-open .adm-user-txt, .admin.side-open .adm-user-caret { animation: adm-side-fade .24s var(--side-ease) .16s both; }
+}
+
+@keyframes adm-side-fade { from { opacity: 0; transform: translateX(-6px); } to { opacity: 1; transform: none; } }
+@keyframes adm-side-spin { from { opacity: 0; transform: rotate(-90deg) scale(.6); } to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .admin .adm-side, .admin .adm-main, .admin .adm-brand, .admin .adm-nav button, .admin .adm-user > summary { transition: none; }
+  .admin.side-open .adm-side * { animation: none !important; }
+}

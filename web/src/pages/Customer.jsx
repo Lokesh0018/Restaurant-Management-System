@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useState, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState, useRef } from 'react';
 import { api, useSocket, useToasts, money, clock, menuImageUrl } from '../lib.js';
 import { StatusPill, TablePill, Toasts, ConfirmDialog } from '../components.jsx';
 import { Icon, Brand, TableIcon } from '../icons.jsx';
 import { useLang, LANGS } from '../i18n.js';
 import ThankYou from '../ThankYou.jsx';
+import '../guest-theme.css'; // logo theme for the guest pages (after styles.css and bento.css)
 
 // The cart is kept on the phone (per table) so it survives leaving the page and scanning again.
 // It is cleared once the order is placed or the table closes, and forgotten after 3 hours.
@@ -65,6 +66,8 @@ export default function Customer({ tableNo, k }) {
   const headRef = useRef(null);
   const chipSentinel = useRef(null);
   const [chipsStuck, setChipsStuck] = useState(false);
+  // pinned tiles are shorter than the full ones: keep the space the full row took, so the dishes below don't jump up
+  const catsH = useRef(0);
   const [activeCat, setActiveCat] = useState(null);
   useEffect(() => {
     const h = headRef.current;
@@ -76,14 +79,20 @@ export default function Customer({ tableNo, k }) {
   useEffect(() => {
     const el = chipSentinel.current;
     if (!el) return undefined;
-    const io = new IntersectionObserver(([e]) => setChipsStuck(!e.isIntersecting && e.boundingClientRect.top < 200),
-      { rootMargin: `-${(headRef.current?.offsetHeight || 0) + 1}px 0px 0px 0px` });
+    // the marker sits just above the category tiles: once it passes under the header, the tiles are pinned
+    const io = new IntersectionObserver(([e]) => {
+      const stuck = !e.isIntersecting && e.boundingClientRect.top < 300;
+      const full = document.querySelector('.g-cats:not(.stuck)');
+      if (stuck && full) catsH.current = full.offsetHeight; // the full row's height, measured just before it shrinks
+      setChipsStuck(stuck);
+    },
+      { rootMargin: `-${(headRef.current?.offsetHeight || 0) + 17}px 0px 0px 0px` });
     io.observe(el);
     return () => io.disconnect();
   });
   useEffect(() => {
     const onScroll = () => {
-      const line = (headRef.current?.offsetHeight || 0) + 120;
+      const line = (headRef.current?.offsetHeight || 0) + (document.querySelector('.g-cats')?.offsetHeight || 0) + 60;
       let cur = null;
       for (const sec of document.querySelectorAll('section[id^="cat-"]')) if (sec.getBoundingClientRect().top <= line) cur = Number(sec.id.slice(4));
       setActiveCat((p) => (p === cur ? p : cur));
@@ -92,9 +101,15 @@ export default function Customer({ tableNo, k }) {
     onScroll();
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
+  useLayoutEffect(() => {
+    const nav = document.querySelector('.g-cats');
+    if (!nav) return;
+    if (!chipsStuck) { nav.style.marginBottom = ''; catsH.current = nav.offsetHeight; return; }
+    nav.style.marginBottom = `${Math.max(0, catsH.current - nav.offsetHeight)}px`;
+  }, [chipsStuck]);
   useEffect(() => {
-    // keep the highlighted category button visible in the sideways-scrolling bar
-    const nav = document.querySelector('.g-cats-in');
+    // keep the highlighted category tile visible in the sideways-scrolling row
+    const nav = document.querySelector('.g-cats');
     const b = nav?.querySelector('button.on');
     if (nav && b) nav.scrollTo({ left: b.offsetLeft - (nav.clientWidth - b.offsetWidth) / 2, behavior: smooth() });
   }, [activeCat]);
@@ -368,25 +383,16 @@ export default function Customer({ tableNo, k }) {
 
             {!q && (
               <>
-                <nav className="g-cats" aria-label="Menu categories">
+                <div ref={chipSentinel} aria-hidden="true" />
+                {/* the category tiles stay pinned under the header while the menu scrolls (compact while pinned) */}
+                <nav className={`g-cats${chipsStuck ? ' stuck' : ''}`} aria-label="Menu categories">
                   {menu.map((c) => (
-                    <button key={c.id} type="button" className={(activeCat ?? menu[0]?.id) === c.id ? 'on' : ''} onClick={() => goCat(c.id)}>
+                    <button key={c.id} type="button" className={(activeCat ?? menu[0]?.id) === c.id ? 'on' : ''}
+                      aria-current={(activeCat ?? menu[0]?.id) === c.id ? 'true' : undefined} onClick={() => goCat(c.id)}>
                       <Icon name={catIcon(c.name)} size={28} strokeWidth={1.5} />
                       <span>{cat(c.name)}</span>
                     </button>
                   ))}
-                </nav>
-                <div ref={chipSentinel} aria-hidden="true" />
-                {/* once the tiles scroll away, a slim bar of the same categories stays under the header */}
-                <nav className={`g-cats-bar${chipsStuck ? ' on' : ''}`} aria-label="Menu categories">
-                  <div className="g-cats-in">
-                    {menu.map((c) => (
-                      <button key={c.id} type="button" className={activeCat === c.id ? 'on' : ''} aria-current={activeCat === c.id ? 'true' : undefined} onClick={() => goCat(c.id)}>
-                        <Icon name={catIcon(c.name)} size={18} strokeWidth={1.7} />
-                        <span>{cat(c.name)}</span>
-                      </button>
-                    ))}
-                  </div>
                 </nav>
               </>
             )}

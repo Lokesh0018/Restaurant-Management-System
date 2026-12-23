@@ -770,20 +770,21 @@ label.check { display: flex; align-items: center; gap: 8px; font-weight: 500; }
   .g-cats { display: grid; grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); gap: 8px; margin: 4px 0 0; padding: 12px 0 4px; overflow: visible; }
   .g-cats button { min-width: 0; padding: 10px 6px; line-height: 1.25; text-align: center; white-space: normal; }
 }
-.g-cats-bar { position: fixed; z-index: 15; top: var(--cust-head-h, 62px); left: 0; right: 0; visibility: hidden; opacity: 0; transform: translateY(-6px);
-  background: rgb(246 243 236 / .95); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: 0 1px 0 var(--line), 0 8px 18px rgb(28 40 32 / .06);
-  transition: opacity .2s, transform .2s, visibility 0s linear .2s; }
-.g-cats-bar.on { visibility: visible; opacity: 1; transform: none; transition: opacity .2s, transform .2s, visibility 0s; }
-.g-cats-in { position: relative; display: flex; gap: 8px; max-width: 760px; margin: 0 auto; padding: 8px 16px; overflow-x: auto; scrollbar-width: none; }
-.g-cats-in::-webkit-scrollbar { display: none; }
-.g-cats-in button { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 6px 14px 6px 10px; border: 1px solid var(--line);
-  border-radius: 999px; color: var(--ink-2); background: var(--surface); font-size: 13.5px; font-weight: 600; white-space: nowrap; transition: background .2s, border-color .2s, color .2s; }
-.g-cats-in button .ico { color: var(--forest); }
-.g-cats-in button:hover:not(.on) { border-color: var(--line-2); }
-.g-cats-in button.on { color: var(--forest); background: var(--sage); border-color: #b9cba2; }
-@media (hover: hover) and (pointer: fine) { .g-cats-in { scrollbar-width: thin; } }
+/* the category tiles stay pinned under the floating header (its 8px gap + its height) while the menu scrolls;
+   pinned, they shrink to one row of pills on a frosted strip so the dishes keep the screen */
+.g-cats { position: sticky; z-index: 15; top: calc(var(--cust-head-h, 62px) + 8px); }
+.g-cats.stuck { padding-top: 8px; padding-bottom: 10px; background: color-mix(in srgb, var(--canvas, var(--bg)) 88%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2); box-shadow: 0 12px 20px -14px rgb(28 40 32 / .28); }
+.g-cats.stuck button { grid-auto-flow: column; align-items: center; gap: 6px; min-width: 0; min-height: 44px; padding: 6px 14px 6px 8px;
+  border-radius: 999px; font-size: 13.5px; line-height: 1.2; white-space: nowrap; }
+.g-cats.stuck button .ico { width: 20px; height: 20px; }
+@media (min-width: 700px) {
+  /* wide screens: pinned, the pills sit in one row (scrolling sideways only if they don't all fit) */
+  .g-cats.stuck { display: flex; gap: 8px; overflow-x: auto; }
+  .g-cats.stuck button { flex: none; }
+}
 
-.g-sec { margin-top: 22px; scroll-margin-top: calc(var(--cust-head-h, 62px) + 66px); }
+.g-sec { margin-top: 22px; scroll-margin-top: calc(var(--cust-head-h, 62px) + 92px); }
 .g-sec-title { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; font: 600 27px/1.1 var(--font-display); color: var(--ink); }
 .g-sec-title .ico { color: var(--orange); }
 .g-sec-count { padding: 2px 9px; border-radius: 999px; font: 600 12px/1.6 var(--font-sans); color: var(--sage-ink); background: var(--sage); }

@@ -186,10 +186,6 @@
 .cust .g-cats button:hover { background: #f8f9f5; }
 .cust .g-cats button.on { color: var(--leaf-ink); background: var(--leaf); box-shadow: 0 6px 16px rgb(166 212 90 / .3); }
 .cust .g-cats button.on .ico { color: var(--leaf); background: var(--leaf-ink); }
-.cust .g-cats-bar { background: rgb(238 240 234 / .92); border-bottom: 0; box-shadow: 0 8px 20px rgb(16 32 20 / .06); }
-.cust .g-cats-in button { border: 0; border-radius: 999px; background: var(--card); box-shadow: var(--card-shadow); }
-.cust .g-cats-in button.on { color: var(--leaf-ink); background: var(--leaf); }
-.cust .g-cats-in button.on .ico { color: var(--leaf-ink); }
 .cust .g-sec-count { color: var(--leaf-ink); background: var(--leaf-soft); }
 
 .cust .g-dish { gap: 14px; padding: 10px; border: 0; border-radius: 22px; background: var(--card); box-shadow: var(--card-shadow); }
@@ -226,10 +222,6 @@
   font-size: 11.5px; font-weight: 600; letter-spacing: .01em; color: var(--ink-2); background: #f2f4ee; }
 .cust .g-dish-custom::before { content: ''; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--leaf); box-shadow: 0 0 0 2px var(--leaf-soft); }
 
-/* the slim category bar reaches up behind the floating header, so dishes never show through the gap, and frosts what scrolls under it */
-.cust .g-cats-bar { top: 0; padding-top: calc(var(--cust-head-h, 62px) + 10px); background: rgb(238 240 234 / .84);
-  -webkit-backdrop-filter: blur(14px) saturate(1.3); backdrop-filter: blur(14px) saturate(1.3); }
-.cust .g-cats-in { padding-top: 6px; padding-bottom: 10px; }
 
 /* empty states: a white card with the icon in a leaf bubble, not a dashed beige box */
 .cust .g-empty { gap: 10px; padding: 34px 22px 30px; border: 0; border-radius: var(--r-card); color: var(--ink-2); background: var(--card); box-shadow: var(--card-shadow); }
@@ -246,3 +238,39 @@
 .cust .opt-chip.on { background: var(--leaf-soft); box-shadow: inset 0 0 0 2px var(--leaf), var(--card-shadow); }
 .cust .opt-foot { background: linear-gradient(to top, var(--canvas) 78%, rgb(238 240 234 / 0)); }
 .cust .opt-add { box-shadow: 0 10px 24px rgb(16 58 34 / .25); }
+
+/* ---------------------------------------------------------------- waiter polish: see at a glance which table, and which order, needs the waiter */
+/* a table card wears a ring in the colour of the step it is waiting on (same tones as its chip) */
+.waiter .w-table.is-new, .waiter .w-table.is-bill { box-shadow: var(--card-shadow), inset 0 0 0 2px #f0c4a6; }
+.waiter .w-table.is-ready { box-shadow: var(--card-shadow), inset 0 0 0 2px var(--leaf); }
+.waiter .w-table.is-pay { box-shadow: var(--card-shadow), inset 0 0 0 2px #ebd1a1; }
+.waiter .w-table.is-new .w-table-ico, .waiter .w-table.is-bill .w-table-ico { color: var(--orange); background: var(--orange-soft); }
+.waiter .w-table.is-ready .w-table-ico { color: var(--leaf-ink); background: var(--leaf); }
+.waiter .w-table.is-pay .w-table-ico { color: var(--amber); background: var(--amber-soft); }
+/* counter tiles with work behind them get the same ring */
+.waiter .w-stat.orange:not(.zero) { box-shadow: var(--card-shadow), inset 0 0 0 2px #f0c4a6; }
+.waiter .w-stat.green:not(.zero) { box-shadow: var(--card-shadow), inset 0 0 0 2px var(--leaf); }
+
+/* each order is its own soft panel inside the table card; the one to confirm or serve is tinted */
+.waiter .w-table-body { gap: 12px; padding: 14px 14px 16px; }
+.waiter .w-order { gap: 6px; padding: 12px 14px 14px; border-radius: 18px; background: #f7f8f4; }
+.waiter .w-order + .w-order { border-top: 0; }
+.waiter .w-order.st-PENDING { background: #fff7f1; box-shadow: inset 0 0 0 1.5px #f0c4a6; }
+.waiter .w-order.st-READY { background: var(--leaf-soft); box-shadow: inset 0 0 0 1.5px #c6e09b; }
+.waiter .w-order.st-SERVED, .waiter .w-order.st-REJECTED, .waiter .w-order.st-CANCELLED { background: transparent; box-shadow: inset 0 0 0 1px #e3e6dd; }
+.waiter .w-items li { padding: 8px 0; border-color: rgb(16 32 20 / .07); }
+.waiter .w-order-total { border-top-color: rgb(16 32 20 / .08); }
+.waiter .w-order-total b { font-size: 19px; color: var(--ink); }
+.waiter .w-order-actions { margin-top: 4px; }
+/* the guest's note is something to act on: warm, not grey */
+.waiter .w-order-note { color: #6f4610; background: #fcf1de; }
+.waiter .w-order-note .ico { flex: none; color: var(--amber); }
+
+/* "Give bill" while orders are still out: a quiet dashed hint, not a heavy grey slab */
+.waiter .w-bill .btn:disabled { min-height: 48px; opacity: 1; border: 1.5px dashed #cfd5c6; font-size: 14.5px; font-weight: 600; color: var(--ink-2); background: #fafbf8; box-shadow: none; }
+@media (max-width: 560px) {
+  /* "Your tables (4)" and "Last updated 10:22 am" each stay on one line */
+  .waiter .w-listhead { gap: 8px; }
+  .waiter .w-listhead h2 { font-size: 26px; white-space: nowrap; }
+  .waiter .w-refresh { flex: none; padding: 6px 12px; font-size: 12.5px; white-space: nowrap; }
+}

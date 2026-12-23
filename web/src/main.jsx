@@ -12,6 +12,9 @@ import Admin from './pages/Admin.jsx';
 import { StaffLogin } from './StaffLogin.jsx';
 import { useStaffAuth } from './lib.js';
 import './euphoria.css'; // admin look (scoped to .admin); loads after admin.css on purpose
+import './pages/admin-qr.css'; // admin Table QR codes page; after admin.css so it wins
+import './pages/admin-reports.css'; // admin Reports page; after admin.css so it wins
+import './pages/admin-side-motion.css'; // admin sidebar expand/collapse motion; after admin-side.css and admin-frame.css
 
 
 function App() {
