@@ -1,0 +1,92 @@
+/* ============================================================================
+   Logo theme for the guest pages (QR menu, orders, bill, thank-you): the same palette as the
+   admin, kitchen and waiter pages. Colours come from the Euphoria logo: black (the chef's hat),
+   sunflower yellow #f7d70a (the wordmark and plate), leaf green #6cc23a (the leaves) and white.
+   The logo sits on the black top bar, because its "FINE DINE" lettering is white.
+   Yellow always carries black text (13:1) and marks the selected tab or the main action.
+   The veg / non-veg marks keep their own green and red (styles.css), whatever the theme.
+   Loaded from Customer.jsx, after styles.css and bento.css; scoped to .cust and .g-ty only.
+   ============================================================================ */
+:is(.cust, .g-ty) {
+  --black: #141516; --sun: #f7d70a; --sun-hi: #ffe236; --sun-soft: #fcf2b8; --herb: #6cc23a; --herb-deep: #23750a; --herb-soft: #e1f2d2;
+  --canvas: #e9eaeb; --bg: var(--canvas); --card: #fff; --hair: #e6e8e8; --line: #e1e3e4; --line-2: #cfd2d4;
+  --ink: #141516; --ink-2: #5a5f63; --muted: #5a5f63;
+  --surface: #fff; --surface-2: #f6f7f7; --surface-3: #eeefef;
+  --forest: #141516; --forest-hi: #2c2e30; --forest-deep: #141516; --icon: #141516; --sage: #f1f2f2; --sage-ink: #141516;
+  --leaf: #f7d70a; --leaf-hi: #ffe236; --leaf-ink: #141516; --leaf-soft: #fdf6cc;
+  --font-display: var(--font-sans);
+  --card-shadow: 0 1px 2px rgb(20 21 22 / .04), 0 8px 22px rgb(20 21 22 / .05);
+  --card-shadow-hi: 0 2px 4px rgb(20 21 22 / .06), 0 14px 32px rgb(20 21 22 / .1);
+  --bar: var(--black);
+  background: var(--canvas);
+}
+
+/* ---- black top bar: the logo's own background */
+.cust .g-top, .g-ty .g-top { background: var(--black); box-shadow: 0 12px 28px rgb(20 21 22 / .22); }
+
+/* ---- sans headings, like the staff pages */
+.cust .g-title, .g-ty .g-title { font-weight: 750; letter-spacing: -.035em; }
+.cust .g-sec-title { font-size: 23px; font-weight: 750; letter-spacing: -.025em; }
+.cust .g-sec-title .ico { box-sizing: content-box; padding: 6px; border-radius: 50%; color: var(--black); background: var(--sun); }
+.cust .g-sec-count { color: var(--ink); background: #fff; box-shadow: inset 0 0 0 1px var(--line); }
+.cust .g-dish h3 { font-size: 16.5px; font-weight: 700; line-height: 1.25; letter-spacing: -.01em; }
+.cust .g-price, .cust .g-hero-price { font-weight: 750; }
+
+/* ---- hero: a black card with the dish photo fading in from the right */
+.cust .g-hero-slide { border: 0; background: var(--black); box-shadow: 0 14px 32px rgb(20 21 22 / .18); }
+.cust .g-hero-slide::before { background: linear-gradient(90deg, #141516 0 41%, rgb(20 21 22 / .72) 54%, rgb(20 21 22 / 0) 80%); /* solid until the photo starts (38–42 %), so there is no seam */ }
+.cust .g-hero-img { -webkit-mask-image: linear-gradient(90deg, transparent, #000 35%); mask-image: linear-gradient(90deg, transparent, #000 35%); }
+.cust .g-hero-kicker { color: var(--sun); }
+.cust .g-hero h2 { font-weight: 750; letter-spacing: -.03em; color: #fff; }
+.cust .g-hero p { color: rgb(255 255 255 / .78); }
+.cust .g-hero-price { color: #fff; }
+.cust .g-hero-btn { box-shadow: 0 8px 20px rgb(247 215 10 / .25); }
+.cust .g-hero-dots button.on::before { background: var(--black); }
+
+/* ---- offers: butter yellow, the tag in a black disc */
+.cust .g-offer { background: var(--sun-soft); }
+.cust .g-offer-ico { color: var(--sun); background: var(--black); }
+
+/* ---- categories and tabs: yellow when chosen */
+.cust .g-cats button .ico { color: var(--ink); background: #f3f4f4; }
+.cust .g-cats button:hover { background: #fafafa; }
+.cust .g-cats button.on { box-shadow: 0 6px 16px rgb(247 215 10 / .3); }
+.cust .g-cats button.on .ico { color: var(--sun); background: var(--black); }
+.cust .g-tabs button:hover:not(.on) { background: #f3f4f4; }
+.cust .g-tabs button.on { box-shadow: 0 6px 16px rgb(247 215 10 / .28); }
+
+/* ---- dish cards: black Add pill with a yellow plus, gentle lift on hover */
+.cust .g-dish { transition: box-shadow .2s, transform .2s; }
+.cust .g-dish:hover { box-shadow: var(--card-shadow-hi); transform: translateY(-2px); }
+.cust .g-add:hover:not(:disabled) { box-shadow: 0 6px 14px rgb(20 21 22 / .22); }
+.cust .g-add .ico { color: var(--sun); }
+.cust .g-dish-custom { color: var(--ink-2); background: #f1f2f2; }
+.cust .g-dish-custom::before { background: var(--herb); box-shadow: 0 0 0 2px var(--herb-soft); }
+.cust .g-ph { color: var(--ink-2); background: #eceeee; }
+.cust .g-dish-img { background: #eceeee; }
+.cust .g-dish-img:has(img:not(.in)) { background: linear-gradient(100deg, #eceeee 30%, #f6f7f7 50%, #eceeee 70%) 0 0 / 200% 100%; }
+
+/* ---- cart bar: black pill, yellow go button */
+.cust .g-cartbar { background: var(--black); box-shadow: 0 16px 36px rgb(20 21 22 / .32); }
+.cust .g-cartbar:hover { background: #2c2e30; }
+.cust .g-cartbar:focus-visible { outline-color: var(--sun); }
+.cust .g-cartbar-ico b { color: var(--black); background: var(--sun); }
+
+/* ---- order tracker: finished steps are green */
+.cust .g-step.done::before { border-color: var(--herb-deep); }
+.cust .g-step.done .g-dot { border-color: var(--herb-deep); background: var(--herb-deep); }
+.cust .g-step.now .g-dot { border-color: var(--black); box-shadow: 0 0 0 4px rgb(247 215 10 / .45); }
+.cust .g-step.now .g-step-row { background: var(--sun-soft); }
+
+/* ---- sheets, bill and thank-you */
+.cust .sheet.g-sheet::before { background: #cfd2d4; }
+.cust .opt-foot { background: linear-gradient(to top, var(--canvas) 78%, rgb(233 234 235 / 0)); }
+.cust .opt-add { box-shadow: 0 10px 24px rgb(20 21 22 / .25); }
+.cust .opt-chip.on { background: var(--sun-soft); box-shadow: inset 0 0 0 2px var(--sun), var(--card-shadow); }
+.cust .bill-meta { background: #f5f6f6; }
+.g-ty .g-ty-check { border-color: var(--herb); color: var(--herb-deep); background: var(--herb-soft); }
+.g-ty .g-ty-mark { color: var(--herb-deep); }
+
+@media (prefers-reduced-motion: reduce) {
+  .cust .g-dish, .cust .g-dish:hover { transition: none; transform: none; }
+}
