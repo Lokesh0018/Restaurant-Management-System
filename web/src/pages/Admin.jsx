@@ -841,7 +841,7 @@ function MenuTab({ token, cur, push, tick, setAsk }) {
                             {!i.is_available && <span className="adm-soldout">Sold out</span>}
                             {i.description && <span className="adm-dish-desc">{i.description}</span>}
                             <span className="adm-dish-meta">
-                              <span className="cap">{i.station}</span> · {i.prep_minutes} min
+                              <span className="cap">{i.station === 'bar' ? 'drinks' : i.station}</span> · {i.prep_minutes} min
                               {i.options?.map((g) => <em key={g.name}>{g.name}</em>)}
                             </span>
                           </div>
@@ -1017,7 +1017,7 @@ function ItemForm({ item, cats, cur, token, push, onClose, onSaved }) {
           <label>Prepared at
             <select value={f.station} onChange={set('station')}>
               <option value="kitchen">Kitchen</option>
-              <option value="bar">Bar (drinks)</option>
+              <option value="bar">Drinks</option>
             </select>
           </label>
           <label>Prep time (minutes)<input type="number" min="1" max="180" value={f.prepMinutes} onChange={set('prepMinutes')} required /></label>

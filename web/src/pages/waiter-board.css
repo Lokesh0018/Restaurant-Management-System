@@ -1,0 +1,65 @@
+/* Waiter board refresh. "div.waiter" outranks the ".waiter" rules in bento.css and staff-theme.css. */
+
+/* greeting above the title */
+div.waiter .w-hello { display: block; margin-bottom: 2px; font-size: 15px; font-weight: 700; color: var(--ink-2); letter-spacing: -.01em; }
+
+/* ---- counter tiles: compact, the count big, tap to jump to that table */
+div.waiter .w-stats { gap: 12px; }
+div.waiter .w-stat {
+  position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto auto; align-items: center;
+  column-gap: 14px; row-gap: 2px; min-height: 0; padding: 14px 16px; text-align: left; cursor: pointer;
+  background: #fff; border: 0; border-radius: 22px;
+  box-shadow: 0 1px 2px rgb(20 21 22 / .05), 0 8px 20px rgb(20 21 22 / .05), inset 0 0 0 1.5px var(--t-line);
+  transition: box-shadow .15s ease, background-color .15s ease;
+  --t-soft: #fdecdc; --t-ink: #a4460f; --t-line: #f3cfb3;
+}
+div.waiter .w-stat.green { --t-soft: #e1f2d2; --t-ink: #23750a; --t-line: #b9e09a; }
+div.waiter .w-stat.zero { --t-soft: #f1f2f2; --t-ink: #7d8386; --t-line: transparent; cursor: default; opacity: 1; }
+div.waiter .w-stat > .ico:first-child { grid-row: 1 / span 2; box-sizing: border-box; width: 50px; height: 50px; padding: 12px; border-radius: 16px; color: var(--t-ink); background: var(--t-soft); }
+div.waiter .w-stat b { grid-column: 2; font-size: 30px; font-weight: 800; line-height: 1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; color: var(--ink); }
+div.waiter .w-stat.zero b { color: #7d8386; }
+div.waiter .w-stat > span { grid-column: 2; font-size: 14px; font-weight: 600; color: var(--ink-2); }
+div.waiter .w-stat-go { grid-column: 3; grid-row: 1 / span 2; color: var(--t-ink); transition: transform .15s ease; }
+div.waiter .w-stat:not(.zero):hover { background: #fcfcfc; box-shadow: 0 1px 2px rgb(20 21 22 / .05), 0 10px 24px rgb(20 21 22 / .08), inset 0 0 0 2px var(--t-ink); }
+div.waiter .w-stat:not(.zero):hover .w-stat-go { transform: translateX(3px); }
+div.waiter .w-stat:focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; }
+
+/* ---- a table waiting for a waiter: brand-yellow card and button */
+div.waiter .w-waiting .w-table { background: #fffdf2; border-color: transparent; box-shadow: 0 10px 26px rgb(20 21 22 / .07), inset 0 0 0 2px var(--sun); }
+div.waiter .w-waiting .w-table-h { border-bottom-color: #f3e9b3; }
+div.waiter .w-waiting .w-table.is-new .w-table-ico { color: var(--black); background: var(--sun); }
+div.waiter .w-ack { color: var(--black); background: var(--sun); border: 0; box-shadow: 0 8px 18px rgb(247 215 10 / .35); }
+div.waiter .w-ack:hover:not(:disabled) { background: #ecc900; }
+div.waiter .w-ack:disabled { color: var(--ink-2); background: #eceeee; box-shadow: none; }
+
+/* ---- item rows: the quantity as a chip before the dish, the amount on the right */
+div.waiter .w-items li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; column-gap: 10px; }
+div.waiter .w-item-qty {
+  order: -1; min-width: 34px; padding: 2px 7px; border-radius: 8px; text-align: center;
+  font-size: 13.5px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--ink); background: #f1f2f2;
+}
+div.waiter .w-item-amt { font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* ---- orders inside a table: calmer tints, the step colour on the left edge */
+div.waiter .w-order { position: relative; overflow: hidden; padding-left: 18px; background: #fff; border-color: #e6e8e8; }
+div.waiter .w-order::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 4px; background: #c9cdcf; }
+div.waiter .w-order.st-PENDING { background: #fffaf4; border-color: #f2d9c2; }
+div.waiter .w-order.st-PENDING::before { background: #e0782b; }
+div.waiter .w-order.st-PENDING .w-item-qty { background: #fdecdc; }
+div.waiter .w-order.st-READY { background: #f5fbef; border-color: #c9e7b0; }
+div.waiter .w-order.st-READY::before { background: #2f8f1a; }
+div.waiter .w-order.st-READY .w-item-qty { background: #e1f2d2; }
+div.waiter :is(.w-order.st-ACCEPTED, .w-order.st-PREPARING, .w-order.st-PREPARED)::before { background: var(--sun); }
+
+@media (max-width: 600px) {
+  div.waiter .w-stats { gap: 8px; }
+  div.waiter .w-stat { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto; justify-items: start; padding: 12px; row-gap: 6px; }
+  div.waiter .w-stat > .ico:first-child { grid-row: auto; width: 40px; height: 40px; padding: 9px; border-radius: 13px; }
+  div.waiter .w-stat b, div.waiter .w-stat > span { grid-column: 1; }
+  div.waiter .w-stat b { font-size: 26px; }
+  div.waiter .w-stat > span { font-size: 12.5px; line-height: 1.25; }
+  div.waiter .w-stat-go { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  div.waiter .w-stat, div.waiter .w-stat-go { transition: none; }
+}

@@ -4,6 +4,7 @@ import { Toasts, SoundButton, StatusPill, TablePill, ConfirmDialog, UserMenu } f
 import { BillView } from './Customer.jsx';
 import { Icon, Brand, TableIcon } from '../icons.jsx';
 import '../staff-theme.css'; // logo theme for the kitchen and waiter pages (after bento.css and kitchen.css)
+import './waiter-board.css'; // greeting, counter tiles, accept card, item rows (over staff-theme.css)
 
 const pad2 = (n) => String(n).padStart(2, '0');
 const ENDED = ['SERVED', 'REJECTED', 'CANCELLED'];
@@ -13,6 +14,12 @@ const DROPPED = ['REJECTED', 'CANCELLED'];
 function since(from, now) {
   const m = Math.max(0, Math.floor((now - new Date(from).getTime()) / 60000));
   return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m} min`;
+}
+
+/** "Good morning" / "Good afternoon" / "Good evening" for the greeting above the title. */
+function greeting(now) {
+  const h = new Date(now).getHours();
+  return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
 }
 
 /** The next thing the waiter has to do at a table: drives the chip on its card, the counters and which cards start open. */
@@ -123,6 +130,7 @@ export default function Waiter({ auth, logout }) {
 
       <main className="w-main">
         <div className="w-intro">
+          <span className="w-hello">{greeting(now)}, {String(auth.user.name || '').split(' ')[0]}</span>
           <h1>{isWaiter ? 'My Tables' : 'All Tables'}</h1>
           <p>{isWaiter ? 'Manage orders, service and bills for your tables.' : 'Every open table in the restaurant, with its waiter.'}</p>
         </div>
@@ -143,8 +151,9 @@ export default function Waiter({ auth, logout }) {
 
         <div className="w-stats">
           {tiles.map((t) => (
-            <button type="button" key={t.key} className={`w-stat ${t.tone} ${t.n ? '' : 'zero'}`} onClick={() => jump(t.key)}>
-              <Icon name={t.icon} size={28} strokeWidth={1.6} /><b>{t.n}</b><span>{t.label}</span>
+            <button type="button" key={t.key} className={`w-stat ${t.tone} ${t.n ? '' : 'zero'}`} onClick={() => jump(t.key)} disabled={!t.n}
+              aria-label={`${t.n} ${t.label.toLowerCase()}${t.n ? ': show the table' : ''}`}>
+              <Icon name={t.icon} size={26} strokeWidth={1.7} /><b>{t.n}</b><span>{t.label}</span>{t.n > 0 && <Icon name="arrow" size={18} className="w-stat-go" />}
             </button>
           ))}
         </div>
@@ -175,7 +184,7 @@ export default function Waiter({ auth, logout }) {
                       {s.orders.flatMap((o) => o.items).map((i) => (
                         <li key={i.id}>
                           <span className="w-item-name">{i.name}</span>
-                          <span className="w-item-qty">× {i.qty}</span>
+                          <span className="w-item-qty">{i.qty}×</span>
                           <span className="w-item-amt">{money(Number(i.unitPrice) * Number(i.qty), cur)}</span>
                         </li>
                       ))}
@@ -243,7 +252,7 @@ export default function Waiter({ auth, logout }) {
                                 {i.options?.length ? <small>{i.options.map((x) => x.label).join(' · ')}</small> : null}
                                 {i.note ? <small className="note">“{i.note}”</small> : null}
                               </span>
-                              <span className="w-item-qty">× {i.qty}</span>
+                              <span className="w-item-qty">{i.qty}×</span>
                               <span className="w-item-amt">{money(Number(i.unitPrice) * Number(i.qty), cur)}</span>
                             </li>
                           ))}

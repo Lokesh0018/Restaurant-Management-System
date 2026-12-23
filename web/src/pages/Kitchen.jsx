@@ -4,6 +4,7 @@ import { Toasts, SoundButton, ItemsList, ConfirmDialog, UserMenu } from '../comp
 import { Icon, Brand } from '../icons.jsx';
 import { printTicket, StockPanel } from './KitchenExtras.jsx';
 import './kitchen.css';
+import './kitchen-board.css'; // lane heads, progress, reject button, sticky bar (over staff-theme.css)
 
 // Board columns, in the order an order moves through the kitchen.
 const COLUMNS = [
@@ -15,6 +16,8 @@ const COLUMNS = [
 ];
 const LATE_MIN = { PENDING: 2, PREPARING: 20, READY: 3 };
 const STATION_ICON = { kitchen: 'pot', bar: 'drink', tandoor: 'flame' };
+// what each station is called on screen (the stored value stays 'bar')
+const STATION_LABEL = { bar: 'Drinks' };
 const pad2 = (n) => String(n).padStart(2, '0');
 const titleCase = (s) => String(s).charAt(0).toUpperCase() + String(s).slice(1);
 const stationOf = (i) => i.station || 'kitchen';
@@ -23,6 +26,8 @@ function OrderCard({ o, col, now, station, onMove, onTick, onReject }) {
   const since = statusSince(o);
   const late = LATE_MIN[o.status] && minutesSince(since, now) > LATE_MIN[o.status];
   const count = o.items.reduce((n, i) => n + (Number(i.qty) || 0), 0);
+  const doneQty = o.items.reduce((n, i) => n + (i.isDone ? Number(i.qty) || 0 : 0), 0);
+  const pct = count ? Math.round((doneQty / count) * 100) : 0;
   return (
     <article className={`kds-card ${late ? 'late' : ''} ${o.status === 'PENDING' ? 'waiting' : ''}`} aria-label={`Table ${o.table_no}, order ${o.order_no}`}>
       <div className="kds-card-top">
@@ -37,6 +42,14 @@ function OrderCard({ o, col, now, station, onMove, onTick, onReject }) {
         <span className="kds-waiter" title="Waiter"><Icon name="person" size={14} />{o.waiter_name || 'Unassigned'}</span>
         {o.confirmed_by_name && o.status !== 'PENDING' && o.confirmed_by_name !== o.waiter_name ? <span>Confirmed by {o.confirmed_by_name}</span> : null}
       </div>
+      {o.status === 'PREPARING' && (
+        <div className="kds-progress">
+          <span className="kds-progress-bar" role="progressbar" aria-label="Dishes finished" aria-valuemin={0} aria-valuemax={count} aria-valuenow={doneQty}>
+            <i style={{ width: `${pct}%` }} />
+          </span>
+          <small>{doneQty} of {count} done</small>
+        </div>
+      )}
       <ItemsList items={o.items} checks tickable={o.status === 'PREPARING'} onTick={onTick}
         itemClass={station === 'all' ? undefined : (i) => (stationOf(i) === station ? '' : 'other-station')} />
       {o.customer_note && (
@@ -53,7 +66,7 @@ function OrderCard({ o, col, now, station, onMove, onTick, onReject }) {
         {col.action && (
           <button type="button" className="btn btn-primary kds-btn" onClick={() => onMove(o, col.action.to)}><Icon name={col.action.icon} size={18} />{col.action.label}</button>
         )}
-        {o.status === 'PENDING' && <button type="button" className="link danger small kds-reject" onClick={() => onReject(o)}>Reject</button>}
+        {o.status === 'PENDING' && <button type="button" className="kds-reject" onClick={() => onReject(o)} aria-label={`Reject order ${o.order_no} for table ${o.table_no}`}><Icon name="x" size={15} strokeWidth={2.2} />Reject</button>}
       </div>
     </article>
   );
@@ -208,7 +221,7 @@ export default function Kitchen({ auth, logout }) {
             </button>
             {stationKeys.map((s) => (
               <button type="button" key={s} className={`kds-chip ${station === s ? 'on' : ''}`} aria-pressed={station === s} onClick={() => setStation(s)}>
-                <Icon name={STATION_ICON[s] || 'utensils'} size={17} />{titleCase(s)} ({stationCounts.get(s) || 0})
+                <Icon name={STATION_ICON[s] || 'utensils'} size={17} />{STATION_LABEL[s] || titleCase(s)} ({stationCounts.get(s) || 0})
               </button>
             ))}
           </div>
@@ -229,11 +242,12 @@ export default function Kitchen({ auth, logout }) {
             return (
               <section key={col.status} className={`kds-col col-${col.status}`} aria-labelledby={`col-${col.status}`}>
                 <header className="kds-col-head">
-                  <Icon name={col.icon} size={30} strokeWidth={1.5} />
+                  <Icon name={col.icon} size={26} strokeWidth={1.6} />
                   <span>
-                    <h2 id={`col-${col.status}`}>{col.title} <span className="kds-count">({list.length})</span></h2>
+                    <h2 id={`col-${col.status}`}>{col.title}<span className="sr-only">, {list.length} order{list.length === 1 ? '' : 's'}</span></h2>
                     <small>{col.sub}</small>
                   </span>
+                  <span className={`kds-count ${list.length ? '' : 'zero'}`} aria-hidden="true">{list.length}</span>
                 </header>
                 <div className="kds-col-body">
                   {list.length
