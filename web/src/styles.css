@@ -606,6 +606,13 @@ label.check { display: flex; align-items: center; gap: 8px; font-weight: 500; }
 .w-table.open .w-caret { transform: rotate(180deg); }
 .w-table-body { display: grid; gap: 14px; padding: 2px 16px 16px; border-top: 1px solid var(--line); animation: fade .25s ease both; }
 .w-ack { margin-top: 14px; }
+/* tables nobody has accepted yet: any waiter on shift can take one */
+.w-waiting { margin-bottom: 26px; }
+.w-waiting .w-table { border-color: #efcdb6; }
+.w-waiting .w-table-head:hover { background: none; }
+.w-waiting .w-items { padding-top: 6px; }
+.w-waiting .w-ack { margin-top: 0; }
+.w-accept-note { color: var(--muted); font-size: 13px; text-align: center; }
 .w-order { display: grid; gap: 8px; padding-top: 14px; }
 .w-order + .w-order { border-top: 1px dashed var(--line-2); }
 .w-order-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }

@@ -15,8 +15,7 @@ function since(from, now) {
 }
 
 /** The next thing the waiter has to do at a table: drives the chip on its card, the counters and which cards start open. */
-function nextStep(s, needAck) {
-  if (needAck) return { key: 'ack', tone: 'orange', icon: 'bell', label: 'New table' };
+function nextStep(s) {
   if (s.orders.some((o) => o.status === 'PENDING')) return { key: 'new', tone: 'orange', icon: 'bag', label: 'New order' };
   if (s.orders.some((o) => o.status === 'READY')) return { key: 'ready', tone: 'green', icon: 'concierge', label: 'Ready to serve' };
   if (s.bill?.status === 'ISSUED') return { key: 'pay', tone: 'amber', icon: 'wallet', label: s.upi_claimed_at ? 'Check UPI payment' : 'Awaiting payment' };
@@ -25,11 +24,11 @@ function nextStep(s, needAck) {
   if (s.orders.some((o) => ['ACCEPTED', 'PREPARING', 'PREPARED'].includes(o.status))) return { key: 'cooking', tone: 'sage', icon: 'pot', label: 'In the kitchen' };
   return null;
 }
-const OPEN_FIRST = new Set(['ack', 'new', 'ready', 'pay', 'bill', 'paid']);
+const OPEN_FIRST = new Set(['new', 'ready', 'pay', 'bill', 'paid']);
 
 export default function Waiter({ auth, logout }) {
   const info = useInfo();
-  const [board, setBoard] = useState({ onShift: false, sessions: [], currency: '₹', taxPercent: 0 });
+  const [board, setBoard] = useState({ onShift: false, sessions: [], waiting: [], currency: '₹', taxPercent: 0 });
   const [updatedAt, setUpdatedAt] = useState(null);
   const [opened, setOpened] = useState({}); // table cards opened or closed by hand
   const { toasts, push, dismiss } = useToasts();
@@ -53,7 +52,8 @@ export default function Waiter({ auth, logout }) {
   const connected = useSocket(auth ? { token: auth.token } : null, (name, p) => {
     if (name === 'auth_error') { logout(); return; }
     const alerts = {
-      'waiter.assigned': ['new', `Table ${p.tableNo} is yours. Please acknowledge.`],
+      'table.waiting': ['new', `Table ${p.tableNo} is waiting for a waiter. Accept it to serve them.`],
+      'waiter.assigned': p.reason === 'claim' ? null : ['new', `The manager gave you Table ${p.tableNo}`],
       'waiter.unassigned': ['soft', `Table ${p.tableNo} was moved to another waiter`],
       'order.created': ['new', `New order at Table ${p.tableNo}. Confirm it at the table.`],
       'order.ready': ['ready', `Table ${p.tableNo} #${p.orderNo} is READY. Pick it up.`],
@@ -74,19 +74,26 @@ export default function Waiter({ auth, logout }) {
       await api(path, { method: 'POST', token: auth.token, body });
       if (okText) push(okText, 'ok');
       load();
+      return true;
     } catch (e) {
       push(e.message, 'error', 8000);
       load();
+      return false;
+    }
+  }
+
+  // first waiter to accept a waiting table serves it until the guests leave
+  async function accept(s) {
+    if (await call(`/sessions/${s.id}/claim`, null, `Table ${s.table_no} is yours. You serve it until the guests leave.`)) {
+      setOpened((m) => ({ ...m, [s.id]: true }));
     }
   }
 
 
   const isWaiter = auth.user.role === 'WAITER';
   const cur = board.currency;
-  const tables = board.sessions.map((s) => {
-    const needAck = isWaiter && s.assignment && !s.assignment.acknowledged_at && s.assignment.waiter_id === auth.user.id;
-    return { s, needAck, step: nextStep(s, needAck) };
-  });
+  const tables = board.sessions.map((s) => ({ s, step: nextStep(s) }));
+  const waiting = isWaiter ? board.waiting || [] : [];
   const countOrders = (status) => board.sessions.reduce((n, s) => n + s.orders.filter((o) => o.status === status).length, 0);
   const tiles = [
     { key: 'new', tone: 'orange', icon: 'bag', n: countOrders('PENDING'), label: 'New order' },
@@ -124,12 +131,12 @@ export default function Waiter({ auth, logout }) {
             <span className="w-shift-state"><i aria-hidden="true" />{board.onShift ? 'On shift' : 'Off shift'}</span>
             <span className="w-shift-since">
               {board.onShift
-                ? (board.shiftSince ? `Since ${clock(board.shiftSince)} (${since(board.shiftSince, now)})` : 'New tables are assigned to you')
-                : 'No tables will be assigned to you until you clock in'}
+                ? (board.shiftSince ? `Since ${clock(board.shiftSince)} (${since(board.shiftSince, now)})` : 'You can accept new tables')
+                : 'Clock in to accept new tables'}
             </span>
             {board.onShift
-              ? <button type="button" className="btn btn-primary" onClick={() => call('/shifts/clock-out', null, 'Clocked out. Your tables were handed over.')}><Icon name="logout" size={18} />Clock out</button>
-              : <button type="button" className="btn btn-primary" onClick={() => call('/shifts/clock-in', null, 'Clocked in. New tables will be assigned to you.')}><Icon name="login" size={18} />Clock in</button>}
+              ? <button type="button" className="btn btn-primary" onClick={() => call('/shifts/clock-out', null, 'Clocked out')}><Icon name="logout" size={18} />Clock out</button>
+              : <button type="button" className="btn btn-primary" onClick={() => call('/shifts/clock-in', null, 'Clocked in. You can now accept new tables.')}><Icon name="login" size={18} />Clock in</button>}
           </div>
         )}
 
@@ -141,6 +148,49 @@ export default function Waiter({ auth, logout }) {
           ))}
         </div>
 
+        {waiting.length > 0 && (
+          <>
+            <div className="w-listhead">
+              <h2>Accept a table <span>({waiting.length})</span></h2>
+            </div>
+            <div className="w-list w-waiting">
+              {waiting.map((s) => (
+                <section key={s.id} className="w-table open is-new" aria-label={`Table ${s.table_no} is waiting for a waiter`}>
+                  <div className="w-table-h">
+                    <div className="w-table-head">
+                      <span className="w-table-ico" aria-hidden="true"><TableIcon size={30} /></span>
+                      <span className="w-table-id">
+                        <span className="w-table-no">Table {pad2(s.table_no)}</span>
+                        <span className="w-table-meta">
+                          <span><Icon name="clock" size={14} />Waiting {since(s.opened_at, now)}</span>
+                          <span><Icon name="bag" size={14} />{s.orders.length} order{s.orders.length === 1 ? '' : 's'}</span>
+                        </span>
+                      </span>
+                      <span className="w-chip orange"><Icon name="bell" size={16} />No waiter yet</span>
+                    </div>
+                  </div>
+                  <div className="w-table-body">
+                    <ul className="w-items">
+                      {s.orders.flatMap((o) => o.items).map((i) => (
+                        <li key={i.id}>
+                          <span className="w-item-name">{i.name}</span>
+                          <span className="w-item-qty">× {i.qty}</span>
+                          <span className="w-item-amt">{money(Number(i.unitPrice) * Number(i.qty), cur)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    <button type="button" className="btn btn-warn btn-lg w-ack" disabled={!board.onShift}
+                      title={board.onShift ? '' : 'Clock in to accept tables'} onClick={() => accept(s)}>
+                      <Icon name="concierge" size={20} />{board.onShift ? 'Accept order' : 'Clock in to accept'}
+                    </button>
+                    <small className="w-accept-note">The waiter who accepts serves this table until the guests leave.</small>
+                  </div>
+                </section>
+              ))}
+            </div>
+          </>
+        )}
+
         <div className="w-listhead">
           <h2>{isWaiter ? 'Your tables' : 'Open tables'} <span>({board.sessions.length})</span></h2>
           <button type="button" className="w-refresh" onClick={load} aria-label="Refresh tables">
@@ -149,11 +199,12 @@ export default function Waiter({ auth, logout }) {
         </div>
 
         {!board.sessions.length && (
-          <div className="w-empty"><TableIcon size={36} /><p>No open tables right now.</p><small>New tables appear here automatically.</small></div>
+          <div className="w-empty"><TableIcon size={36} /><p>{isWaiter ? 'You have no tables right now.' : 'No open tables right now.'}</p>
+            <small>{isWaiter ? 'Accept a waiting table above. New tables appear there automatically.' : 'New tables appear here automatically.'}</small></div>
         )}
 
         <div className="w-list">
-          {tables.map(({ s, needAck, step }) => {
+          {tables.map(({ s, step }) => {
             const open = opened[s.id] ?? OPEN_FIRST.has(step?.key);
             const activeOrders = s.orders.filter((o) => !ENDED.includes(o.status));
             const billable = s.orders.some((o) => !DROPPED.includes(o.status));
@@ -166,7 +217,6 @@ export default function Waiter({ auth, logout }) {
                     <span className="w-table-id">
                       <span className="w-table-no">Table {pad2(s.table_no)}</span>
                       <span className="w-table-meta">
-                        {s.section_name && <span><Icon name="pin" size={14} />Section {s.section_name}</span>}
                         <span><Icon name="clock" size={14} />{clock(s.opened_at)}</span>
                         {!isWaiter && <span><Icon name="person" size={14} />{s.waiter_name || 'Unassigned'}</span>}
                       </span>
@@ -178,12 +228,6 @@ export default function Waiter({ auth, logout }) {
 
                 {open && (
                   <div className="w-table-body" id={`tbl-body-${s.id}`}>
-                    {needAck && (
-                      <button type="button" className="btn btn-warn btn-lg w-ack" onClick={() => call(`/assignments/${s.assignment.id}/ack`, null, `Table ${s.table_no} acknowledged`)}>
-                        <Icon name="bell" size={20} />New table! Tap to acknowledge
-                      </button>
-                    )}
-
                     {s.orders.map((o) => (
                       <div key={o.id} className={`w-order st-${o.status}`}>
                         <div className="w-order-head">

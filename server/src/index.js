@@ -41,7 +41,7 @@ await sweepEmptyTables();
 const server = http.createServer(app);
 await initRealtime(server);
 
-// In-process timer mode: re-arm SLA + acknowledge timers that were pending before a restart.
+// In-process timer mode: re-arm SLA timers that were pending before a restart.
 if (!config.redisUrl) {
   const s = await getSettings();
   const now = Date.now();
@@ -54,15 +54,6 @@ if (!config.redisUrl) {
     const [from, min] = { PENDING: [o.created_at, s.sla_pending_min], PREPARING: [o.preparing_at, s.sla_preparing_min],
       READY: [o.ready_at, s.sla_ready_min] }[o.status];
     await schedule('sla', { orderId: o.id, status: o.status }, due(from, min));
-  }
-  const acks = await db.many(
-    `SELECT wa.id, wa.assigned_at, wa.acknowledged_at, wa.timed_out_at, wa.reason
-     FROM waiter_assignments wa JOIN table_sessions ts ON ts.id = wa.table_session_id
-     WHERE ts.closed_at IS NULL
-       AND wa.id = (SELECT MAX(w2.id) FROM waiter_assignments w2 WHERE w2.table_session_id = wa.table_session_id)`);
-  for (const a of acks) {
-    if (a.acknowledged_at || a.timed_out_at || a.reason === 'manual') continue;
-    await schedule('ackTimeout', { assignmentId: a.id }, due(a.assigned_at, s.ack_timeout_sec / 60));
   }
 }
 

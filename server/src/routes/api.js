@@ -12,7 +12,7 @@ import { requestBill, issueBill, recordPayment, closeTable, reassignManually, un
 import { cleanOptions } from '../services/menu-rules.js';
 import { runningOffers, offerInput, describeOffer } from '../services/offers.js';
 import { buildReport } from '../services/reports.js';
-import { acknowledge, assignUnassignedTables, reassignTablesOf, rotationFor } from '../services/assignment.js';
+import { claimTable, releaseTablesOf } from '../services/assignment.js';
 import { saveMenuImage, deleteMenuImage, readMenuImage, MAX_IMAGE_BYTES } from '../services/menu-images.js';
 
 export const api = express.Router();
@@ -88,7 +88,7 @@ api.post('/public/tables/:no/request-bill', requireTable, rateLimit, wrap(async 
 api.post('/public/tables/:no/call-waiter', requireTable, rateLimit, wrap(async (req) => {
   const s = await openSessionForTable(req.tableNo);
   if (!s) throw new HttpError(409, 'Place an order first');
-  emit('table.call_waiter', { tableNo: req.tableNo }, ['admin', s.waiter_id && `waiter:${s.waiter_id}`]);
+  emit('table.call_waiter', { tableNo: req.tableNo }, ['admin', s.waiter_id ? `waiter:${s.waiter_id}` : 'waiters']);
 }));
 // UPI payment link + QR for the exact bill amount (paid straight to the restaurant's UPI ID, no gateway).
 api.get('/public/tables/:no/upi', requireTable, wrap(async (req) => {
@@ -184,9 +184,11 @@ api.get('/waiter/board', requireRole(ROLES.waiter), wrap(async (req) => {
   const sessions = mine
     ? await sessionsWhere('ts.closed_at IS NULL AND ts.waiter_id = $1', [req.user.id])
     : await sessionsWhere('ts.closed_at IS NULL', []);
+  // tables nobody has accepted yet: any waiter may take one
+  const waiting = mine ? await sessionsWhere('ts.closed_at IS NULL AND ts.waiter_id IS NULL', []) : [];
   const shift = await db.one('SELECT * FROM shifts WHERE staff_id = $1 AND clock_out_at IS NULL', [req.user.id]);
   const st = await getSettings();
-  return { onShift: !!shift, shiftSince: shift ? shift.clock_in_at : null, sessions, currency: st.currency, taxPercent: Number(st.tax_percent), restaurantName: st.restaurant_name,
+  return { onShift: !!shift, shiftSince: shift ? shift.clock_in_at : null, sessions, waiting, currency: st.currency, taxPercent: Number(st.tax_percent), restaurantName: st.restaurant_name,
     details: { restaurantName: st.restaurant_name, tagline: st.tagline, address: st.address, phone: st.phone, gstin: st.gstin, fssai: st.fssai } };
 }));
 
@@ -194,9 +196,8 @@ api.post('/orders/:id/confirm', requireRole(ROLES.waiter), wrap((req) =>
   changeStatus(req.params.id, 'ACCEPTED', req.user, { expectedFrom: 'PENDING' })));
 api.post('/orders/:id/serve', requireRole(ROLES.waiter), wrap((req) =>
   changeStatus(req.params.id, 'SERVED', req.user, { expectedFrom: 'READY' })));
-api.post('/assignments/:id/ack', requireRole(ROLES.waiter), wrap(async (req) => {
-  if (!(await acknowledge(Number(req.params.id), req.user))) throw new HttpError(404, 'Assignment not found');
-}));
+// First waiter to accept a waiting table serves it for the whole visit.
+api.post('/sessions/:id/claim', requireRole(['WAITER']), wrap((req) => claimTable(req.params.id, req.user)));
 api.post('/sessions/:id/bill', requireRole(ROLES.waiter), wrap((req) => issueBill(req.params.id, req.user)));
 api.post('/sessions/:id/payment', requireRole(ROLES.waiter), wrap((req) => recordPayment(req.params.id, req.body || {}, req.user)));
 api.post('/sessions/:id/close', requireRole(ROLES.waiter), wrap((req) => closeTable(req.params.id, req.user)));
@@ -206,12 +207,17 @@ async function clockIn(staffId) {
   await db.query(
     `INSERT INTO shifts(staff_id) SELECT $1 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM shifts WHERE staff_id = $1 AND clock_out_at IS NULL)`,
     [staffId]);
-  await assignUnassignedTables();
   emit('admin.changed', {}, ['admin']);
 }
-async function clockOut(staffId) {
+async function clockOut(staffId, { byManager = false } = {}) {
+  // the waiter who accepted a table serves it to the end: they finish their tables (or a manager moves them) first
+  if (!byManager) {
+    const { rows } = await db.query('SELECT COUNT(*) AS n FROM table_sessions WHERE waiter_id = $1 AND closed_at IS NULL', [staffId]);
+    const n = Number(rows[0].n);
+    if (n) throw new HttpError(409, `You still have ${n} open table${n > 1 ? 's' : ''}. Close ${n > 1 ? 'them' : 'it'}, or ask the manager to move ${n > 1 ? 'them' : 'it'} to another waiter.`);
+  }
   await db.query('UPDATE shifts SET clock_out_at = now() WHERE staff_id = $1 AND clock_out_at IS NULL', [staffId]);
-  await reassignTablesOf(staffId);
+  await releaseTablesOf(staffId);
   emit('admin.changed', {}, ['admin']);
 }
 api.post('/shifts/clock-in', requireRole(ROLES.staff), wrap((req) => clockIn(req.user.id)));
@@ -222,40 +228,26 @@ api.get('/admin/overview', requireRole(ROLES.manager), wrap(async () => {
   const st = await getSettings();
   const tz = tzOffsetMinutes(st.timezone);
   const tables = await db.many(
-    `SELECT t.table_no, t.seats, s.name AS section FROM restaurant_tables t LEFT JOIN sections s ON s.id = t.section_id
-     WHERE t.is_active ORDER BY t.table_no`);
+    'SELECT t.table_no, t.seats FROM restaurant_tables t WHERE t.is_active ORDER BY t.table_no');
   const sessions = await sessionsWhere('ts.closed_at IS NULL', []);
   const waiters = await db.many(
     `SELECT s.id, s.name,
             EXISTS (SELECT 1 FROM shifts sh WHERE sh.staff_id = s.id AND sh.clock_out_at IS NULL) AS on_shift,
             COALESCE(wl.active_orders, 0) AS active_orders, COALESCE(wl.ready_not_served, 0) AS ready_not_served,
             (SELECT COUNT(*) FROM table_sessions ts WHERE ts.waiter_id = s.id AND ts.closed_at IS NULL) AS open_tables,
-            (SELECT GROUP_CONCAT(sec.name ORDER BY sec.name SEPARATOR ', ') FROM section_owners so JOIN sections sec ON sec.id = so.section_id
-              WHERE so.staff_id = s.id) AS sections,
-            (SELECT GROUP_CONCAT(so.section_id ORDER BY so.section_id) FROM section_owners so WHERE so.staff_id = s.id) AS section_ids,
             (SELECT COUNT(DISTINCT wa.table_session_id) FROM waiter_assignments wa
               WHERE wa.waiter_id = s.id AND ${isLocalToday('wa.assigned_at', 1)}) AS tables_today
      FROM staff s LEFT JOIN waiter_load wl ON wl.waiter_id = s.id
      WHERE s.role = 'WAITER' AND s.is_active ORDER BY s.name`, [tz]);
-  for (const w of waiters) {
-    w.on_shift = !!w.on_shift;
-    w.section_ids = w.section_ids ? String(w.section_ids).split(',').map(Number) : [];
-  }
+  for (const w of waiters) w.on_shift = !!w.on_shift;
   const today = await db.one(
     `SELECT COUNT(*) AS orders,
             ROUND(COALESCE(AVG(TIMESTAMPDIFF(SECOND, preparing_at, prepared_at)) / 60, 0), 1) AS avg_prep_min,
             (SELECT COALESCE(SUM(total), 0) FROM bills WHERE status = 'PAID' AND ${isLocalToday('paid_at', 1)}) AS revenue
      FROM orders WHERE ${isLocalToday('created_at', 1)}`, [tz]);
-  // who gets the next new table in each section (round robin)
-  const sections = await db.many('SELECT id, name, color FROM sections ORDER BY name');
-  for (const sec of sections) {
-    const { order, inSection } = await rotationFor(db, sec.id);
-    sec.rotation = order.map((w) => w.name);
-    sec.overflow = order.length > 0 && !inSection;
-  }
   return {
     tables: tables.map((t) => ({ ...t, session: sessions.find((s) => s.table_no === t.table_no) || null })),
-    waiters, sections, today, currency: st.currency,
+    waiters, today, currency: st.currency,
   };
 }));
 
@@ -269,24 +261,8 @@ api.get('/admin/qr', requireRole(ROLES.manager), wrap(async () => {
 
 api.post('/admin/sessions/:id/reassign', requireRole(ROLES.manager), wrap((req) =>
   reassignManually(req.params.id, Number(req.body.waiterId), req.user)));
-// Which sections a waiter covers. The round robin rotates among a section's waiters who are on shift.
-api.put('/admin/staff/:id/sections', requireRole(ROLES.manager), wrap(async (req) => {
-  const staffId = Number(req.params.id);
-  const ids = [...new Set((Array.isArray(req.body?.sectionIds) ? req.body.sectionIds : []).map(Number))];
-  if (ids.some((x) => !Number.isInteger(x))) throw new HttpError(400, 'Invalid section');
-  const w = await db.one("SELECT id, name FROM staff WHERE id = $1 AND role = 'WAITER' AND is_active", [staffId]);
-  if (!w) throw new HttpError(404, 'Waiter not found');
-  const found = await db.many('SELECT id FROM sections WHERE id IN ($1)', [ids]);
-  if (found.length !== ids.length) throw new HttpError(400, 'Section not found');
-  await db.tx(async (q) => {
-    await q.query('DELETE FROM section_owners WHERE staff_id = $1', [staffId]);
-    for (const id of ids) await q.query('INSERT INTO section_owners(section_id, staff_id) VALUES ($1, $2)', [id, staffId]);
-  });
-  emit('admin.changed', {}, ['admin']);
-  return { ok: true };
-}));
 api.post('/admin/staff/:id/clock-in', requireRole(ROLES.manager), wrap((req) => clockIn(Number(req.params.id))));
-api.post('/admin/staff/:id/clock-out', requireRole(ROLES.manager), wrap((req) => clockOut(Number(req.params.id))));
+api.post('/admin/staff/:id/clock-out', requireRole(ROLES.manager), wrap((req) => clockOut(Number(req.params.id), { byManager: true })));
 
 // ---- restaurant settings (details on the bill, UPI, tax) ----
 const SETTING_FIELDS = { restaurantName: 'restaurant_name', tagline: 'tagline', address: 'address', phone: 'phone', gstin: 'gstin', fssai: 'fssai',

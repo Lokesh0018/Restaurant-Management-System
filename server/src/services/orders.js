@@ -4,14 +4,14 @@ import { db, txAs } from '../db.js';
 import { emit } from '../realtime.js';
 import { schedule, onJob } from '../scheduler.js';
 import { HttpError, getSettings, orderById, broadcastTable, round2 } from './common.js';
-import { pickWaiter, assignInTx, afterAssign } from './assignment.js';
+import { announceWaiting } from './assignment.js';
 import { autoCloseIfNothingLeft } from './tables.js';
 import { pickOptions, restoreStock } from './menu-rules.js';
 
 const WAITER_STEPS = ['ACCEPTED', 'SERVED'];
 const KITCHEN_STEPS = ['PREPARING', 'PREPARED', 'READY'];
 
-/** Customer places an order from the table QR. The first order opens the table and assigns a waiter. */
+/** Customer places an order from the table QR. The first order opens the table; a waiter then accepts it. */
 export async function placeOrder(tableNo, { items, note }) {
   if (!Array.isArray(items) || !items.length) throw new HttpError(400, 'Your cart is empty');
   if (items.length > 40) throw new HttpError(400, 'Too many items in one order');
@@ -75,27 +75,19 @@ export async function placeOrder(tableNo, { items, note }) {
         `INSERT INTO order_items(order_id, menu_item_id, name_snapshot, unit_price, qty, note, station, options)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`, [order.id, l.m.id, l.m.name, l.unit, l.qty, l.note, l.m.station, JSON.stringify(l.picked)]);
     }
-
-    let assignment = null;
-    if (opened || !session.waiter_id) {
-      const w = await pickWaiter(q, table.section_id);
-      if (w) {
-        assignment = { id: await assignInTx(q, session.id, w.waiter_id, 'auto', w.score), waiterId: w.waiter_id };
-      }
-    }
-    return { order, session, opened, assignment, stockChanged };
+    return { order, session, opened, stockChanged };
   });
   if (result.stockChanged) emit('menu.changed', {}, ['admin', 'kitchen', 'customers']);
 
   const s = await getSettings();
-  const waiterId = result.assignment?.waiterId ?? result.session.waiter_id;
+  // a table nobody has accepted yet is offered to every waiter; once accepted, only that waiter hears about it
+  const waiterId = result.session.waiter_id;
   emit('order.created', { orderId: result.order.id, orderNo: result.order.order_no, tableNo, opened: result.opened },
     ['kitchen', 'admin', `table:${tableNo}`, waiterId && `waiter:${waiterId}`]);
-  if (result.assignment) {
-    await afterAssign({ assignmentId: result.assignment.id, sessionId: result.session.id, tableNo,
-      waiterId: result.assignment.waiterId, reason: 'auto' });
-  } else if (!waiterId) {
-    emit('alert', { level: 'warn', text: `Table ${tableNo} opened but no waiter is on shift` }, ['admin']);
+  if (!waiterId) {
+    announceWaiting(tableNo, result.session.id);
+    const { rows } = await db.query('SELECT COUNT(*) AS n FROM waiter_load');
+    if (!Number(rows[0].n)) emit('alert', { level: 'warn', text: `Table ${tableNo} is waiting for a waiter, but no waiter is on shift` }, ['admin']);
   }
   await schedule('sla', { orderId: result.order.id, status: 'PENDING' }, s.sla_pending_min * 60000);
   return orderById(result.order.id);
@@ -107,7 +99,8 @@ function checkPermission(user, to, order) {
   if (WAITER_STEPS.includes(to)) {
     if (boss) return;
     if (r !== 'WAITER') throw new HttpError(403, 'Only the waiter can do this');
-    if (order.waiter_id !== user.id) throw new HttpError(403, `Table ${order.table_no} is assigned to another waiter`);
+    if (!order.waiter_id) throw new HttpError(403, `Accept Table ${order.table_no} first`);
+    if (order.waiter_id !== user.id) throw new HttpError(403, `Table ${order.table_no} is served by another waiter`);
     return;
   }
   if (KITCHEN_STEPS.includes(to)) {
@@ -150,13 +143,6 @@ export async function changeStatus(orderId, to, user, { reason, expectedFrom } =
       }
       if (autoReady) await q.query(`UPDATE orders SET status = 'READY' WHERE id = $1`, [orderId]);
       if (to === 'CANCELLED' || to === 'REJECTED') stockBack = await restoreStock(q, orderId);
-      if (user?.role === 'WAITER') {
-        // any action by the assigned waiter on this table counts as acknowledging the assignment
-        await q.query(
-          `UPDATE waiter_assignments SET acknowledged_at = now()
-           WHERE table_session_id = $1 AND waiter_id = $2 AND acknowledged_at IS NULL`,
-          [before.table_session_id, user.id]);
-      }
       if (to === 'ACCEPTED') {
         // waiter's first confirmation opens the table as ACTIVE
         const r = await q.query(

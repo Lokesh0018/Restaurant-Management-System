@@ -126,8 +126,8 @@ export default function Admin({ auth, logout }) {
             ? <FloorTab data={data} now={now} cur={cur} selected={selected} setSelected={setSelected} call={call} setAsk={setAsk} />
             : <><PageHead title="Floor management" sub="Manage tables, check status and take quick actions for a smooth service." />{loading}</>)}
           {tab === 'waiters' && (data
-            ? <WaitersTab data={data} call={call} />
-            : <><PageHead title="Waiter management" sub="Assign sections, track shifts and keep service running smoothly." />{loading}</>)}
+            ? <WaitersTab data={data} call={call} now={now} />
+            : <><PageHead title="Waiter management" sub="Track shifts and keep service running smoothly." />{loading}</>)}
           {tab === 'menu' && <MenuTab token={auth.token} cur={cur} push={push} tick={menuTick} />}
           {tab === 'offers' && <OffersTab token={auth.token} push={push} cur={cur} />}
           {tab === 'reports' && <ReportsTab token={auth.token} push={push} cur={cur} tableCount={data?.tables.length || 0} />}
@@ -189,7 +189,6 @@ function AlertsBell({ alerts, unread, onOpen, onOpenTable }) {
 
 // ---------------------------------------------------------------- floor
 function FloorTab({ data, now, cur, selected, setSelected, call, setAsk }) {
-  const [sec, setSec] = useState('all');
   const [status, setStatus] = useState('all');
   const [waiter, setWaiter] = useState('all');
   const [paying, setPaying] = useState(null);
@@ -198,9 +197,7 @@ function FloorTab({ data, now, cur, selected, setSelected, call, setAsk }) {
     for (const t of data.tables) c[tableState(t)] += 1;
     return c;
   }, [data]);
-  const sections = [...new Set(data.tables.map((t) => t.section).filter(Boolean))].sort();
-  const shown = data.tables.filter((t) => (sec === 'all' || t.section === sec)
-    && (status === 'all' || tableState(t) === status)
+  const shown = data.tables.filter((t) => (status === 'all' || tableState(t) === status)
     && (waiter === 'all' || (waiter === 'none' ? t.session && !t.session.waiter_id : String(t.session?.waiter_id) === waiter)));
   const sel = data.tables.find((t) => t.table_no === selected);
 
@@ -209,12 +206,6 @@ function FloorTab({ data, now, cur, selected, setSelected, call, setAsk }) {
       <PageHead title="Floor management" sub="Manage tables, check status and take quick actions for a smooth service." />
 
       <div className="adm-filterbar">
-        <label className="adm-select"><span className="sr-only">Tables</span>
-          <select value={sec} onChange={(e) => setSec(e.target.value)}>
-            <option value="all">All tables ({data.tables.length})</option>
-            {sections.map((s) => <option key={s} value={s}>Section {s} ({data.tables.filter((t) => t.section === s).length})</option>)}
-          </select>
-        </label>
         <label className="adm-select with-ico"><Icon name="layers" size={18} /><span className="sr-only">Status</span>
           <select value={status} onChange={(e) => setStatus(e.target.value)}>
             <option value="all">All status</option>
@@ -284,7 +275,7 @@ function TableDetail({ t, data, now, cur, call, setAsk, onPay }) {
         <TableIcon size={40} />
         <div>
           <h2>Table {pad2(t.table_no)}</h2>
-          <p className="muted">{plural(t.seats || 4, 'seat')}{t.section ? ` · Section ${t.section}` : ''}</p>
+          <p className="muted">{plural(t.seats || 4, 'seat')}</p>
         </div>
         <span className={`adm-state lg s-${st}`}><i />{meta.label}</span>
       </header>
@@ -422,62 +413,44 @@ function PayDialog({ t, cur, onClose, onPay }) {
 }
 
 // ---------------------------------------------------------------- waiters
-function WaitersTab({ data, call }) {
-  const [sec, setSec] = useState('all');
+function WaitersTab({ data, call, now }) {
   const [shift, setShift] = useState('all');
   const [q, setQ] = useState('');
   const onShift = data.waiters.filter((w) => w.on_shift);
+  const waiting = data.tables.filter((t) => t.session && !t.session.waiter_id);
   const query = q.trim().toLowerCase();
-  const shown = data.waiters.filter((w) => (sec === 'all' || w.section_ids.includes(Number(sec)))
-    && (shift === 'all' || (shift === 'on') === w.on_shift)
+  const shown = data.waiters.filter((w) => (shift === 'all' || (shift === 'on') === w.on_shift)
     && (!query || w.name.toLowerCase().includes(query)));
   return (
     <div className="adm-waiters-page">
-      <PageHead title="Waiter management" sub="Assign sections, track shifts and keep service running smoothly." />
+      <PageHead title="Waiter management" sub="Track shifts and keep service running smoothly." />
       <div className="adm-grid two">
-        <Panel title="Current section rotation" sub="Waiters on shift in each section." icon="refresh"
+        <Panel title="How tables are shared" sub="Any waiter on shift can accept a new table." icon="refresh"
           tools={<span className="adm-soft-chip"><Icon name="users" size={17} />{plural(onShift.length, 'waiter')} on shift</span>}>
-          <div className="adm-sections">
-            {data.sections.map((s) => {
-              const members = data.waiters.filter((w) => w.section_ids.includes(s.id));
-              const on = members.filter((w) => w.on_shift).length;
-              return (
-                <div key={s.id} className={`adm-section ${on ? '' : 'empty'}`} style={{ '--sec': s.color }}>
-                  <TableIcon size={30} />
-                  <b>Section {s.name}</b>
-                  <span>{on} of {plural(members.length, 'waiter')} on shift</span>
-                </div>
-              );
-            })}
-          </div>
-        </Panel>
-        <Panel title="Next table goes to" sub="Round robin: each new table goes to the next on-shift waiter of its section." icon="calendar">
           <ul className="adm-next">
-            {data.sections.map((s) => (
-              <li key={s.id}>
-                <span className="adm-next-sec"><i style={{ background: s.color }} />Section {s.name}</span>
-                {s.rotation.length ? (
-                  <>
-                    <b className="adm-next-who"><Icon name="person" size={18} />{s.rotation[0]}</b>
-                    {s.rotation.length > 1 && <><Icon name="arrow" size={18} className="adm-next-arrow" /><span className="adm-soft-pill">then {s.rotation.slice(1, 3).join(', ')}{s.rotation.length > 3 ? '…' : ''}</span></>}
-                    {s.overflow && <span className="adm-warn-pill" title={`Nobody from section ${s.name} is on shift, so its tables rotate among all waiters on shift`}><Icon name="warn" size={15} />Shared</span>}
-                  </>
-                ) : <span className="adm-warn-pill"><Icon name="warn" size={15} />No waiter on shift</span>}
-              </li>
-            ))}
+            <li><span className="adm-next-sec"><i style={{ background: 'var(--orange)' }} />New table</span><span style={{ flex: '1 1 200px' }}>Shows up for every waiter on shift.</span></li>
+            <li><span className="adm-next-sec"><i style={{ background: 'var(--sage-ink)' }} />Accepted</span><span style={{ flex: '1 1 200px' }}>The first waiter to accept serves it: every order, the bill and the close.</span></li>
+            <li><span className="adm-next-sec"><i style={{ background: 'var(--blue)' }} />Feedback</span><span style={{ flex: '1 1 200px' }}>The guests&apos; rating is credited to that waiter.</span></li>
           </ul>
+        </Panel>
+        <Panel title={`Waiting for a waiter (${waiting.length})`} sub="Tables nobody has accepted yet." icon="bell">
+          {!waiting.length ? <Empty icon="tables" text="Every open table has a waiter." /> : (
+            <ul className="adm-next">
+              {waiting.map((t) => (
+                <li key={t.table_no}>
+                  <b className="adm-next-who"><TableIcon size={20} />Table {pad2(t.table_no)}</b>
+                  <span className="adm-soft-pill">waiting {durText(minutesSince(t.session.opened_at, now))}</span>
+                  {!onShift.length && <span className="adm-warn-pill"><Icon name="warn" size={15} />No waiter on shift</span>}
+                </li>
+              ))}
+            </ul>
+          )}
         </Panel>
       </div>
 
-      <Panel title={`Waiter roster (${data.waiters.length})`} sub="Live staff, shifts, sections and service load."
+      <Panel title={`Waiter roster (${data.waiters.length})`} sub="Live staff, shifts and service load."
         tools={(
           <div className="adm-tools">
-            <label className="adm-select"><span className="sr-only">Section</span>
-              <select value={sec} onChange={(e) => setSec(e.target.value)}>
-                <option value="all">All sections</option>
-                {data.sections.map((s) => <option key={s.id} value={s.id}>Section {s.name}</option>)}
-              </select>
-            </label>
             <label className="adm-select"><span className="sr-only">Shift</span>
               <select value={shift} onChange={(e) => setShift(e.target.value)}>
                 <option value="all">All shifts</option><option value="on">On shift</option><option value="off">Off shift</option>
@@ -490,27 +463,12 @@ function WaitersTab({ data, call }) {
         )}>
         <div className="adm-scroll">
           <table className="adm-table roster">
-            <thead><tr><th>Waiter</th><th>Shift</th><th>Sections</th><th className="num">Open tables</th><th className="num">Active orders</th><th className="num">Ready orders</th><th className="num">Tables today</th><th>Action</th></tr></thead>
+            <thead><tr><th>Waiter</th><th>Shift</th><th className="num">Open tables</th><th className="num">Active orders</th><th className="num">Ready orders</th><th className="num">Tables today</th><th>Action</th></tr></thead>
             <tbody>
               {shown.map((w) => (
                 <tr key={w.id}>
                   <td><span className="adm-who"><span className="adm-avatar" aria-hidden="true">{initials(w.name)}</span><span><b>{w.name}</b><small>ID W{String(w.id).padStart(3, '0')}</small></span></span></td>
                   <td>{w.on_shift ? <span className="adm-state s-ACTIVE"><i />On shift</span> : <span className="adm-state s-INACTIVE"><i />Off shift</span>}</td>
-                  <td>
-                    <div className="adm-sec-chips">
-                      {data.sections.map((s) => {
-                        const on = w.section_ids.includes(s.id);
-                        const next = on ? w.section_ids.filter((x) => x !== s.id) : [...w.section_ids, s.id];
-                        return (
-                          <button key={s.id} type="button" className={`adm-sec-chip ${on ? 'on' : ''}`} aria-pressed={on}
-                            title={on ? `Remove ${w.name} from section ${s.name}` : `Add ${w.name} to section ${s.name}`}
-                            onClick={() => call(`/admin/staff/${w.id}/sections`, { sectionIds: next }, null, 'PUT')}>
-                            {on && <Icon name="tick" size={14} strokeWidth={2.4} />}{s.name}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </td>
                   <td className="num"><span className="adm-count"><TableIcon size={20} />{w.open_tables}</span></td>
                   <td className="num"><span className="adm-count"><Icon name="receipt" size={18} />{w.active_orders}</span></td>
                   <td className="num"><span className={`adm-count ${w.ready_not_served ? 'hot' : ''}`}><Icon name="concierge" size={19} />{w.ready_not_served}</span></td>
@@ -520,14 +478,14 @@ function WaitersTab({ data, call }) {
                     : <button type="button" className="btn btn-sm btn-primary" onClick={() => call(`/admin/staff/${w.id}/clock-in`, null, `${w.name} clocked in`)}><Icon name="clock" size={17} />Clock in</button>}</td>
                 </tr>
               ))}
-              {!shown.length && <tr><td colSpan={8}><Empty icon="users" text="No waiters match these filters." /></td></tr>}
+              {!shown.length && <tr><td colSpan={7}><Empty icon="users" text="No waiters match these filters." /></td></tr>}
             </tbody>
           </table>
         </div>
         <p className="adm-footnote">
           <Icon name="info" size={16} />
-          Tap a section letter to add or remove a waiter from it. A waiter keeps a table until it is closed. If nobody from a section is on shift,
-          its tables rotate among all waiters on shift. Waiters must acknowledge a new table within 60 seconds or it moves to the next waiter in turn.
+          Any waiter on shift can accept a new table, and the one who accepts keeps it until the guests leave. A waiter can&apos;t clock out with open tables;
+          when you clock one out here, their tables go back to the waiting list. Use Reassign waiter on the Floor tab to move a table.
         </p>
       </Panel>
     </div>

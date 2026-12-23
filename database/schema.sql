@@ -54,27 +54,11 @@ CREATE TABLE shifts (
 );
 
 -- ---------- floor ----------
-CREATE TABLE sections (
-  id     int AUTO_INCREMENT PRIMARY KEY,
-  name   varchar(20) NOT NULL UNIQUE,     -- 'A', 'B', 'C'
-  color  varchar(20)
-);
-
-CREATE TABLE section_owners (
-  section_id  int NOT NULL,
-  staff_id    int NOT NULL,
-  PRIMARY KEY (section_id, staff_id),
-  FOREIGN KEY (section_id) REFERENCES sections(id) ON DELETE CASCADE,
-  FOREIGN KEY (staff_id) REFERENCES staff(id)
-);
-
 CREATE TABLE restaurant_tables (
   id          int AUTO_INCREMENT PRIMARY KEY,
   table_no    int NOT NULL UNIQUE CHECK (table_no BETWEEN 1 AND 999),
-  section_id  int,
   seats       int NOT NULL DEFAULT 4,
-  is_active   boolean NOT NULL DEFAULT true,
-  FOREIGN KEY (section_id) REFERENCES sections(id)
+  is_active   boolean NOT NULL DEFAULT true
 );
 
 -- one session = one group's visit: opened by the first QR order, closed by the waiter after payment
@@ -196,7 +180,7 @@ CREATE TABLE waiter_assignments (
   id               bigint AUTO_INCREMENT PRIMARY KEY,
   table_session_id char(36) NOT NULL,
   waiter_id        int NOT NULL,
-  reason           enum('auto','manual','reassign_timeout','reassign_clockout','clock_in') NOT NULL,
+  reason           enum('claim','auto','manual','reassign_timeout','reassign_clockout','clock_in') NOT NULL,  -- 'claim' = waiter accepted it; the rest are from older versions
   score            decimal(10,2),
   assigned_at      datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
   acknowledged_at  datetime(6),
@@ -318,11 +302,8 @@ FOR EACH ROW
   INSERT INTO order_status_history(order_id, from_status, to_status) VALUES (NEW.id, NULL, NEW.status);
 
 -- =====================================================================
--- Seed: 3 sections, 17 tables (menu + demo staff are seeded by the server)
+-- Seed: 17 tables (menu + demo staff are seeded by the server)
 -- =====================================================================
-INSERT INTO sections(name, color) VALUES ('A','#2563eb'), ('B','#16a34a'), ('C','#ea580c');
-
-INSERT INTO restaurant_tables(table_no, section_id, seats) VALUES
-  (1, 1, 4), (2, 1, 4), (3, 1, 4), (4, 1, 4), (5, 1, 4), (6, 1, 4),
-  (7, 2, 4), (8, 2, 4), (9, 2, 4), (10, 2, 4), (11, 2, 4), (12, 2, 4),
-  (13, 3, 4), (14, 3, 4), (15, 3, 4), (16, 3, 4), (17, 3, 4);
+INSERT INTO restaurant_tables(table_no, seats) VALUES
+  (1, 4), (2, 4), (3, 4), (4, 4), (5, 4), (6, 4), (7, 4), (8, 4), (9, 4),
+  (10, 4), (11, 4), (12, 4), (13, 4), (14, 4), (15, 4), (16, 4), (17, 4);
