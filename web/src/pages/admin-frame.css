@@ -434,3 +434,20 @@
   .admin.adm .adm-qr { grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); }
   .admin.adm .adm-qr-cards { grid-template-columns: repeat(auto-fill, minmax(206px, 1fr)); }
 }
+
+/* ---- slimmer collapsed rail (>= 768 px): 52 px rail 6 px from the edge, a 10 px gap to the page
+   (was 76 px + 16 px + the full gutter); the 44 px icon targets stay */
+@media (min-width: 768px) {
+  .admin.adm:not(.side-open) { --side-w: 52px; --side-space: 58px; }
+  .admin.adm:not(.side-open) .adm-side { inset: 10px auto 10px 6px; top: 10px; padding: 10px 4px; }
+  .admin.adm:not(.side-open) .adm-brand { margin-bottom: 12px; }
+  .admin.adm:not(.side-open) .adm-nav { gap: 6px; }
+  .admin.adm:not(.side-open) .adm-main { padding-left: 10px; }
+  .admin.adm:not(.side-open) .adm-topbar { margin-left: -10px; }
+}
+/* tablets: the opened sidebar floats over the page, so the page keeps the collapsed spacing */
+@media (min-width: 768px) and (max-width: 1100px) {
+  .admin.adm.side-open { --side-space: 58px; }
+  .admin.adm.side-open .adm-main { padding-left: 10px; }
+  .admin.adm.side-open .adm-topbar { margin-left: -10px; }
+}
