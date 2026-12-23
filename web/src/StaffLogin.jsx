@@ -7,16 +7,11 @@ import logo from './assets/logo.webp';
 import './staff-login.css';
 
 // One sign-in for every team: the server's answer carries the role, and main.jsx opens that team's workspace.
-const PORTALS = [[ShieldCheck, 'Admin'], [ChefHat, 'Kitchen'], [ConciergeBell, 'Waiter']];
-
-function Branch() {
-  return <svg className="signin-leaves" viewBox="0 0 245 140" fill="none" stroke="currentColor" aria-hidden="true">
-    <path d="M247 135 Q165 -20 7 61" />
-    {[[37,48,-5],[62,39,36],[88,34,60],[120,34,40],[152,43,60],[181,59,80],[210,84,78],[232,111,92],
-      [49,45,-40],[85,35,-47],[114,34,-55],[150,42,-30],[186,61,-12],[216,89,4]].map(([x,y,a]) =>
-      <path key={`${x}-${a}`} transform={`translate(${x} ${y}) rotate(${a})`} d="M0 0 Q-13 -13 -36 0 Q-16 9 0 0 M0 0 Q-11 -3 -30 0" />)}
-  </svg>;
-}
+const PORTALS = [
+  [ShieldCheck, 'Admin', 'Floor, menu and reports'],
+  [ChefHat, 'Kitchen', 'Live orders and stock'],
+  [ConciergeBell, 'Waiter', 'Tables, orders and bills'],
+];
 
 export function StaffLogin({ onLogin }) {
   const [show, setShow] = useState(false);
@@ -27,7 +22,7 @@ export function StaffLogin({ onLogin }) {
   const [bad, setBad] = useState({}); // our own field messages instead of the browser's popup bubbles
   const [cuisines, setCuisines] = useState([]);
 
-  // The photo caption shows the restaurant's own cuisines (Admin → Settings tagline), nothing invented.
+  // The forest panel shows the restaurant's own cuisines (Admin → Settings tagline), nothing invented.
   useEffect(() => {
     api('/public/info').then((info) => setCuisines(String(info?.tagline || '').split('·').map((s) => s.trim()).filter(Boolean))).catch(() => {});
   }, []);
@@ -65,21 +60,29 @@ export function StaffLogin({ onLogin }) {
   const invalid = error ? true : undefined;
 
   return <main className="signin">
-    <div className="signin-brand">
+    {/* forest panel: the logo needs a dark ground (white "FINE DINE" lettering) */}
+    <aside className="signin-panel">
       <img className="signin-logo" src={logo} alt="Euphoria Fine Dine" width="1200" height="266" />
-    </div>
+      <div className="signin-panel-copy">
+        <p className="signin-panel-kicker">{cuisines[0] || 'Staff workspace'}</p>
+        <p className="signin-panel-title">{cuisines.length > 1 ? cuisines.slice(1).join(' · ') : 'The floor, the kitchen and the office in one place.'}</p>
+      </div>
+      <ul className="signin-portals" aria-label="One sign-in for every team">
+        {PORTALS.map(([Icon, name, what]) => <li key={name}>
+          <span className="signin-portal-ico"><Icon aria-hidden="true" /></span>
+          <span><b>{name}</b><small>{what}</small></span>
+        </li>)}
+      </ul>
+      <p className="signin-guest"><QrCode aria-hidden="true" />Guest? Scan the QR code on your table to see the menu.</p>
+    </aside>
 
     <form className="signin-card" onSubmit={submit} noValidate
       onInput={(e) => { if (error) setError(''); if (bad[e.target.name]) setBad({ ...bad, [e.target.name]: undefined }); }}
       aria-labelledby="signin-title" aria-describedby="signin-sub" aria-busy={busy}>
-      <Branch />
       <div className="signin-head">
-        <p className="signin-kicker">Staff portal</p>
+        <p className="signin-kicker"><LockKeyhole aria-hidden="true" />Staff portal</p>
         <h1 id="signin-title">Welcome back</h1>
         <p id="signin-sub" className="signin-sub">Sign in and we’ll open your workspace.</p>
-        <ul className="signin-portals" aria-label="One sign-in for every team">
-          {PORTALS.map(([Icon, name]) => <li key={name}><Icon aria-hidden="true" />{name}</li>)}
-        </ul>
       </div>
 
       <label className="signin-label" htmlFor="email">Email address</label>
@@ -126,11 +129,5 @@ export function StaffLogin({ onLogin }) {
       <p className="signin-secure"><LockKeyhole aria-hidden="true" />Staff only · your session stays on this device</p>
     </form>
 
-    {cuisines.length > 0 && <div className="signin-caption" aria-hidden="true">
-      <span>{cuisines[0]}</span>
-      <p>{cuisines.slice(1).join(' · ')}</p>
-    </div>}
-
-    <p className="signin-guest"><QrCode aria-hidden="true" />Guest? Scan the QR code on your table to see the menu.</p>
   </main>;
 }
