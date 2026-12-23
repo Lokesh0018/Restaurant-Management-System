@@ -298,7 +298,7 @@ export function OffersTab({ token, push, cur, setAsk }) {
                     })}>
                     <Icon name="trash" size={18} />
                   </button>
-                  <button type="button" className="btn btn-sm adm-outline" onClick={() => setEditing(toForm(o))}><Icon name="edit" size={16} />Edit</button>
+                  <button type="button" className="icon-btn ofr-edit" title="Edit offer" aria-label={`Edit ${o.title}`} onClick={() => setEditing(toForm(o))}><Icon name="edit" size={18} /></button>
                 </div>
               </div>
             </article>

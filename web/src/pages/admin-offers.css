@@ -95,6 +95,14 @@
 .admin.adm .adm-offer.off .adm-offer-img img { filter: grayscale(.85) brightness(.92); }
 .admin.adm .adm-offer.off .ofr-sticker { color: var(--ink); background: #e1e3e3; box-shadow: none; }
 .admin.adm .adm-offer.off .adm-offer-foot .switch-wrap { background: #fff; }
+/* Edit: icon only, a round button the same size as Delete beside it */
+.admin.adm .adm-offer-foot .ofr-edit {
+  display: inline-grid; place-items: center; width: 40px; height: 40px; padding: 0; color: var(--sun);
+  background: var(--black); border: 0; border-radius: 50%; cursor: pointer; transition: background-color .15s ease;
+}
+.admin.adm .adm-offer-foot .ofr-edit:hover { background: #2c2e30; }
+.admin.adm .adm-offer-foot .ofr-edit:focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .admin.adm .adm-offer-foot .ofr-edit { transition: none; } }
 
 /* ---- add tile at the end of the grid */
 .admin.adm .ofr-add {

@@ -16,6 +16,7 @@ import { WaiterDialog, askRemoveWaiter, waiterCode } from './AdminWaitersManage.
 import { WaiterPerformance } from './AdminWaiterPerformance.jsx'; // per-waiter time worked, orders served, ratings
 import './admin-menu.css'; // Menu tab: quick filters, grouped dish list
 import './admin-confirm.css'; // the Are you sure? pop-up
+import './admin-user.css'; // sidebar account button and its menu
 
 const TABS = [
   ['overview', 'Overview', 'home'], ['floor', 'Tables', 'grid'], ['waiters', 'Waiters', 'person'], ['menu', 'Menu', 'concierge'],
@@ -137,7 +138,7 @@ export default function Admin({ auth, logout }) {
           ))}
           <MoreTabs tab={tab} setTab={setTab} />
         </nav>
-        <UserCard user={auth.user} onLogout={logout} />
+        <UserCard user={auth.user} onLogout={logout} onSettings={() => { setTab('settings'); if (overlaySide()) setSideOpen(false); }} />
       </aside>
 
       <div className="adm-main">
@@ -209,19 +210,31 @@ function MoreTabs({ tab, setTab }) {
 }
 
 // ---------------------------------------------------------------- sidebar user and alerts
-function UserCard({ user, onLogout }) {
+function UserCard({ user, onLogout, onSettings }) {
   const ref = useRef(null);
   useDismiss(ref);
   const role = user.role === 'ADMIN' ? 'Admin' : user.role === 'MANAGER' ? 'Manager' : user.role;
+  const close = () => { if (ref.current) ref.current.open = false; };
   return (
     <details className="adm-user" ref={ref}>
-      <summary aria-label={`${user.name}, ${role}: account menu`}>
+      <summary aria-label={`${user.name}, ${role}: account menu`} title={`${user.name} · ${role}`}>
         <span className="adm-avatar" aria-hidden="true">{initials(user.name)}</span>
-        <span className="adm-user-txt"><b>{user.name}</b><small>{role}</small></span>
-        <Icon name="down" size={20} className="adm-user-caret" />
+        <span className="adm-user-txt"><b>{user.name}</b><small><Icon name="crown" size={12} strokeWidth={2} />{role}</small></span>
+        <span className="adm-user-caret" aria-hidden="true"><Icon name="down" size={16} strokeWidth={2} /></span>
       </summary>
-      <div className="adm-user-menu" role="menu">
-        <button type="button" role="menuitem" onClick={onLogout}><Icon name="logout" size={18} />Log out</button>
+      <div className="adm-user-menu" role="menu" aria-label="Account">
+        <div className="adm-user-head">
+          <span className="adm-avatar" aria-hidden="true">{initials(user.name)}</span>
+          <span><b>{user.name}</b><small>Signed in as {role.toLowerCase()}</small></span>
+        </div>
+        {onSettings && (
+          <button type="button" role="menuitem" onClick={() => { close(); onSettings(); }}>
+            <span className="adm-user-mi"><Icon name="settings" size={17} /></span>Settings
+          </button>
+        )}
+        <button type="button" role="menuitem" className="danger" onClick={onLogout}>
+          <span className="adm-user-mi"><Icon name="logout" size={17} /></span>Log out
+        </button>
       </div>
     </details>
   );
