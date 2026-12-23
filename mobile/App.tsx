@@ -56,18 +56,25 @@ const INJECTED = `
   window.addEventListener('popstate', route);
   route();
 
-  // Reload when a new build is deployed. The build's script name has a hash,
-  // so a changed name means a new deploy.
+  // Reload when a new build is deployed. Each build's script and stylesheet
+  // names carry a hash, so a changed name means a new deploy. (A deploy can
+  // change only the CSS, so both are compared.)
   var current = function (doc) {
-    var s = doc.querySelector('script[type="module"][src*="/assets/"]');
-    return s ? s.getAttribute('src') : null;
+    var names = [];
+    doc.querySelectorAll('script[src*="/assets/"], link[rel="stylesheet"][href*="/assets/"]').forEach(function (el) {
+      names.push(el.getAttribute('src') || el.getAttribute('href'));
+    });
+    return names.length ? names.sort().join('|') : null;
   };
-  var mine = current(document);
+  // This script first runs before the page exists, so read this page's build
+  // the first time it is needed, not now.
+  var mine = null;
   var busy = function () {
     var a = document.activeElement;
     return a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
   };
   var check = function () {
+    if (!mine) mine = current(document);
     if (!mine || !navigator.onLine) return;
     fetch('/', { cache: 'no-store', credentials: 'same-origin' })
       .then(function (r) { return r.ok ? r.text() : null; })
@@ -82,7 +89,8 @@ const INJECTED = `
       .catch(function () {});
   };
   window.__euphoriaCheck = check;
-  setInterval(check, 5 * 60 * 1000);
+  window.addEventListener('load', function () { mine = current(document); });
+  setInterval(check, 2 * 60 * 1000);
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'visible') check();
   });
