@@ -127,6 +127,7 @@ export function OverviewTab({ data, token, push, cur, now, onTab, onOpenTable })
   const prep = Number(data.today.avg_prep_min);
   const prep14 = rep ? Number(rep.trend.kitchen.avg_prep_min) : null;
   const served = hours.reduce((x, h) => x + h.sales, 0);
+  const prepDishes = (todayDishes.length ? todayDishes : dishSet).filter((d) => Number(d.avg_prep_min) > 0);
   const onShift = data.waiters.filter((w) => w.on_shift);
   const top = [...(t?.waiters || [])].filter((w) => Number(w.revenue) > 0 || Number(w.orders_served) > 0)
     .sort((a, b) => Number(b.revenue) - Number(a.revenue) || Number(b.orders_served) - Number(a.orders_served))[0];
@@ -136,7 +137,7 @@ export function OverviewTab({ data, token, push, cur, now, onTab, onOpenTable })
     label: 'Busiest hour today',
     value: peak ? hourLabel(peak.hour, true) : '–',
     note: peak ? `${plural(peak.orders, 'order')} in that hour` : 'No orders yet today',
-    chart: <BlockColumns height={230} fmt={(v) => plural(v, 'order')}
+    chart: <BlockColumns height={168} fmt={(v) => plural(v, 'order')}
       highlight={hours.some((h) => h.hour === nowHour && h.orders) ? nowHour : peak?.hour}
       unitText={(u) => plural(u, 'order')}
       rows={hours.map((h) => ({ key: h.hour, label: hourLabel(h.hour, true), value: h.orders, future: h.hour > nowHour, tip: plural(h.orders, 'order'), title: `${hourLabel(h.hour)} to ${hourLabel(h.hour + 1)}` }))} />,
@@ -145,14 +146,14 @@ export function OverviewTab({ data, token, push, cur, now, onTab, onOpenTable })
     label: 'Last 7 full days',
     value: m(Math.round(lastFull)),
     note: <Delta value={change(lastFull, prevFull)} vs="vs. the 7 days before" />,
-    chart: <BlockColumns height={230} whole={false} fmt={(v) => m(Math.round(v))} highlight={today} unitText={(u) => m(u)}
+    chart: <BlockColumns height={168} whole={false} fmt={(v) => m(Math.round(v))} highlight={today} unitText={(u) => m(u)}
       rows={days.slice(-8).map((d) => ({ key: d.day, label: d.day === today ? 'Today' : shortDay(d.day), value: d.revenue, tip: m(d.revenue), title: `${d.day === today ? 'Today, so far' : longDay(d.day)} · ${plural(d.bills, 'paid bill')}` }))} />,
     table: { caption: 'Revenue per day', cols: [{ label: 'Date' }, { label: 'Revenue', num: true }, { label: 'Bills', num: true }], rows: days.slice(-8).map((d) => [longDay(d.day), m(d.revenue), d.bills]).reverse() },
   } : {
     label: '14-day average bill',
     value: rangeAvg ? m(Math.round(rangeAvg)) : '–',
     note: `${plural(rangeBills, 'bill')} paid in 14 days`,
-    chart: <BlockColumns height={230} whole={false} fmt={(v) => m(Math.round(v))} highlight={today} unitText={(u) => m(u)}
+    chart: <BlockColumns height={168} whole={false} fmt={(v) => m(Math.round(v))} highlight={today} unitText={(u) => m(u)}
       rows={billRows.map((d) => {
         const v = d.bills ? d.revenue / d.bills : 0;
         return { key: d.day, label: d.day === today ? 'Today' : shortDay(d.day), value: v, tip: d.bills ? `${m(Math.round(v))} a bill` : 'No bills', title: `${longDay(d.day)} · ${plural(d.bills, 'bill')}` };
@@ -212,7 +213,7 @@ export function OverviewTab({ data, token, push, cur, now, onTab, onOpenTable })
                 <div className="ov-attn">
                   <h3>Needs you <em>{attention.length}</em></h3>
                   <ul>
-                    {attention.slice(0, 3).map((a) => (
+                    {attention.slice(0, 2).map((a) => (
                       <li key={`${a.no}-${a.issue}`} className={a.tone}>
                         <span className="ov-attn-no">T{a.no}</span>
                         <span className="ov-attn-txt"><b>{a.issue}</b><small>{a.waiter || 'No waiter'}</small></span>
@@ -220,7 +221,7 @@ export function OverviewTab({ data, token, push, cur, now, onTab, onOpenTable })
                       </li>
                     ))}
                   </ul>
-                  {attention.length > 3 && <button type="button" className="ov-link" onClick={() => onTab('floor')}>{plural(attention.length - 3, 'more')} on Tables</button>}
+                  {attention.length > 2 && <button type="button" className="ov-link" onClick={() => onTab('floor')}>{attention.length - 2} more on Tables</button>}
                 </div>
               )}
             </div>
@@ -243,11 +244,12 @@ export function OverviewTab({ data, token, push, cur, now, onTab, onOpenTable })
 
             <section className="ov-tile ov-kitchen" aria-labelledby="ov-kitchen-h">
               <header className="ov-tile-head"><h2 id="ov-kitchen-h">Kitchen &amp; sales</h2></header>
-              <div className="ov-pill sun">
+              <div className={`ov-pill sun${prepDishes.length ? '' : ' solo'}`}>
                 <p><small>Average prep</small><b>{prep > 0 ? `${Math.round(prep)} min` : '–'}</b>
-                  {prep > 0 && prep14 > 0 ? <Delta value={prep - prep14} unit="min" goodWhenUp={false} vs={`vs. ${TREND_DAYS} days`} /> : <span>{prep > 0 ? '' : 'None finished today'}</span>}
+                  {prep > 0 && prep14 > 0 ? <Delta value={prep - prep14} unit="min" goodWhenUp={false} vs={`vs. ${TREND_DAYS} days`} />
+                    : <span>{prep > 0 ? '' : prepDishes.length ? 'None finished today' : 'Shows once a dish is cooked'}</span>}
                 </p>
-                <DotPlot dishes={(todayDishes.length ? todayDishes : dishSet).filter((d) => Number(d.avg_prep_min) > 0)} />
+                {prepDishes.length > 0 && <DotPlot dishes={prepDishes} />}
               </div>
               <div className="ov-pill black">
                 <p><small>Food served today</small><b>{m(Math.round(served))}</b></p>
@@ -381,7 +383,7 @@ function StockList({ menu, onToggle }) {
     .filter((i) => !i.is_available || (i.stock_left != null && i.stock_left <= 5))
     .sort((a, b) => Number(!!a.is_available) - Number(!!b.is_available) || (a.stock_left ?? 99) - (b.stock_left ?? 99))
     .slice(0, 5);
-  if (!low.length) return <p className="ov-muted">Every dish is in stock.</p>;
+  if (!low.length) return <p className="ov-muted ok"><Icon name="check" size={18} />Every dish is in stock.</p>;
   return (
     <ul className="ov-stock-list">
       {low.map((i) => {
