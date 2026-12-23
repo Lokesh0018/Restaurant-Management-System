@@ -1,0 +1,136 @@
+/* Admin Offers tab in the logo palette (black, sunflower, leaf green, white).
+   A live strip on top says what guests see now, filter pills sort the cards, and each card puts the
+   discount on the photo as a yellow sticker with its rules as one row of chips.
+   Scoped to .admin.adm so it wins over admin.css and admin-frame.css. */
+
+/* ---- live strip: what the guest menu shows right now */
+.admin.adm .ofr-live {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 16px;
+  margin: 0 0 16px; padding: 14px 16px 14px 20px; border-radius: 24px; color: #fff; background: var(--black);
+  animation: rise .45s var(--ease) both;
+}
+.admin.adm .ofr-live-dot { position: relative; width: 12px; height: 12px; border-radius: 50%; background: #5b5f63; }
+.admin.adm .ofr-live-dot.on { background: var(--herb); }
+.admin.adm .ofr-live-dot.on::after {
+  content: ''; position: absolute; inset: -5px; border-radius: 50%; border: 2px solid var(--herb); opacity: 0;
+  animation: ofr-ping 2s ease-out infinite;
+}
+@keyframes ofr-ping { 0% { transform: scale(.6); opacity: .9; } 100% { transform: scale(1.6); opacity: 0; } }
+.admin.adm .ofr-live-txt { display: grid; gap: 2px; min-width: 0; }
+.admin.adm .ofr-live-txt b { font-size: 16px; font-weight: 700; letter-spacing: -.01em; }
+.admin.adm .ofr-live-txt span { overflow: hidden; font-size: 13.5px; color: rgb(255 255 255 / .74); white-space: nowrap; text-overflow: ellipsis; }
+.admin.adm .ofr-live-art { display: flex; }
+.admin.adm .ofr-live-art img {
+  width: 48px; height: 48px; margin-left: -12px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 3px var(--black);
+}
+.admin.adm .ofr-live-art img:first-child { margin-left: 0; }
+
+/* ---- filter pills */
+.admin.adm .ofr-filters { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 16px; padding: 4px; width: fit-content; border-radius: 999px; background: #f1f2f2; }
+.admin.adm .ofr-filters button {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 16px; border: 0; border-radius: 999px;
+  font: inherit; font-size: 14px; font-weight: 600; color: #3d4043; background: none; cursor: pointer; transition: background .2s, color .2s;
+}
+.admin.adm .ofr-filters button:hover { background: #e6e8e8; }
+.admin.adm .ofr-filters button:focus-visible { outline: 2px solid var(--black); outline-offset: 2px; }
+.admin.adm .ofr-filters button em {
+  display: grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px;
+  font-size: 12px; font-style: normal; font-weight: 700; color: var(--ink); background: #fff;
+}
+.admin.adm .ofr-filters button.on { color: var(--sun); background: var(--black); }
+.admin.adm .ofr-filters button.on em { color: var(--black); background: var(--sun); }
+.admin.adm .ofr-none { padding: 24px 4px; }
+
+/* ---- card grid */
+.admin.adm .ofr-grid { grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 16px; }
+.admin.adm .adm-offer {
+  display: flex; flex-direction: column; padding: 8px; border: 0; border-radius: 26px; background: #f3f4f4; box-shadow: none;
+  transition: background .2s, box-shadow .2s;
+}
+.admin.adm .adm-offer:hover { background: #eef0f0; box-shadow: 0 10px 26px rgb(20 21 22 / .08); }
+.admin.adm .adm-offer-img { height: 168px; border-radius: 20px; background: var(--black); }
+.admin.adm .adm-offer-ph { color: var(--sun); }
+
+/* state chip, top left */
+.admin.adm .adm-offer-badge {
+  top: 10px; left: 10px; gap: 6px; padding: 5px 11px 5px 9px; border-radius: 999px;
+  font-size: 12.5px; font-weight: 700; color: var(--black); background: #fff; box-shadow: 0 2px 8px rgb(0 0 0 / .14);
+}
+.admin.adm .adm-offer-badge.run { color: var(--black); background: var(--herb); }
+.admin.adm .adm-offer-badge.sched { color: var(--black); background: #fff; }
+.admin.adm .adm-offer-badge.paused { color: #fff; background: rgb(20 21 22 / .78); }
+
+/* the discount as a sticker, bottom left of the photo */
+.admin.adm .ofr-sticker {
+  position: absolute; left: 10px; bottom: 10px; display: inline-flex; align-items: baseline; gap: 5px; padding: 6px 14px 7px;
+  border-radius: 16px; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em;
+  color: var(--black); background: var(--sun); box-shadow: 0 6px 16px rgb(0 0 0 / .22);
+}
+.admin.adm .ofr-sticker b { font-family: var(--font-num); font-size: 26px; font-weight: 800; letter-spacing: -.03em; line-height: 1; text-transform: none; }
+
+.admin.adm .adm-offer-body { display: flex; flex: 1; flex-direction: column; gap: 8px; padding: 14px 10px 4px; }
+.admin.adm .adm-offer-body h3 { font-family: var(--font-sans); font-size: 18px; font-weight: 700; letter-spacing: -.02em; line-height: 1.25; }
+.admin.adm .adm-offer-body > p { font-size: 13.5px; color: var(--ink-2); }
+
+/* rules as one wrapping row of chips */
+.admin.adm .ofr-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 0; }
+.admin.adm .ofr-chips li {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px 6px 9px; border: 0; border-radius: 999px;
+  font-size: 13px; font-weight: 500; color: var(--ink); background: #fff;
+}
+.admin.adm .ofr-chips .ico { color: var(--ink-2); }
+
+/* footer: switch left, edit and delete right, all 40 px tall */
+.admin.adm .adm-offer-foot { margin-top: auto; padding: 12px 2px 2px; border-top: 1px solid #e3e5e5; margin-inline: 8px; }
+.admin.adm .adm-offer-body + .adm-offer-foot { margin-top: 0; }
+.admin.adm .adm-offer-foot .switch-wrap { min-height: 40px; padding: 0 12px 0 6px; border-radius: 999px; background: #fff; }
+.admin.adm .adm-offer-foot .adm-icon-btn { width: 40px; height: 40px; border-radius: 50%; }
+.admin.adm .adm-offer-foot .adm-outline { min-height: 40px; padding: 0 16px; border-radius: 999px; color: #fff; background: var(--black); border-color: var(--black); }
+.admin.adm .adm-offer-foot .btn.adm-outline:hover:not(:disabled),
+.admin.adm .adm-offer-foot .btn.adm-outline:focus-visible { color: var(--sun); background: #2c2e30; border-color: #2c2e30; }
+.admin.adm .adm-offer-foot .btn.adm-outline:focus-visible { outline: 2px solid var(--black); outline-offset: 2px; }
+.admin.adm .adm-offer-foot .btn.adm-outline .ico { color: var(--sun); }
+
+/* paused: the photo and sticker go quiet */
+.admin.adm .adm-offer.off .adm-offer-img img { filter: grayscale(.85) brightness(.92); }
+.admin.adm .adm-offer.off .ofr-sticker { color: var(--ink); background: #e1e3e3; box-shadow: none; }
+.admin.adm .adm-offer.off .adm-offer-foot .switch-wrap { background: #fff; }
+
+/* ---- add tile at the end of the grid */
+.admin.adm .ofr-add {
+  display: grid; place-content: center; justify-items: center; gap: 8px; min-height: 300px; padding: 24px;
+  border: 2px dashed #cfd2d2; border-radius: 26px; font: inherit; text-align: center; color: var(--ink); background: none; cursor: pointer;
+  transition: border-color .2s, background .2s;
+}
+.admin.adm .ofr-add span { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; color: var(--sun); background: var(--black); transition: transform .2s; }
+.admin.adm .ofr-add b { font-size: 16px; font-weight: 700; }
+.admin.adm .ofr-add small { max-width: 24ch; font-size: 13px; color: var(--ink-2); }
+.admin.adm .ofr-add:hover { border-color: var(--black); background: #fafafa; }
+.admin.adm .ofr-add:hover span { transform: rotate(90deg); }
+.admin.adm .ofr-add:focus-visible { outline: 2px solid var(--black); outline-offset: 3px; }
+
+/* ---- create / edit offer form */
+/* "(optional)" stays on the label line, so side-by-side fields keep their inputs level */
+.admin.adm .ofr-form label { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: start; column-gap: 6px; row-gap: 6px; }
+.admin.adm .ofr-form label > input, .admin.adm .ofr-form label > select, .admin.adm .ofr-form label > .sel { grid-column: 1 / -1; }
+.admin.adm .ofr-form label > .muted { align-self: end; }
+.admin.adm .ofr-form .form-2 { align-items: start; }
+/* percent / flat choice and the day chips in the logo colours */
+.admin.adm .ofr-form .seg button.on, .admin.adm .ofr-form .seg button[aria-checked='true'] { color: #fff; background: var(--black); border-color: var(--black); }
+.admin.adm .ofr-form .seg button.on .ico { color: var(--sun); }
+.admin.adm .ofr-form .chip.on, .admin.adm .ofr-form .chip[aria-pressed='true'] { color: var(--sun); background: var(--black); border-color: var(--black); }
+
+@media (max-width: 640px) {
+  .admin.adm .ofr-live { grid-template-columns: auto minmax(0, 1fr); }
+  .admin.adm .ofr-live-art { display: none; }
+  .admin.adm .ofr-live-txt span { white-space: normal; }
+  .admin.adm .ofr-filters { flex-wrap: nowrap; gap: 2px; width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .admin.adm .ofr-filters::-webkit-scrollbar { display: none; }
+  .admin.adm .ofr-filters button { flex: 1 0 auto; justify-content: center; gap: 5px; padding: 0 9px; font-size: 13px; }
+  .admin.adm .ofr-filters button em { min-width: 19px; height: 19px; padding: 0 5px; font-size: 11px; }
+  .admin.adm .ofr-add { min-height: 160px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .admin.adm .ofr-live, .admin.adm .ofr-live-dot.on::after { animation: none; }
+  .admin.adm .ofr-add span { transition: none; }
+}

@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, money, menuImageUrl } from '../lib.js';
 import { Brand, Sprig } from '../icons.jsx';
 import { Switch } from '../components.jsx';
+import './admin-settings.css';
+import './admin-offers.css';
 import {
   Icon, PageHead, Panel, StatTile, AreaChart, ColumnChart, PairColumns, PaymentBreakdown, TableView, CellBar, Empty, Delta, Legend,
   change, fillDays, fillHours, ymd, addDays, daysBetween, shortDay, longDay, fullDate, hourLabel, tickMoney, plural, pctText, initials,
@@ -22,22 +24,48 @@ const F = {
   googleReviewUrl: ['Google review link', 'e.g. https://g.page/r/CbXXXXXXXXXX/review', 300],
 };
 
+// Settings sections: id, icon, title, subtitle
+const SETTINGS_SECTIONS = [
+  ['restaurant', 'store', 'Restaurant', 'The name, tagline and address guests see on the menu and the bill.'],
+  ['billing', 'receipt', 'Contact & tax', 'Phone, GST and licence numbers printed on every bill.'],
+  ['upi', 'qr', 'UPI payments', 'Guests pay the exact amount straight to your UPI ID.'],
+  ['reviews', 'star', 'Google reviews', 'Invite guests to review you on Google after they rate their visit.'],
+];
+function Sec({ id, children }) {
+  const [, icon, title, sub] = SETTINGS_SECTIONS.find((s) => s[0] === id);
+  return (
+    <section className="adm-st-sec" id={`adm-st-${id}`} aria-labelledby={`adm-st-${id}-h`}>
+      <header>
+        <span className="adm-st-ico" aria-hidden="true"><Icon name={icon} size={20} /></span>
+        <div><h2 id={`adm-st-${id}-h`}>{title}</h2><p>{sub}</p></div>
+      </header>
+      {children}
+    </section>
+  );
+}
+
 export function SettingsTab({ token, push }) {
   const [f, setF] = useState(null);
+  const [saved, setSaved] = useState(null); // what the server has, for Discard and the unsaved-changes check
   const [busy, setBusy] = useState(false);
-  const [dirty, setDirty] = useState(false);
-  useEffect(() => { api('/admin/settings', { token }).then(setF).catch((e) => push(e.message, 'error')); }, [token, push]);
-  const head = <PageHead title="Restaurant settings" sub="Manage your restaurant details, billing and payment preferences." />;
+  useEffect(() => {
+    api('/admin/settings', { token }).then((s) => { setF(s); setSaved(s); }).catch((e) => push(e.message, 'error'));
+  }, [token, push]);
+  const head = <PageHead title="Restaurant settings" sub="Your details on the menu and the bill, tax, UPI payments and Google reviews." />;
   if (!f) return <>{head}<div className="adm-loading" aria-busy="true"><span className="skel skel-chart" /></div></>;
-  const set = (k) => (e) => { setDirty(true); setF((x) => ({ ...x, [k]: e.target.value })); };
-  const field = (k, { required, area } = {}) => {
+  const dirty = Object.keys(f).some((k) => String(f[k] ?? '') !== String(saved[k] ?? ''));
+  const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
+  const field = (k, { required, area, icon } = {}) => {
     const [label, ph, max] = F[k];
     return (
-      <label key={k}>
+      <label key={k} className="adm-st-field">
         <span>{label}{required && <i className="adm-req" aria-hidden="true">*</i>}</span>
-        {area
-          ? <textarea rows={3} value={f[k] ?? ''} placeholder={ph} maxLength={max} required={required} onChange={set(k)} />
-          : <input value={f[k] ?? ''} placeholder={ph} maxLength={max} required={required} onChange={set(k)} />}
+        <span className={`adm-st-input${area ? ' area' : ''}`}>
+          {icon && <Icon name={icon} size={18} />}
+          {area
+            ? <textarea rows={2} value={f[k] ?? ''} placeholder={ph} maxLength={max} required={required} onChange={set(k)} />
+            : <input value={f[k] ?? ''} placeholder={ph} maxLength={max} required={required} onChange={set(k)} />}
+        </span>
       </label>
     );
   };
@@ -47,65 +75,103 @@ export function SettingsTab({ token, push }) {
     try {
       await api('/admin/settings', { method: 'PUT', token, body: f });
       push('Settings saved', 'ok');
-      setDirty(false);
+      setSaved(f);
     } catch (err) {
       push(err.message, 'error', 8000);
     } finally {
       setBusy(false);
     }
   }
+  const tax = Number(f.taxPercent) || 0;
+  const sample = 1000;
   return (
-    <form className="adm-settings-page" onSubmit={save}>
+    <form className="adm-st" onSubmit={save}>
       {head}
-      <div className="adm-settings">
-        <div className="adm-col">
-          <Panel title="Restaurant identity" sub="The name and tagline guests see on the menu and the bill." icon="store">
-            <div className="adm-identity">
-              <div className="adm-logo-tile"><Brand name={f.restaurantName} /></div>
-              <div className="adm-fields">{field('restaurantName', { required: true })}{field('tagline')}</div>
+      <div className="adm-st-grid">
+        <div className="adm-st-main">
+          <nav className="adm-st-nav" aria-label="Settings sections">
+            {SETTINGS_SECTIONS.map(([id, icon, title]) => (
+              <a key={id} href={`#adm-st-${id}`} onClick={(e) => { e.preventDefault(); document.getElementById(`adm-st-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}>
+                <Icon name={icon} size={16} />{title}
+              </a>
+            ))}
+          </nav>
+
+          <Sec id="restaurant">
+            <div className="adm-st-fields two">
+              {field('restaurantName', { required: true, icon: 'store' })}
+              {field('tagline', { icon: 'sparkles' })}
             </div>
-          </Panel>
-          <Panel title="Restaurant address" sub="Where you are. Printed at the top of every bill." icon="pin">
-            <div className="adm-fields">{field('address', { area: true })}</div>
-          </Panel>
+            <div className="adm-st-fields">{field('address', { area: true, icon: 'pin' })}</div>
+          </Sec>
+
+          <Sec id="billing">
+            <div className="adm-st-fields two">
+              {field('phone', { icon: 'phone' })}
+              <label className="adm-st-field"><span>Tax rate (GST)</span>
+                <span className="adm-st-input"><Icon name="percent" size={18} />
+                  <input type="number" min="0" max="40" step="0.5" value={f.taxPercent ?? ''} onChange={set('taxPercent')} />
+                  <em>% of the bill</em>
+                </span>
+              </label>
+              {field('gstin', { icon: 'file' })}
+              {field('fssai', { icon: 'leaf' })}
+            </div>
+            <p className="adm-st-note"><Icon name="info" size={17} />Tax is added to every bill. Leave GSTIN or FSSAI empty to hide them on the bill.</p>
+          </Sec>
+
+          <Sec id="upi">
+            <div className="adm-st-fields two">
+              {field('upiId', { icon: 'wallet' })}
+              {field('upiName', { icon: 'person' })}
+            </div>
+            <p className="adm-st-note"><Icon name="info" size={17} />
+              Guests see a Pay with UPI button and QR code on their bill for the exact amount: no gateway, no fees.
+              Your waiter still checks the money arrived before marking the bill paid.
+            </p>
+          </Sec>
+
+          <Sec id="reviews">
+            <div className="adm-st-fields">{field('googleReviewUrl', { icon: 'globe' })}</div>
+            <p className="adm-st-note"><Icon name="info" size={17} />
+              In your Google Business Profile choose Ask for reviews and copy the link. Guests see a Review us on Google button
+              after every rating, good or bad, as Google&apos;s rules require. Leave it empty to hide the button.
+            </p>
+          </Sec>
         </div>
-        <div className="adm-col">
-          <Panel title="Contact & billing" sub="Phone, tax and licence numbers for the bill." icon="phone">
-            <div className="adm-fields">
-              <div className="form-2">
-                {field('phone')}
-                <label><span>Tax rate (GST)</span>
-                  <span className="adm-suffix"><input type="number" min="0" max="40" step="0.5" value={f.taxPercent} onChange={set('taxPercent')} /><em>%</em></span>
-                </label>
-              </div>
-              <div className="form-2">{field('gstin')}{field('fssai')}</div>
-              <p className="adm-note"><Icon name="info" size={18} />Tax is added to every bill. Leave GSTIN or FSSAI empty to hide them on the bill.</p>
+
+        <aside className="adm-st-preview" aria-label="Bill preview">
+          <p className="adm-st-preview-title"><Icon name="eye" size={16} />How guests see it</p>
+          <div className="adm-st-bill">
+            <div className="adm-st-bill-top">
+              <Brand name={f.restaurantName} />
+              {f.tagline && <p className="adm-st-tag">{f.tagline}</p>}
             </div>
-          </Panel>
-          <Panel title="Payments (UPI)" sub="Accept payments straight to your UPI ID." icon="qr">
-            <div className="adm-fields">
-              <div className="form-2">{field('upiId')}{field('upiName')}</div>
-              <p className="adm-note"><Icon name="wallet" size={18} />
-                Guests see a Pay with UPI button and QR code on their bill for the exact amount: no gateway, no fees.
-                Your waiter still checks the money arrived before marking the bill paid.
-              </p>
+            <div className="adm-st-bill-body">
+              <b className="adm-st-bill-name">{f.restaurantName || 'Your restaurant'}</b>
+              {f.address ? <p>{f.address}</p> : <p className="ghost">Add your address</p>}
+              {f.phone && <p>Phone {f.phone}</p>}
+              {(f.gstin || f.fssai) && <p className="adm-st-ids">{f.gstin && <span>GSTIN {f.gstin}</span>}{f.fssai && <span>FSSAI {f.fssai}</span>}</p>}
+              <dl>
+                <div><dt>Food</dt><dd>{money(sample)}</dd></div>
+                <div><dt>GST {tax}%</dt><dd>{money(sample * tax / 100)}</dd></div>
+                <div className="tot"><dt>Total</dt><dd>{money(sample * (1 + tax / 100))}</dd></div>
+              </dl>
+              {f.upiId
+                ? <span className="adm-st-pay"><Icon name="qr" size={17} />Pay with UPI · {f.upiName || f.upiId}</span>
+                : <span className="adm-st-pay off"><Icon name="qr" size={17} />UPI payments off</span>}
+              {f.googleReviewUrl && <span className="adm-st-review"><Icon name="star" size={16} />Review us on Google</span>}
             </div>
-          </Panel>
-          <Panel title="Google reviews" sub="Invite every guest to review you on Google after they rate their visit." icon="star">
-            <div className="adm-fields">
-              {field('googleReviewUrl')}
-              <p className="adm-note"><Icon name="info" size={18} />
-                In your Google Business Profile choose Ask for reviews and copy the link. Guests see a Review us on Google button
-                after every rating, good or bad, as Google's rules require. Leave it empty to hide the button.
-              </p>
-            </div>
-          </Panel>
-        </div>
+          </div>
+          <p className="adm-st-preview-hint">Example bill of {money(sample)}. It updates as you type.</p>
+        </aside>
       </div>
-      <div className={`adm-savebar ${dirty ? 'dirty' : ''}`}>
-        <Icon name={dirty ? 'edit' : 'check'} size={24} strokeWidth={1.6} />
-        <span>{dirty ? 'You have unsaved changes.' : 'These details appear on every bill. Leave a field empty to hide it.'}</span>
-        <button className="btn btn-primary btn-big" disabled={busy}><Icon name="tick" size={20} />{busy ? 'Saving…' : 'Save changes'}</button>
+
+      <div className={`adm-st-bar${dirty ? ' dirty' : ''}`} role="status">
+        <Icon name={dirty ? 'edit' : 'check'} size={20} />
+        <span>{dirty ? 'You have unsaved changes.' : 'All changes saved.'}</span>
+        {dirty && <button type="button" className="btn adm-st-discard" onClick={() => setF(saved)} disabled={busy}>Discard</button>}
+        <button className="btn btn-primary" disabled={busy || !dirty}><Icon name="tick" size={18} />{busy ? 'Saving…' : 'Save changes'}</button>
       </div>
     </form>
   );
@@ -121,6 +187,7 @@ export function OffersTab({ token, push, cur }) {
   const [menu, setMenu] = useState([]);
   const [editing, setEditing] = useState(null);
   const [loaded, setLoaded] = useState(false);
+  const [show, setShow] = useState('all');
   const load = useCallback(async () => {
     try {
       const [o, c, mn] = await Promise.all([api('/admin/offers', { token }), api('/admin/categories', { token }), api('/admin/menu', { token }).catch(() => [])]);
@@ -160,6 +227,10 @@ export function OffersTab({ token, push, cur }) {
     return pool.length ? menuImageUrl(pool[o.id % pool.length]) : null;
   };
   const running = list.filter((o) => o.running);
+  const stateOf = (o) => (o.running ? 'run' : o.is_active ? 'sched' : 'paused');
+  const counts = list.reduce((n, o) => ({ ...n, [stateOf(o)]: n[stateOf(o)] + 1 }), { run: 0, sched: 0, paused: 0 });
+  const shown = show === 'all' ? list : list.filter((o) => stateOf(o) === show);
+  const FILTERS = [['all', 'All', list.length], ['run', 'Running', counts.run], ['sched', 'Scheduled', counts.sched], ['paused', 'Paused', counts.paused]];
   const create = () => setEditing({ ...EMPTY_OFFER });
 
   return (
@@ -170,24 +241,47 @@ export function OffersTab({ token, push, cur }) {
       {loaded && !list.length && (
         <Panel><Empty icon="tag" text='No offers yet. Try "Happy hour: 20% off Beverages, 4–6 pm".'><button type="button" className="btn btn-primary btn-sm" onClick={create}><Icon name="plus" size={17} />Create offer</button></Empty></Panel>
       )}
-      <div className="adm-offer-grid">
-        {list.map((o, i) => {
+      {list.length > 0 && (
+        <section className="ofr-live" aria-label="What guests see now">
+          <span className={`ofr-live-dot${running.length ? ' on' : ''}`} aria-hidden="true" />
+          <div className="ofr-live-txt">
+            <b>{running.length ? `${plural(running.length, 'offer')} live on the guest menu` : 'No offer is live right now'}</b>
+            <span>{running.length
+              ? `${running.map((o) => o.title).join(' · ')}. Each bill gets the single best offer.`
+              : 'Running offers show as a banner at the top of the guests’ menu.'}</span>
+          </div>
+          <div className="ofr-live-art" aria-hidden="true">
+            {photos.slice(0, 3).map((p) => <img key={p.id} src={menuImageUrl(p)} alt="" loading="lazy" />)}
+          </div>
+        </section>
+      )}
+      {list.length > 0 && (
+        <div className="ofr-filters" role="tablist" aria-label="Show offers">
+          {FILTERS.map(([k, l, n]) => (
+            <button key={k} type="button" role="tab" aria-selected={show === k} className={show === k ? 'on' : ''} onClick={() => setShow(k)}>
+              {l}<em>{n}</em>
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="adm-offer-grid ofr-grid">
+        {shown.map((o, i) => {
           const src = imageFor(o);
           const state = o.running ? ['run', 'Running now', 'sparkles'] : o.is_active ? ['sched', 'Scheduled', 'clock'] : ['paused', 'Paused', 'x'];
           return (
             <article key={o.id} className={`adm-offer ${o.is_active ? '' : 'off'}`} style={{ '--d': `${i * 60}ms` }}>
               <div className="adm-offer-img">
                 {src ? <img src={src} alt="" loading="lazy" /> : <span className="adm-offer-ph"><Sprig /></span>}
-                <span className={`adm-offer-badge ${state[0]}`}><Icon name={state[2]} size={16} />{state[1]}</span>
+                <span className={`adm-offer-badge ${state[0]}`}><Icon name={state[2]} size={15} />{state[1]}</span>
+                <span className="ofr-sticker">{o.kind === 'percent' ? <><b>{Number(o.value)}%</b>off</> : <><b>{money(o.value, cur)}</b>off</>}</span>
               </div>
               <div className="adm-offer-body">
                 <h3>{o.title}</h3>
                 <p className="muted">{o.category ? `On all ${o.category}` : 'On the whole bill'}{Number(o.min_bill) ? ` · bills above ${money(o.min_bill, cur)}` : ''}</p>
-                <span className="adm-offer-big">{o.kind === 'percent' ? `${Number(o.value)}% off` : `${money(o.value, cur)} off`}</span>
-                <ul className="adm-offer-meta">
-                  <li><Icon name="calendar" size={20} strokeWidth={1.6} />{days(o)}</li>
-                  <li><Icon name="clock" size={20} strokeWidth={1.6} />{time(o)}</li>
-                  <li><Icon name="layers" size={20} strokeWidth={1.6} />{o.category || 'Whole bill'}</li>
+                <ul className="adm-offer-meta ofr-chips">
+                  <li><Icon name="calendar" size={15} strokeWidth={1.8} />{days(o)}</li>
+                  <li><Icon name="clock" size={15} strokeWidth={1.8} />{time(o)}</li>
+                  <li><Icon name="layers" size={15} strokeWidth={1.8} />{o.category || 'Whole bill'}</li>
                 </ul>
                 <div className="adm-offer-foot">
                   <Switch on={!!o.is_active} label={o.is_active ? 'Active' : 'Paused'} ariaLabel={`${o.title}: offer on`}
@@ -203,22 +297,13 @@ export function OffersTab({ token, push, cur }) {
             </article>
           );
         })}
+        {list.length > 0 && show === 'all' && (
+          <button type="button" className="ofr-add" onClick={create}>
+            <span><Icon name="plus" size={22} /></span><b>New offer</b><small>Happy hour, a festive discount or a deal on one category</small>
+          </button>
+        )}
       </div>
-      {list.length > 0 && (
-        <section className="adm-offer-banner">
-          <Sprig className="adm-banner-sprig" />
-          <div className="adm-offer-banner-txt">
-            <span className="kicker-sm">Live menu preview</span>
-            <h2>Today&rsquo;s special offers</h2>
-            <p>{running.length
-              ? `${plural(running.length, 'offer')} running now: ${running.map((o) => o.title).join(' · ')}. Guests see ${running.length > 1 ? 'them' : 'it'} as a banner on the menu, and each bill gets the single best offer.`
-              : 'No offer is running right now. Running offers show as a banner at the top of the guests’ menu.'}</p>
-          </div>
-          <div className="adm-offer-banner-art" aria-hidden="true">
-            {photos.slice(0, 3).map((p) => <img key={p.id} src={menuImageUrl(p)} alt="" loading="lazy" />)}
-          </div>
-        </section>
-      )}
+      {list.length > 0 && !shown.length && <p className="ov-muted ofr-none">No {FILTERS.find(([k]) => k === show)[1].toLowerCase()} offers.</p>}
       {editing && <OfferForm offer={editing} cats={cats} cur={cur} onClose={() => setEditing(null)}
         onSave={async (body) => { if (await run(body.id ? `/admin/offers/${body.id}` : '/admin/offers', { method: body.id ? 'PUT' : 'POST', body }, body.id ? 'Offer updated' : 'Offer created')) setEditing(null); }} />}
     </div>
@@ -232,12 +317,12 @@ function OfferForm({ offer, cats, cur, onClose, onSave }) {
   const toggleDay = (d) => setF((x) => ({ ...x, days: x.days.includes(d) ? x.days.filter((y) => y !== d) : [...x.days, d] }));
   return (
     <div className="modal-bg" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <form className="modal adm-modal" onSubmit={async (e) => { e.preventDefault(); setBusy(true); await onSave(f); setBusy(false); }}>
+      <form className="modal adm-modal ofr-form" onSubmit={async (e) => { e.preventDefault(); setBusy(true); await onSave(f); setBusy(false); }}>
         <div className="adm-modal-head"><h2>{f.id ? 'Edit offer' : 'Create offer'}</h2><button type="button" className="icon-btn" aria-label="Close" onClick={onClose}><Icon name="x" size={20} /></button></div>
         <label>Title (shown to guests)<input value={f.title} onChange={set('title')} placeholder="e.g. Happy hour: 20% off drinks" required maxLength={80} autoFocus /></label>
         <div className="seg" role="radiogroup" aria-label="Offer type">
           <button type="button" role="radio" aria-checked={f.kind === 'percent'} className={f.kind === 'percent' ? 'on' : ''} onClick={() => setF((x) => ({ ...x, kind: 'percent' }))}><Icon name="percent" size={17} />Percent off</button>
-          <button type="button" role="radio" aria-checked={f.kind === 'flat'} className={f.kind === 'flat' ? 'on' : ''} onClick={() => setF((x) => ({ ...x, kind: 'flat' }))}><Icon name="rupee" size={17} />{cur} off</button>
+          <button type="button" role="radio" aria-checked={f.kind === 'flat'} className={f.kind === 'flat' ? 'on' : ''} onClick={() => setF((x) => ({ ...x, kind: 'flat' }))}><Icon name="rupee" size={17} />Amount off</button>
         </div>
         <div className="form-2">
           <label>{f.kind === 'percent' ? 'Percent off' : `Amount off (${cur})`}<input type="number" min="1" max={f.kind === 'percent' ? 100 : 100000} step="0.5" value={f.value} onChange={set('value')} required /></label>
