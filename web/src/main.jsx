@@ -4,6 +4,7 @@ import '@fontsource-variable/manrope'; // UI and body text (styles.css --font-sa
 import '@fontsource-variable/cormorant-garamond'; // headings and dish names (--font-display)
 import './legacy.css';
 import './styles.css';
+import './bento.css'; // dashboard look for the kitchen, waiter and guest pages (scoped to their roots)
 import Customer from './pages/Customer.jsx';
 import Kitchen from './pages/Kitchen.jsx';
 import Waiter from './pages/Waiter.jsx';
