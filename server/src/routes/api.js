@@ -186,7 +186,7 @@ api.get('/waiter/board', requireRole(ROLES.waiter), wrap(async (req) => {
     : await sessionsWhere('ts.closed_at IS NULL', []);
   const shift = await db.one('SELECT * FROM shifts WHERE staff_id = $1 AND clock_out_at IS NULL', [req.user.id]);
   const st = await getSettings();
-  return { onShift: !!shift, sessions, currency: st.currency, taxPercent: Number(st.tax_percent), restaurantName: st.restaurant_name,
+  return { onShift: !!shift, shiftSince: shift ? shift.clock_in_at : null, sessions, currency: st.currency, taxPercent: Number(st.tax_percent), restaurantName: st.restaurant_name,
     details: { restaurantName: st.restaurant_name, tagline: st.tagline, address: st.address, phone: st.phone, gstin: st.gstin, fssai: st.fssai } };
 }));
 
