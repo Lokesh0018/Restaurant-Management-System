@@ -1,73 +1,136 @@
-// One staff login form for every portal (Admin, Kitchen, Waiter): email + password.
 import { useEffect, useState } from 'react';
+import {
+  ArrowRight, ChefHat, CircleAlert, ConciergeBell, Eye, EyeOff, Info, LoaderCircle, LockKeyhole, Mail, QrCode, ShieldCheck,
+} from 'lucide-react';
 import { api, enableSound } from './lib.js';
-import { Icon, Brand } from './icons.jsx';
+import logo from './assets/logo.webp';
+import './staff-login.css';
 
-// Demo installs show the demo logins under the form; a live install gets random passwords instead.
-const DEMO_HINTS = { ADMIN: 'Admin: admin@gmail.com / Admin@123', CHEF: 'Chef: chef@gmail.com / Chef@123', WAITER: 'Waiters: waiter1–6@gmail.com / Waiter@123' };
+// One sign-in for every team: the server's answer carries the role, and main.jsx opens that team's workspace.
+const PORTALS = [[ShieldCheck, 'Admin'], [ChefHat, 'Kitchen'], [ConciergeBell, 'Waiter']];
 
-/** Email + password login. `title` names the portal; `roles` are the roles allowed in it. */
-export function StaffLogin({ title, roles, onLogin }) {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+function Branch() {
+  return <svg className="signin-leaves" viewBox="0 0 245 140" fill="none" stroke="currentColor" aria-hidden="true">
+    <path d="M247 135 Q165 -20 7 61" />
+    {[[37,48,-5],[62,39,36],[88,34,60],[120,34,40],[152,43,60],[181,59,80],[210,84,78],[232,111,92],
+      [49,45,-40],[85,35,-47],[114,34,-55],[150,42,-30],[186,61,-12],[216,89,4]].map(([x,y,a]) =>
+      <path key={`${x}-${a}`} transform={`translate(${x} ${y}) rotate(${a})`} d="M0 0 Q-13 -13 -36 0 Q-16 9 0 0 M0 0 Q-11 -3 -30 0" />)}
+  </svg>;
+}
+
+export function StaffLogin({ onLogin }) {
   const [show, setShow] = useState(false);
-  const [error, setError] = useState('');
+  const [forgot, setForgot] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [shake, setShake] = useState(0);
-  const [info, setInfo] = useState({});
+  const [error, setError] = useState('');
+  const [caps, setCaps] = useState(false);
+  const [bad, setBad] = useState({}); // our own field messages instead of the browser's popup bubbles
+  const [cuisines, setCuisines] = useState([]);
 
-  useEffect(() => { api('/public/info').then(setInfo).catch(() => {}); }, []);
+  // The photo caption shows the restaurant's own cuisines (Admin → Settings tagline), nothing invented.
+  useEffect(() => {
+    api('/public/info').then((info) => setCuisines(String(info?.tagline || '').split('·').map((s) => s.trim()).filter(Boolean))).catch(() => {});
+  }, []);
 
-  async function submit(e) {
-    e.preventDefault();
+  async function submit(event) {
+    event.preventDefault();
     if (busy) return;
-    setError(''); setBusy(true);
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    const email = String(values.get('email') || '').trim();
+    const next = {};
+    if (!email) next.email = 'Enter your email address.';
+    else if (!/^\S+@\S+\.\S+$/.test(email)) next.email = 'That email doesn’t look right.';
+    if (!values.get('password')) next.password = 'Enter your password.';
+    setBad(next);
+    if (next.email || next.password) { form.elements[next.email ? 'email' : 'password'].focus(); return; }
+    setError('');
+    setForgot(false); // one message at a time, so the card never grows past the screen
+    setBusy(true);
     try {
-      const r = await api('/auth/login', { method: 'POST', body: { email: email.trim(), password } });
-      if (!roles.includes(r.user.role)) throw new Error(`${title} is not open to your account`);
-      enableSound();
-      onLogin(r);
+      const result = await api('/auth/login', {
+        method: 'POST', body: { email, password: values.get('password') },
+      });
+      onLogin(result, values.has('remember'));
+      if (window.AudioContext || window.webkitAudioContext) enableSound();
     } catch (err) {
-      setError(err.message);
-      setShake((n) => n + 1);
-      setPassword('');
-    } finally {
+      setError(err.message || 'Could not sign in. Please try again.');
       setBusy(false);
+      form.elements.password.value = '';
+      form.elements.password.focus();
     }
   }
 
-  const hints = ['ADMIN', ...roles.filter((r) => r === 'CHEF' || r === 'WAITER')].map((r) => DEMO_HINTS[r]);
-  return (
-    <div className="login-wrap">
-      <form key={shake} className={`code-card login-card ${shake ? 'shake' : ''}`} onSubmit={submit}>
-        <Brand name={info.restaurantName} tagline={info.tagline} />
-        <div className="code-title">
-          <h1>Sign in</h1>
-          <p>{title}</p>
-        </div>
-        <label className="login-field">
-          <span>Email</span>
-          <div className="login-input"><Icon name="user" size={18} />
-            <input type="email" autoComplete="username" autoFocus required placeholder="you@example.com"
-              value={email} onChange={(e) => { setEmail(e.target.value); setError(''); }} />
-          </div>
-        </label>
-        <label className="login-field">
-          <span>Password</span>
-          <div className="login-input"><Icon name="lock" size={18} />
-            <input type={show ? 'text' : 'password'} autoComplete="current-password" required placeholder="Password"
-              value={password} onChange={(e) => { setPassword(e.target.value); setError(''); }} />
-            <button type="button" className="login-eye" onClick={() => setShow((s) => !s)}>{show ? 'Hide' : 'Show'}</button>
-          </div>
-        </label>
-        {error ? <p className="error code-msg">{error}</p> : <p className="code-msg" />}
-        <button className="btn btn-primary btn-lg login-submit" type="submit" disabled={busy || !email || !password}>
-          {busy ? 'Signing in…' : 'Sign in'}
-        </button>
-        <p className="code-help">
-          {info.demo ? <>Demo logins:<br />{hints.map((h) => <span key={h}>{h}<br /></span>)}</> : <>Forgot your password? Ask your manager.</>}
-        </p>
-      </form>
+  const checkCaps = (event) => setCaps(Boolean(event.getModifierState?.('CapsLock')));
+  const invalid = error ? true : undefined;
+
+  return <main className="signin">
+    <div className="signin-brand">
+      <img className="signin-logo" src={logo} alt="Euphoria Fine Dine" width="1200" height="266" />
     </div>
-  );
+
+    <form className="signin-card" onSubmit={submit} noValidate
+      onInput={(e) => { if (error) setError(''); if (bad[e.target.name]) setBad({ ...bad, [e.target.name]: undefined }); }}
+      aria-labelledby="signin-title" aria-describedby="signin-sub" aria-busy={busy}>
+      <Branch />
+      <div className="signin-head">
+        <p className="signin-kicker">Staff portal</p>
+        <h1 id="signin-title">Welcome back</h1>
+        <p id="signin-sub" className="signin-sub">Sign in and we’ll open your workspace.</p>
+        <ul className="signin-portals" aria-label="One sign-in for every team">
+          {PORTALS.map(([Icon, name]) => <li key={name}><Icon aria-hidden="true" />{name}</li>)}
+        </ul>
+      </div>
+
+      <label className="signin-label" htmlFor="email">Email address</label>
+      <div className={`signin-field${error || bad.email ? ' bad' : ''}`}>
+        <Mail aria-hidden="true" />
+        <input id="email" name="email" type="email" inputMode="email" autoComplete="username" autoCapitalize="none"
+          spellCheck="false" placeholder="Enter your email" required aria-invalid={bad.email ? true : invalid}
+          aria-describedby={bad.email ? 'email-msg' : error ? 'signin-error' : undefined} />
+      </div>
+      {bad.email && <p id="email-msg" className="signin-fieldmsg"><CircleAlert aria-hidden="true" />{bad.email}</p>}
+
+      <div className="signin-label-row">
+        <label className="signin-label" htmlFor="password">Password</label>
+        <span className="signin-caps" role="status">{caps ? 'Caps Lock is on' : ''}</span>
+      </div>
+      <div className={`signin-field${error || bad.password ? ' bad' : ''}`}>
+        <LockKeyhole aria-hidden="true" />
+        <input id="password" name="password" type={show ? 'text' : 'password'} autoComplete="current-password"
+          placeholder="Enter your password" required aria-invalid={bad.password ? true : invalid}
+          aria-describedby={bad.password ? 'password-msg' : error ? 'signin-error' : undefined}
+          onKeyDown={checkCaps} onKeyUp={checkCaps} onBlur={() => setCaps(false)} />
+        <button type="button" className="signin-eye" aria-label={show ? 'Hide password' : 'Show password'}
+          aria-pressed={show} onClick={() => setShow(!show)}>
+          {show ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+        </button>
+      </div>
+      {bad.password && <p id="password-msg" className="signin-fieldmsg"><CircleAlert aria-hidden="true" />{bad.password}</p>}
+
+      <div className="signin-options">
+        <label className="signin-remember"><input type="checkbox" name="remember" />Remember me</label>
+        <button type="button" className="signin-link" aria-expanded={forgot} aria-controls="signin-forgot"
+          onClick={() => setForgot(!forgot)}>Forgot password?</button>
+      </div>
+      {forgot && <p id="signin-forgot" className="signin-note">
+        <Info aria-hidden="true" />Ask your restaurant manager to reset your password.
+      </p>}
+      {error && <p id="signin-error" className="signin-error" role="alert"><CircleAlert aria-hidden="true" />{error}</p>}
+
+      <button className="signin-submit" disabled={busy}>
+        {busy
+          ? <><LoaderCircle className="signin-spin" aria-hidden="true" />Signing in…</>
+          : <>Sign in<span className="signin-go"><ArrowRight aria-hidden="true" /></span></>}
+      </button>
+      <p className="signin-secure"><LockKeyhole aria-hidden="true" />Staff only · your session stays on this device</p>
+    </form>
+
+    {cuisines.length > 0 && <div className="signin-caption" aria-hidden="true">
+      <span>{cuisines[0]}</span>
+      <p>{cuisines.slice(1).join(' · ')}</p>
+    </div>}
+
+    <p className="signin-guest"><QrCode aria-hidden="true" />Guest? Scan the QR code on your table to see the menu.</p>
+  </main>;
 }

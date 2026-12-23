@@ -121,24 +121,35 @@ export function useSocket(auth, onEvent) {
   return connected;
 }
 
-/** Staff login stored per app (kds / waiter / admin). */
-export function useStaffAuth(app) {
-  const storageKey = `rms.auth.${app}`;
+const STAFF_KEY = 'rms.auth.staff';
+
+export function useStaffAuth() {
   const [auth, setAuth] = useState(() => {
     try {
-      return JSON.parse(localStorage.getItem(storageKey)) || null;
+      const saved = JSON.parse(sessionStorage.getItem(STAFF_KEY) || localStorage.getItem(STAFF_KEY));
+      return saved?.token && saved.user ? saved : null;
     } catch {
       return null;
     }
   });
-  const login = useCallback((a) => {
-    localStorage.setItem(storageKey, JSON.stringify(a));
-    setAuth(a);
-  }, [storageKey]);
   const logout = useCallback(() => {
-    localStorage.removeItem(storageKey);
+    sessionStorage.removeItem(STAFF_KEY);
+    localStorage.removeItem(STAFF_KEY);
     setAuth(null);
-  }, [storageKey]);
+  }, []);
+  useEffect(() => {
+    for (const app of ['admin', 'kds', 'waiter']) localStorage.removeItem('rms.auth.' + app);
+    function sync(event) {
+      if (event.key === STAFF_KEY && !sessionStorage.getItem(STAFF_KEY)) window.location.reload();
+    }
+    window.addEventListener('storage', sync);
+    return () => window.removeEventListener('storage', sync);
+  }, []);
+  const login = useCallback((result, remember) => {
+    const store = remember ? localStorage : sessionStorage;
+    store.setItem(STAFF_KEY, JSON.stringify(result));
+    setAuth(result);
+  }, []);
   return { auth, login, logout };
 }
 
@@ -168,7 +179,9 @@ export function clock(d) {
 }
 
 export function money(n, cur = '₹') {
-  return `${cur}${Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+  const v = Number(n || 0);
+  const paise = Math.round(Math.abs(v) * 100) % 100 !== 0;
+  return `${cur}${v.toLocaleString('en-IN', { minimumFractionDigits: paise ? 2 : 0, maximumFractionDigits: 2 })}`;
 }
 
 /** Time the order entered its current status. */

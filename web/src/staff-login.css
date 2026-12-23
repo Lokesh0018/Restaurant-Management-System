@@ -1,0 +1,240 @@
+/* ============================================================================
+   Staff sign-in: one page for Admin, Kitchen and Waiter
+   (ref/concepts/common-login.png, with the "Staff portal" label and team cue from shared-staff-login.png).
+
+   Fits the screen with no scrolling. The card's type scale (--fs) follows the viewport's width AND height,
+   and everything inside the card is sized in em, so the card shrinks on short screens:
+     desktop / laptop  logo top-left on the photo, card on the right       (1920×969 … 1024×600)
+     narrow (≤900px)   logo above the card, both centred                  (tablets and phones down to 360×560)
+     short (≤520px)    landscape phones: two columns, heading only        (down to 667×375)
+   ============================================================================ */
+body:has(.signin) { min-height: 0; background: #12170e; }
+
+.signin {
+  --fs: clamp(14px, min(1.2vw, 2.1vh), 19px);
+  --si-ink: #151910;
+  --si-forest: #0d3d1b;
+  position: relative; isolation: isolate; overflow: hidden;
+  min-height: 100vh; min-height: 100dvh;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 3vw;
+  padding: clamp(16px, 5.5vh, 72px) clamp(16px, 4.3vw, 88px);
+  color: var(--si-ink);
+  background: #12170e url('./assets/common-room.webp') center 30% / cover no-repeat;
+}
+/* darker at the top-left (logo) and along the bottom (guest note), clear over the room */
+.signin::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(70% 60% at 0% 0%, rgb(4 14 8 / .55), transparent 70%),
+    linear-gradient(0deg, rgb(4 10 6 / .5), transparent 28%);
+}
+
+/* ---------------------------------------------------------------- logo */
+.signin-brand { align-self: start; min-width: 0; }
+.signin-logo {
+  display: block; width: clamp(220px, min(34vw, 60vh), 620px); height: auto; max-width: 100%;
+  filter: drop-shadow(0 4px 18px rgb(0 0 0 / .45));
+  animation: signin-fade .7s ease both;
+}
+
+/* ---------------------------------------------------------------- card */
+.signin-card {
+  position: relative; z-index: 1; overflow: hidden;
+  width: clamp(380px, 36vw, 600px);
+  padding: 2.5em 2.6em 2.4em;
+  font-size: var(--fs); line-height: 1.4;
+  background: linear-gradient(118deg, #fff6e6, #fffaf2 58%, #fff2df);
+  border-radius: clamp(22px, 2.2vw, 40px);
+  box-shadow: 0 30px 80px rgb(10 6 2 / .42), inset 0 1px 0 rgb(255 255 255 / .7);
+  animation: signin-in .6s cubic-bezier(.2, .8, .2, 1) both;
+}
+/* a fine gold hairline inside the edge, like a printed menu card */
+.signin-card::after {
+  content: ''; position: absolute; inset: .55em; border: 1px solid rgb(184 134 46 / .32); border-radius: calc(clamp(22px, 2.2vw, 40px) - .4em); pointer-events: none;
+}
+/* the card's contents settle in one after another */
+.signin-card > :not(svg, .signin-leaves) { animation: signin-rise .5s cubic-bezier(.2, .8, .2, 1) both; }
+.signin-card > :nth-child(3) { animation-delay: 60ms; } .signin-card > :nth-child(4) { animation-delay: 100ms; }
+.signin-card > :nth-child(n+5) { animation-delay: 140ms; } .signin-card > :nth-last-child(-n+3) { animation-delay: 190ms; }
+.signin-leaves { position: absolute; top: 0; right: 0; width: 38%; color: #b07a2a; opacity: .85; pointer-events: none; }
+
+.signin-head { position: relative; margin-bottom: 1.3em; }
+.signin-kicker {
+  display: flex; align-items: center; gap: .8em; margin: 0 0 .55em;
+  font-size: .82em; font-weight: 700; letter-spacing: .3em; text-transform: uppercase; color: #9a4a12;
+  margin-bottom: .75em;
+}
+.signin-kicker::before { content: ''; flex: none; width: 2.6em; height: 3px; border-radius: 3px; background: #d9a016; }
+.signin-card h1 {
+  margin: 0; font-family: var(--font-display, Georgia, serif); font-size: 3em; font-weight: 600;
+  line-height: 1.02; letter-spacing: -.01em; color: #101d0e;
+}
+.signin-sub { margin: .45em 0 0; font-size: 1.02em; color: #4a5446; }
+.signin-portals { display: flex; flex-wrap: wrap; gap: .5em; margin: .9em 0 0; padding: 0; list-style: none; }
+.signin-portals li {
+  display: inline-flex; align-items: center; gap: .45em; padding: .3em .85em .3em .6em; border-radius: 999px;
+  font-size: .86em; font-weight: 600; color: #22502f; background: #e4ecd7;
+}
+.signin-portals svg { width: 1.15em; height: 1.15em; stroke-width: 1.9; }
+
+/* ---------------------------------------------------------------- fields */
+.signin .signin-label { display: block; margin: 0 0 .45em; font-size: 1em; font-weight: 600; color: #1d261a; }
+.signin-label-row { display: flex; align-items: baseline; justify-content: space-between; gap: 1em; margin: 0 0 .45em; }
+.signin-label-row .signin-label { margin: 0; }
+.signin-caps { font-size: .82em; font-weight: 600; color: #8a5300; }
+.signin-field {
+  display: flex; align-items: center; gap: .75em; height: 3.15em; min-height: 44px; margin: 0 0 1.15em; padding: 0 .9em;
+  color: #5b6158; background: #fffefb; border: 1px solid #948f7f; border-radius: .85em;
+  transition: border-color .15s, box-shadow .15s;
+}
+.signin-field:hover { border-color: #6f6b5d; }
+.signin-field:focus-within { border-color: #1f5b35; background: #fff; box-shadow: 0 0 0 4px rgb(217 160 22 / .22), 0 6px 16px rgb(31 91 53 / .08); color: #1f5b35; }
+.signin-field.bad { border-color: #b3341f; }
+.signin-field.bad:focus-within { box-shadow: 0 0 0 3px rgb(179 52 31 / .16); }
+.signin-field > svg { flex: none; width: 1.3em; height: 1.3em; stroke-width: 1.8; }
+.signin .signin-field input {
+  flex: 1; width: auto; min-width: 0; height: 100%; min-height: 0; margin: 0; padding: 0;
+  font: inherit; font-size: max(16px, 1em); color: var(--si-ink);
+  background: none; border: 0; border-radius: 0; outline: 0; box-shadow: none;
+}
+.signin .signin-field input::placeholder { color: #737a70; }
+.signin .signin-field input:-webkit-autofill { -webkit-box-shadow: 0 0 0 1000px #fffefb inset; }
+.signin-eye {
+  display: grid; place-items: center; flex: none; width: 44px; height: 44px; margin-right: -.6em; padding: 0;
+  color: #4a5446; background: none; border: 0; border-radius: 10px; cursor: pointer; transition: background .15s, color .15s;
+}
+.signin-eye:hover { color: var(--si-ink); background: rgb(28 40 32 / .06); }
+.signin-eye svg { width: 1.3em; height: 1.3em; stroke-width: 1.8; }
+
+/* ---------------------------------------------------------------- remember me / forgot / messages */
+.signin-options { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0 1em; }
+.signin .signin-remember {
+  display: inline-flex; align-items: center; gap: .6em; min-height: 44px;
+  font-size: 1em; font-weight: 500; color: #1d261a; cursor: pointer;
+}
+.signin-remember input { width: 1.25em; height: 1.25em; margin: 0; accent-color: #123e20; cursor: pointer; }
+.signin-link {
+  min-height: 44px; padding: 0; font: inherit; font-weight: 600; color: #15471f;
+  background: none; border: 0; cursor: pointer; text-underline-offset: .22em;
+}
+.signin-link:hover, .signin-link[aria-expanded='true'] { text-decoration: underline; }
+.signin-note, .signin-error {
+  display: flex; align-items: flex-start; gap: .55em; margin: .4em 0 0; padding: .6em .85em; border-radius: .75em;
+  font-size: .9em; line-height: 1.35; animation: signin-fade .25s ease both;
+}
+.signin-note { color: #22502f; background: #e6eedb; }
+.signin-error { font-weight: 500; color: #9c2a17; background: #fbe5dd; }
+.signin-note svg, .signin-error svg { flex: none; width: 1.2em; height: 1.2em; margin-top: .05em; }
+
+/* ---------------------------------------------------------------- sign in */
+.signin-submit {
+  display: flex; align-items: center; justify-content: center; gap: .6em; width: 100%;
+  height: 2.85em; min-height: 48px; margin-top: 1em; padding: 0 1em;
+  font: inherit; font-size: 1.15em; font-weight: 600; color: #fff;
+  position: relative; overflow: hidden;
+  background: linear-gradient(180deg, #17532a, var(--si-forest)); border: 0; border-radius: .7em; cursor: pointer;
+  box-shadow: 0 10px 24px rgb(13 61 27 / .28), inset 0 1px 0 rgb(255 255 255 / .14);
+  transition: background .2s, box-shadow .2s, transform .15s;
+}
+.signin-submit svg { width: 1.15em; height: 1.15em; stroke-width: 2.2; transition: transform .2s; }
+.signin-submit:hover:not(:disabled) { background: #185628; box-shadow: 0 12px 28px rgb(13 61 27 / .34); }
+.signin-submit:hover:not(:disabled) svg { transform: translateX(3px); }
+.signin-submit:active:not(:disabled) { transform: translateY(1px); }
+.signin-submit:disabled { cursor: progress; opacity: .88; }
+.signin-spin { animation: signin-spin .8s linear infinite; }
+/* a soft sheen crosses the button on hover */
+.signin-submit::before { content: ''; position: absolute; inset: 0 auto 0 -40%; width: 30%; background: linear-gradient(100deg, transparent, rgb(255 255 255 / .16), transparent); transform: skewX(-18deg); transition: left .6s ease; }
+.signin-submit:hover:not(:disabled)::before { left: 120%; }
+.signin-go { display: grid; place-items: center; width: 1.7em; height: 1.7em; border-radius: 50%; color: #2a1d05; background: #e2b33a; }
+.signin-go svg { width: 1em; height: 1em; }
+.signin-fieldmsg { display: flex; align-items: center; gap: .4em; margin: -.8em 0 .9em; font-size: .86em; font-weight: 600; color: #a2311b; animation: signin-fade .2s ease both; }
+.signin-fieldmsg svg { flex: none; width: 1.05em; height: 1.05em; }
+.signin-secure { display: flex; align-items: center; justify-content: center; gap: .45em; margin: 1em 0 0; font-size: .8em; color: #6b6f63; }
+.signin-secure svg { width: 1.05em; height: 1.05em; }
+/* restaurant caption on the photo (desktop) */
+.signin-caption { position: absolute; left: clamp(16px, 4.3vw, 88px); bottom: calc(clamp(14px, 4vh, 44px) + 3.8em); max-width: 40vw; padding: 1.2em 1.4em 1em 0; color: #f6efdf; text-shadow: 0 2px 14px rgb(0 0 0 / .55); animation: signin-fade .8s ease .3s both; }
+.signin-caption span { display: flex; align-items: center; gap: .7em; font-size: 12.5px; font-weight: 800; letter-spacing: .28em; text-transform: uppercase; color: #f3d277; text-shadow: 0 1px 2px rgb(0 0 0 / .9), 0 0 18px rgb(0 0 0 / .8); }
+.signin-caption span::before { content: ''; width: 2.4em; height: 2px; border-radius: 2px; background: currentColor; }
+.signin-caption p { margin: .3em 0 0; font-family: var(--font-display, Georgia, serif); font-size: clamp(26px, 2.4vw, 40px); font-weight: 600; line-height: 1.1; }
+@media (max-width: 1100px), (max-height: 700px) { .signin-caption { display: none; } }
+@media (max-height: 760px), (max-width: 900px) { .signin-secure { display: none; } }
+/* field messages take the place of the secondary lines on short screens, as the error message does */
+@media (max-height: 860px) and (max-width: 900px) { .signin-card:has(.signin-fieldmsg, .signin-error, .signin-note) .signin-portals { display: none; } }
+@media (max-height: 700px) { .signin-card:has(.signin-fieldmsg) .signin-sub { display: none; } }
+@media (max-height: 520px) and (min-width: 560px) { .signin-card:has(.signin-fieldmsg) .signin-head { display: none; } }
+
+.signin button:focus-visible, .signin-remember input:focus-visible { outline: 3px solid #d9a016; outline-offset: 2px; }
+
+/* ---------------------------------------------------------------- note for guests who land here */
+.signin-guest {
+  position: absolute; left: clamp(16px, 4.3vw, 88px); bottom: clamp(14px, 4vh, 44px);
+  display: inline-flex; align-items: center; gap: .6em; max-width: calc(100% - 32px); margin: 0; padding: .55em 1.05em;
+  font-size: clamp(13px, .95vw, 15px); font-weight: 500; color: #f4efe2;
+  background: rgb(8 18 11 / .62); border-radius: 999px; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .12);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  animation: signin-fade .7s ease .2s both;
+}
+.signin-guest svg { flex: none; width: 1.25em; height: 1.25em; color: #e8c35a; }
+
+@keyframes signin-in { from { opacity: 0; transform: translateY(14px) scale(.985); } }
+@keyframes signin-fade { from { opacity: 0; } }
+@keyframes signin-rise { from { opacity: 0; transform: translateY(8px); } }
+@keyframes signin-spin { to { transform: rotate(360deg); } }
+
+/* ---------------------------------------------------------------- short screens: drop the team chips first */
+@media (max-height: 620px) {
+  .signin-portals { display: none; }
+}
+
+/* ---------------------------------------------------------------- narrow: logo above the card */
+@media (max-width: 900px) {
+  .signin {
+    --fs: clamp(14px, min(3.9vw, 2.05vh), 17px);
+    grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: center; row-gap: clamp(12px, 3vh, 28px);
+    padding: clamp(14px, 3vh, 32px) 16px;
+    background-image: url('./assets/common-room-960.webp'); background-position: 22% top;
+  }
+  .signin::before { background: linear-gradient(180deg, rgb(4 14 8 / .55), rgb(4 14 8 / .22) 40%, rgb(4 10 6 / .6)); }
+  .signin-brand { align-self: auto; }
+  .signin-logo { width: clamp(200px, min(72vw, 38vh), 360px); }
+  .signin-card { width: min(100%, 480px); padding: 1.7em 1.4em 1.5em; border-radius: 24px; }
+  .signin-card h1 { font-size: 2.55em; }
+  .signin-guest { position: static; font-size: 13.5px; text-align: left; }
+}
+@media (max-width: 900px) and (max-height: 759px) {
+  .signin-guest { display: none; }
+}
+/* on small phones a message (wrong password, forgot password) takes the place of the secondary lines */
+@media (max-width: 900px) and (max-height: 700px) {
+  .signin-card:has(.signin-error, .signin-note) :is(.signin-sub, .signin-portals) { display: none; }
+}
+@media (max-width: 900px) and (max-height: 600px) {
+  .signin-card:has(.signin-error, .signin-note) .signin-kicker { display: none; }
+}
+
+/* ---------------------------------------------------------------- landscape phones: two columns, heading only */
+@media (max-height: 520px) and (min-width: 560px) {
+  .signin {
+    --fs: 14px;
+    grid-template-columns: minmax(0, 1fr) auto; justify-items: stretch; align-items: center; column-gap: 24px;
+    padding: 12px clamp(16px, 4vw, 40px);
+    background-image: url('./assets/common-room-960.webp');
+  }
+  .signin-brand { align-self: center; }
+  .signin-logo { width: clamp(180px, 30vw, 300px); }
+  .signin-card { width: clamp(320px, 56vw, 420px); padding: .95em 1.4em 1em; border-radius: 20px; }
+  .signin-kicker, .signin-sub, .signin-portals, .signin-guest, .signin-leaves { display: none; }
+  .signin-head { margin-bottom: .6em; }
+  .signin-card h1 { font-size: 1.9em; }
+  .signin .signin-label, .signin-label-row { margin-bottom: .35em; }
+  .signin-field { margin-bottom: .6em; }
+  .signin-submit { margin-top: .5em; }
+}
+/* very short (phone held sideways): a message takes the heading's place */
+@media (max-height: 420px) and (min-width: 560px) {
+  .signin-card:has(.signin-error, .signin-note) .signin-head { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .signin *, .signin *::before, .signin *::after { animation: none !important; transition: none !important; }
+}
