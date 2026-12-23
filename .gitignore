@@ -4,3 +4,6 @@ server/.data/
 .env
 rms-deploy.tgz
 euphoria-demo-access.md
+
+# Android build of the mobile app (built from mobile/, too large for git)
+*.apk
