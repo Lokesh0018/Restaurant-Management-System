@@ -2,11 +2,11 @@
 // top dishes and the tables that need someone. Live numbers come from /admin/overview (pushed over the
 // socket); trends from /admin/reports; dish photos from /admin/menu.
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { api, money, menuImageUrl, minutesSince } from '../lib.js';
+import { api, money, menuImageUrl, minutesSince, clock } from '../lib.js';
 import { Brand } from '../icons.jsx';
 import {
-  Icon, AreaChart, ColumnChart, Lollipop, Gauge, Legend, Empty, TableView,
-  fillDays, fillHours, ymd, daysAgo, shortDay, longDay, tickMoney, compactMoney, hourLabel, initials, plural, pad2,
+  Icon, AreaChart, ColumnChart, Lollipop, Gauge, Legend, Empty, TableView, StatTile, Delta, change,
+  fillDays, fillHours, ymd, daysAgo, shortDay, longDay, tickMoney, hourLabel, initials, plural, pad2,
 } from './AdminCharts.jsx';
 import { downloadExcel } from './AdminExtras.jsx';
 
@@ -74,6 +74,7 @@ export function OverviewTab({ data, token, push, cur, now, onTab, onOpenTable, u
   const [revView, setRevView] = useState('week');
   const [ordView, setOrdView] = useState('today');
   const [billDays, setBillDays] = useState(7);
+  const [updated, setUpdated] = useState(null);
   const today = ymd(new Date());
   const m = useCallback((n) => money(n, cur), [cur]);
 
@@ -85,6 +86,7 @@ export function OverviewTab({ data, token, push, cur, now, onTab, onOpenTable, u
         api(`/admin/reports?from=${daysAgo(TREND_DAYS - 1)}&to=${today}`, { token }),
       ]);
       setRep({ today: t, trend: w });
+      setUpdated(new Date());
     } catch (e) {
       push(e.message, 'error');
     } finally {
@@ -125,6 +127,13 @@ export function OverviewTab({ data, token, push, cur, now, onTab, onOpenTable, u
   const bills = t ? Number(t.summary.bills) : 0;
   const ordRows = ordView === 'today' ? hours : hours15;
   const ordPeak = ordRows.reduce((b, h) => (h.orders > (b?.orders ?? 0) ? h : b), null);
+  const sum = (a) => a.reduce((x, d) => x + d.revenue, 0);
+  const lastFull = sum(days.slice(-8, -1)); // the 7 finished days before today
+  const prevFull = sum(days.slice(-15, -8));
+  const rangeBills = billRows.reduce((x, d) => x + d.bills, 0);
+  const rangeAvg = rangeBills ? sum(billRows) / rangeBills : 0;
+  const prep = Number(data.today.avg_prep_min);
+  const prep14 = rep ? Number(rep.trend.kitchen.avg_prep_min) : null;
 
   const first = userName ? userName.split(' ')[0] : '';
   return (
@@ -142,9 +151,25 @@ export function OverviewTab({ data, token, push, cur, now, onTab, onOpenTable, u
           <Brand className="dash-hero-logo" />
         </section>
 
+        <div className="adm-kpis dash-kpis">
+          <StatTile icon="wallet" label="Revenue today" value={m(revenue)} loading={!rep}
+            sub={yesterday ? `Yesterday ${m(yesterday.revenue)}` : null} spark={days.length > 2 ? days.slice(-8).map((d) => d.revenue) : null} />
+          <StatTile icon="concierge" label="Orders today" value={orders} loading={!rep}
+            sub={t && `${plural(t.summary.items_sold, 'dish', 'dishes')} served${Number(t.summary.cancelled) ? ` · ${t.summary.cancelled} cancelled` : ''}`}
+            spark={hours.length ? hours.filter((h) => h.hour <= Math.max(nowHour, 12)).map((h) => h.orders) : null} />
+          <StatTile icon="receipt" label="Average bill" value={avgBill ? m(Math.round(avgBill)) : '–'} loading={!rep}
+            sub={bills ? `${plural(bills, 'bill')} paid today` : 'No bills paid yet today'} />
+          <StatTile icon="chef" label="Avg prep time" value={prep > 0 ? `${Math.round(prep)} min` : '–'} loading={!rep}
+            delta={prep > 0 && prep14 > 0 && <Delta value={prep - prep14} unit="min" goodWhenUp={false} vs={`vs. ${TREND_DAYS}-day average`} />}
+            sub={prep > 0 ? null : 'Nothing cooked yet today'} />
+        </div>
+
         <div className="dash-sec-head">
-          <h2>Today at a glance</h2>
+          <h2>Trends <small>{updated ? `Updated ${clock(updated)}` : 'Loading…'}</small></h2>
           <div className="dash-sec-tools">
+            <button type="button" className="dash-icon-btn" onClick={load} disabled={busy} aria-label="Refresh the numbers" title="Refresh">
+              <Icon name="refresh" size={18} className={busy ? 'spin' : ''} />
+            </button>
             <div className="dash-toggle" role="group" aria-label="Chart layout">
               <button type="button" aria-pressed={layout === 'grid'} onClick={() => setLayout('grid')} title="Two per row"><Icon name="grid" size={19} /><span className="sr-only">Two per row</span></button>
               <button type="button" aria-pressed={layout === 'rows'} onClick={() => setLayout('rows')} title="One per row"><Icon name="rows" size={19} /><span className="sr-only">One per row</span></button>
@@ -156,11 +181,13 @@ export function OverviewTab({ data, token, push, cur, now, onTab, onOpenTable, u
         <div className={`dash-charts ${layout}`}>
           <ChartCard title="Revenue" icon="wallet"
             select={<PillSelect label="Revenue range" value={revView} onChange={setRevView} options={[['week', 'This week'], ['hours', 'Today by hour']]} />}
-            figure={{ value: compactMoney(cur)(revenue), unit: 'today', note: yesterday ? `Yesterday ${m(yesterday.revenue)}` : null }}>
+            figure={revView === 'week'
+              ? { value: m(Math.round(lastFull)), unit: 'last 7 full days', note: <Delta value={change(lastFull, prevFull)} vs="vs. the 7 before" /> }
+              : { value: m(Math.round(hours.reduce((x, h) => x + h.sales, 0))), unit: 'food served today', note: 'Counted when the order is served' }}>
             {!rep ? <div className="skel skel-chart" /> : revView === 'week' ? (
               <>
                 <Legend items={[{ key: 'w', label: 'This week', kind: 'line', color: 'var(--viz-1)' }, { key: 'p', label: 'Previous week', kind: 'dash', color: 'var(--viz-prev)' }]} />
-                <AreaChart height={210} name="Revenue per day, this week against the week before" fmt={m} prevName="Previous week" partialLast labelMax={false}
+                <AreaChart height={210} name="Revenue per day, this week against the week before" fmt={m} prevName="Previous week" partialLast
                   tickFmt={tickMoney(cur, Math.max(...week.map((d) => d.revenue), ...before.map((d) => d.revenue)))}
                   rows={week.map((d, i) => ({
                     key: d.day, label: i === week.length - 1 ? 'Today' : shortDay(d.day), value: d.revenue,
@@ -183,7 +210,8 @@ export function OverviewTab({ data, token, push, cur, now, onTab, onOpenTable, u
 
           <ChartCard title="Orders by hour" icon="concierge"
             select={<PillSelect label="Orders range" value={ordView} onChange={setOrdView} options={[['today', 'Today'], ['15', `Last ${TREND_DAYS} days`]]} />}
-            figure={{ value: orders, unit: orders === 1 ? 'order' : 'orders', note: t ? `${plural(t.summary.items_sold, 'dish', 'dishes')} served` : null }}>
+            figure={ordPeak ? { value: hourLabel(ordPeak.hour, true), unit: 'busiest hour', note: `${plural(ordPeak.orders, 'order')}${ordView === 'today' ? ' today' : ` in ${TREND_DAYS} days`}` }
+              : { value: '–', unit: 'busiest hour', note: 'No orders yet' }}>
             {!rep ? <div className="skel skel-chart" /> : (
               <>
                 <ColumnChart height={206}
@@ -198,7 +226,7 @@ export function OverviewTab({ data, token, push, cur, now, onTab, onOpenTable, u
 
           <ChartCard title="Average bill" icon="receipt"
             select={<PillSelect label="Average bill range" value={String(billDays)} onChange={(v) => setBillDays(Number(v))} options={[['7', 'Last 7 days'], ['14', 'Last 14 days']]} />}
-            figure={{ value: avgBill ? compactMoney(cur)(avgBill) : '–', unit: 'today', note: plural(bills, 'bill') + ' paid' }}>
+            figure={{ value: rangeAvg ? m(Math.round(rangeAvg)) : '–', unit: `${billDays}-day average`, note: `${plural(rangeBills, 'bill')} paid` }}>
             {!rep ? <div className="skel skel-chart" /> : (
               <>
                 <Lollipop height={206} tickFmt={tickMoney(cur, Math.max(...billRows.map((d) => (d.bills ? d.revenue / d.bills : 0))))} highlight={today}

@@ -1396,3 +1396,29 @@
   .admin .adm-topbar { position: static; height: 64px; }
 }
 @media (prefers-reduced-motion: reduce) { .admin .adm-more-sheet { animation: none; } }
+
+/* ---- overview: exact headline figures, refresh, insight figures */
+.admin .dash-kpis { margin: 0 0 4px; }
+.admin .dash-kpis .adm-kpi-value { font-family: var(--font-num); font-size: clamp(28px, 2.3vw, 36px); font-weight: 800; letter-spacing: -.02em; }
+.admin .dash-kpis .adm-kpi:first-child { color: var(--on-dark); background: linear-gradient(150deg, #24432f, var(--dark)); box-shadow: 0 14px 30px rgb(16 48 28 / .22); }
+.admin .dash-kpis .adm-kpi:first-child .adm-kpi-label, .admin .dash-kpis .adm-kpi:first-child .adm-kpi-sub { color: var(--on-dark-2); }
+.admin .dash-kpis .adm-kpi:first-child .adm-kpi-value { color: #fff; }
+.admin .dash-kpis .adm-kpi:first-child .adm-kpi-head > .ico { color: var(--leaf-ink); background: var(--leaf); }
+.admin .dash-kpis .adm-kpi:first-child .spark-line { stroke: var(--leaf); }
+.admin .dash-kpis .adm-kpi:first-child .spark stop { stop-color: var(--leaf) !important; }
+.admin .dash-icon-btn { display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%; color: var(--ink-2); background: var(--card); box-shadow: var(--card-shadow); cursor: pointer; transition: color .15s; }
+.admin .dash-icon-btn:hover:not(:disabled) { color: var(--forest); }
+.admin .dash-icon-btn:focus-visible { outline: 2px solid var(--forest); outline-offset: 2px; }
+.admin .dash-icon-btn .spin { animation: spin 1s linear infinite; }
+.admin .dash-fig b { font-size: clamp(24px, 2vw, 32px); white-space: nowrap; }
+.admin .dash-fig .delta { margin-top: 0; font-size: 13px; }
+@media (max-width: 1100px) { .admin .dash-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (prefers-reduced-motion: reduce) { .admin .dash-icon-btn .spin { animation: none; } }
+.admin .dash-kpis .adm-kpi-body { flex-direction: column; align-items: stretch; gap: 6px; }
+.admin .dash-kpis .adm-kpi-value { overflow: visible; white-space: nowrap; text-overflow: clip; }
+.admin .dash-kpis .adm-kpi .spark { width: 100%; max-width: none; margin-top: auto; }
+.admin .dash-kpis .adm-kpi { display: flex; flex-direction: column; }
+.admin .dash-kpis .adm-kpi-body { flex: 1; }
+@media (max-width: 600px) { .admin .dash-kpis .adm-kpi .spark { display: none; } }
+.admin .dash-kpis .adm-kpi-label { white-space: normal; line-height: 1.25; }
+.admin .dash-kpis .adm-kpi-head > .ico { padding: 8px; }
