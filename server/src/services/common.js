@@ -62,10 +62,9 @@ export async function orderById(id, q = db) {
 const SESSION_SELECT = `
   SELECT ts.id, ts.table_id, ts.status, ts.waiter_id, ts.opened_at, ts.activated_at, ts.bill_requested_at,
          ts.paid_at, ts.closed_at, ts.closed_by, ts.upi_claimed_at,
-         t.table_no, t.section_id, s.name AS section_name, w.name AS waiter_name
+         t.table_no, w.name AS waiter_name
   FROM table_sessions ts
   JOIN restaurant_tables t ON t.id = ts.table_id
-  LEFT JOIN sections s ON s.id = t.section_id
   LEFT JOIN staff w ON w.id = ts.waiter_id`;
 
 export async function sessionsWhere(where, params, q = db) {
@@ -95,9 +94,9 @@ export async function openSessionForTable(tableNo, q = db) {
   return (await sessionsWhere('t.table_no = $1 AND ts.closed_at IS NULL', [tableNo], q))[0] || null;
 }
 
-/** Tell every screen that cares about this table to refresh. */
+/** Tell every screen that cares about this table to refresh. A table nobody has accepted yet goes to every waiter. */
 export function broadcastTable(tableNo, waiterId, event = 'table.changed', extra = {}) {
-  emit(event, { tableNo, ...extra }, ['kitchen', 'admin', `table:${tableNo}`, waiterId && `waiter:${waiterId}`]);
+  emit(event, { tableNo, ...extra }, ['kitchen', 'admin', `table:${tableNo}`, waiterId ? `waiter:${waiterId}` : 'waiters']);
 }
 
 export function round2(n) {

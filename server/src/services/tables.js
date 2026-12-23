@@ -6,10 +6,8 @@ import { runningOffers, bestDiscount } from './offers.js';
 
 function assertOwner(session, user) {
   if (user.role === 'MANAGER' || user.role === 'ADMIN') return;
-  if (session.waiter_id !== user.id) throw new HttpError(403, `Table ${session.table_no} is assigned to another waiter`);
-  // any action by the assigned waiter counts as acknowledging the table
-  db.query('UPDATE waiter_assignments SET acknowledged_at = now() WHERE table_session_id = $1 AND waiter_id = $2 AND acknowledged_at IS NULL',
-    [session.id, user.id]).catch(() => {});
+  if (!session.waiter_id) throw new HttpError(403, `Accept Table ${session.table_no} first`);
+  if (session.waiter_id !== user.id) throw new HttpError(403, `Table ${session.table_no} is served by ${session.waiter_name || 'another waiter'}`);
 }
 
 /** Customer taps "Request bill" on the QR page. */
@@ -21,7 +19,7 @@ export async function requestBill(tableNo) {
     throw new HttpError(409, 'Nothing to bill yet');
   }
   await db.query(`UPDATE table_sessions SET status = 'BILL_REQUESTED', bill_requested_at = now() WHERE id = $1`, [s.id]);
-  emit('table.bill_requested', { tableNo }, ['admin', s.waiter_id && `waiter:${s.waiter_id}`]);
+  emit('table.bill_requested', { tableNo }, ['admin', s.waiter_id ? `waiter:${s.waiter_id}` : 'waiters']);
   broadcastTable(tableNo, s.waiter_id);
   return sessionById(s.id);
 }

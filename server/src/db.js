@@ -98,6 +98,12 @@ export async function initDb() {
     await pool.query("ALTER TABLE settings ADD COLUMN tagline varchar(150) DEFAULT 'Multicuisine Restaurant · Indian · Chinese · Tandoori · Biryani' AFTER currency");
     await pool.query("UPDATE settings SET tagline = 'Multicuisine Restaurant · Indian · Chinese · Tandoori · Biryani' WHERE id = 1");
   }
+  // databases made before waiters accepted tables themselves: allow the 'claim' assignment reason
+  const { rows: reasonCol } = await db.query(
+    "SELECT COLUMN_TYPE AS t FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'waiter_assignments' AND column_name = 'reason'");
+  if (reasonCol[0] && !String(reasonCol[0].t).includes("'claim'")) {
+    await pool.query("ALTER TABLE waiter_assignments MODIFY reason enum('claim','auto','manual','reassign_timeout','reassign_clockout','clock_in') NOT NULL");
+  }
   console.log(`[db] connected (mysql ${url.hostname}:${base.port}/${database})`);
 }
 

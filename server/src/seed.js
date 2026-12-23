@@ -5,18 +5,18 @@ import { config } from './config.js';
 import { db } from './db.js';
 import { syncDemoMenu } from './demo-menu.js';
 
-// name, role, login email, demo password, sections owned, older name (PIN-login databases).
-// Two waiters per section so the round robin has someone to rotate between.
+// name, role, login email, demo password, older name (PIN-login databases).
+// Any waiter on shift can accept a new table, so the waiters are all alike.
 // The Admin account can open every portal: Admin, Kitchen and Waiter.
 export const DEMO_STAFF = [
-  ['Admin', 'ADMIN', 'admin@gmail.com', 'Admin@123', [], 'Manager'],
-  ['Chef', 'CHEF', 'chef@gmail.com', 'Chef@123', [], 'Chef'],
-  ['Waiter W1', 'WAITER', 'waiter1@gmail.com', 'Waiter@123', ['A'], 'Waiter W1'],
-  ['Waiter W2', 'WAITER', 'waiter2@gmail.com', 'Waiter@123', ['B'], 'Waiter W2'],
-  ['Waiter W3', 'WAITER', 'waiter3@gmail.com', 'Waiter@123', ['C'], 'Waiter W3'],
-  ['Waiter W4', 'WAITER', 'waiter4@gmail.com', 'Waiter@123', ['A'], 'Waiter W4'],
-  ['Waiter W5', 'WAITER', 'waiter5@gmail.com', 'Waiter@123', ['B'], 'Waiter W5'],
-  ['Waiter W6', 'WAITER', 'waiter6@gmail.com', 'Waiter@123', ['C'], 'Waiter W6'],
+  ['Admin', 'ADMIN', 'admin@gmail.com', 'Admin@123', 'Manager'],
+  ['Chef', 'CHEF', 'chef@gmail.com', 'Chef@123', 'Chef'],
+  ['Waiter W1', 'WAITER', 'waiter1@gmail.com', 'Waiter@123', 'Waiter W1'],
+  ['Waiter W2', 'WAITER', 'waiter2@gmail.com', 'Waiter@123', 'Waiter W2'],
+  ['Waiter W3', 'WAITER', 'waiter3@gmail.com', 'Waiter@123', 'Waiter W3'],
+  ['Waiter W4', 'WAITER', 'waiter4@gmail.com', 'Waiter@123', 'Waiter W4'],
+  ['Waiter W5', 'WAITER', 'waiter5@gmail.com', 'Waiter@123', 'Waiter W5'],
+  ['Waiter W6', 'WAITER', 'waiter6@gmail.com', 'Waiter@123', 'Waiter W6'],
 ];
 
 export const MIN_PASSWORD = 8;
@@ -36,7 +36,7 @@ export const hashPassword = (pw) => bcrypt.hashSync(String(pw), 10);
 export async function syncDemoStaff() {
   let added = 0;
   const printed = [];
-  for (const [name, role, email, demoPassword, sections, oldName] of DEMO_STAFF) {
+  for (const [name, role, email, demoPassword, oldName] of DEMO_STAFF) {
     if (await db.one('SELECT 1 FROM staff WHERE email = $1', [email])) continue;
     const password = config.demoMode ? demoPassword : randomPassword();
     if (!config.demoMode) printed.push(`  ${email.padEnd(22)} ${password}`);
@@ -45,11 +45,8 @@ export async function syncDemoStaff() {
       await db.query('UPDATE staff SET name = $2, role = $3, email = $4, password_hash = $5 WHERE id = $1',
         [old.id, name, role, email, hashPassword(password)]);
     } else {
-      const { insertId } = await db.query('INSERT INTO staff(name, role, email, password_hash) VALUES ($1,$2,$3,$4)',
+      await db.query('INSERT INTO staff(name, role, email, password_hash) VALUES ($1,$2,$3,$4)',
         [name, role, email, hashPassword(password)]);
-      for (const sec of sections) {
-        await db.query('INSERT INTO section_owners(section_id, staff_id) SELECT id, $2 FROM sections WHERE name=$1', [sec, insertId]);
-      }
     }
     added++;
   }

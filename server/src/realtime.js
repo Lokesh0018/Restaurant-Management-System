@@ -41,7 +41,7 @@ export async function initRealtime(httpServer) {
     const { user, tableNo } = socket.data;
     if (user) {
       if (ROLES.kitchen.includes(user.role)) socket.join('kitchen');
-      if (user.role === 'WAITER') socket.join(`waiter:${user.id}`);
+      if (user.role === 'WAITER') socket.join([`waiter:${user.id}`, 'waiters']);
       if (ROLES.manager.includes(user.role)) socket.join('admin');
     } else {
       socket.join([`table:${tableNo}`, 'customers']);

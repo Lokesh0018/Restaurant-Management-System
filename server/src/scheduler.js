@@ -1,4 +1,4 @@
-// Delayed jobs for SLA alerts and the 60 s waiter-acknowledge timeout.
+// Delayed jobs for SLA alerts.
 // With REDIS_URL: BullMQ delayed jobs (survive restarts, work across instances).
 // Without: in-process timers, re-armed from the database on start-up (see services/timers.js).
 import { config } from './config.js';
