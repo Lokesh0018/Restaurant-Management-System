@@ -3,6 +3,7 @@ import { api, useInfo, useSocket, useToasts, useNow, clock, money, chime } from 
 import { Toasts, SoundButton, StatusPill, TablePill, ConfirmDialog, UserMenu } from '../components.jsx';
 import { BillView } from './Customer.jsx';
 import { Icon, Brand, TableIcon } from '../icons.jsx';
+import '../staff-theme.css'; // logo theme for the kitchen and waiter pages (after bento.css and kitchen.css)
 
 const pad2 = (n) => String(n).padStart(2, '0');
 const ENDED = ['SERVED', 'REJECTED', 'CANCELLED'];
