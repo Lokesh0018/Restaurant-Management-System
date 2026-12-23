@@ -3,10 +3,12 @@
 // socket); trends from /admin/reports; dish photos from /admin/menu.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, money, menuImageUrl, minutesSince } from '../lib.js';
+import { Brand } from '../icons.jsx';
 import {
-  Icon, PageHead, Panel, StatTile, AreaChart, Donut, PartList, Legend, Delta, Empty, TableView,
-  change, fillDays, fillHours, ymd, daysAgo, shortDay, longDay, tickMoney, plural, pad2,
+  Icon, AreaChart, ColumnChart, Lollipop, Gauge, Legend, Empty, TableView,
+  fillDays, fillHours, ymd, daysAgo, shortDay, longDay, tickMoney, compactMoney, hourLabel, initials, plural, pad2,
 } from './AdminCharts.jsx';
+import { downloadExcel } from './AdminExtras.jsx';
 
 /**
  * Table states, in the order the floor lists them. The three busy colours are the validated set
@@ -68,6 +70,10 @@ export function OverviewTab({ data, token, push, cur, now, onTab, onOpenTable, u
   const [rep, setRep] = useState(null); // { today, trend }
   const [menu, setMenu] = useState([]);
   const [busy, setBusy] = useState(false);
+  const [layout, setLayout] = useState('grid'); // chart cards in a 2 × 2 grid, or one per row
+  const [revView, setRevView] = useState('week');
+  const [ordView, setOrdView] = useState('today');
+  const [billDays, setBillDays] = useState(7);
   const today = ymd(new Date());
   const m = useCallback((n) => money(n, cur), [cur]);
 
@@ -105,129 +111,265 @@ export function OverviewTab({ data, token, push, cur, now, onTab, onOpenTable, u
   const t = rep?.today;
   const days = useMemo(() => fillDays(rep?.trend), [rep]);
   const hours = useMemo(() => fillHours(t), [t]);
-  const sum = (a) => a.reduce((s, d) => s + d.revenue, 0);
+  const hours15 = useMemo(() => fillHours(rep?.trend), [rep]);
   const week = days.slice(-7);
   const before = days.slice(-14, -7);
-  const lastFull = sum(days.slice(-8, -1));
-  const prevFull = sum(days.slice(-15, -8));
   const yesterday = days.length > 1 ? days[days.length - 2] : null;
   const nowHour = new Date().getHours();
-  const prep = Number(data.today.avg_prep_min);
-  const prep14 = rep ? Number(rep.trend.kitchen.avg_prep_min) : null;
   const byId = useMemo(() => new Map(menu.map((i) => [i.id, i])), [menu]);
   const todayBest = t ? t.dishes.filter((d) => d.qty > 0) : [];
   const best = (todayBest.length ? todayBest : rep ? rep.trend.dishes.filter((d) => d.qty > 0) : []).slice(0, 4);
   const bestWhen = todayBest.length ? 'today' : `in the last ${TREND_DAYS} days`;
-  const donutParts = [
-    { key: 'dining', label: 'Dining', sub: floor.counts.OPENED ? `${floor.counts.OPENED} just opened` : null, value: floor.counts.ACTIVE + floor.counts.OPENED, color: '#1d7744' },
-    { key: 'bill', label: 'Bill requested', value: floor.counts.BILL_REQUESTED, color: '#e0914a' },
-    ...(floor.counts.PAID ? [{ key: 'paid', label: 'Paid, to clear', value: floor.counts.PAID, color: '#4f7fbf' }] : []),
-    { key: 'free', label: 'Available', value: floor.counts.INACTIVE, color: '#d9d3c3' },
-  ];
+  const billRows = days.slice(-billDays);
+  const avgBill = t ? Number(t.summary.avg_bill) : 0;
+  const bills = t ? Number(t.summary.bills) : 0;
+  const ordRows = ordView === 'today' ? hours : hours15;
+  const ordPeak = ordRows.reduce((b, h) => (h.orders > (b?.orders ?? 0) ? h : b), null);
 
+  const first = userName ? userName.split(' ')[0] : '';
   return (
-    <div className={`adm-overview ${busy && rep ? 'refreshing' : ''}`}>
-      <section className="adm-hero" aria-labelledby="adm-hero-title">
-        <div className="adm-hero-txt">
-          <h1 id="adm-hero-title">{greeting(now)}{userName ? `, ${userName.split(' ')[0]}` : ''}</h1>
-          <p>
-            {attention.length
-              ? `${plural(attention.length, 'table needs', 'tables need')} you right now · ${floor.inUse} of ${floor.total} tables in use.`
-              : floor.inUse ? `Service is running smoothly · ${floor.inUse} of ${floor.total} tables in use.` : 'The floor is quiet. Every table is free.'}
-          </p>
-        </div>
-        <div className="adm-hero-actions">
-          <button type="button" className="btn adm-hero-ghost" onClick={() => onTab('floor')}><Icon name="grid" size={19} />Floor plan</button>
-          <button type="button" className="btn adm-hero-cta" onClick={() => onTab('reports')}><Icon name="chart" size={19} />View reports</button>
-        </div>
-      </section>
-
-      <div className="adm-kpis">
-        <StatTile icon="wallet" label="Revenue today" value={m(revenue)} loading={!rep}
-          sub={yesterday ? `Yesterday ${m(yesterday.revenue)}` : null} spark={days.length > 2 ? days.map((d) => d.revenue) : null} />
-        <StatTile icon="concierge" label="Orders today" value={orders} loading={!rep}
-          sub={t && `${plural(t.summary.items_sold, 'dish', 'dishes')} served`} spark={hours.filter((h) => h.hour <= Math.max(nowHour, 12)).map((h) => h.orders)} />
-        <StatTile icon="tables" label="Tables in use" value={<>{floor.inUse}<small>/{floor.total}</small></>}
-          meter={floor.total ? floor.inUse / floor.total : 0}
-          sub={floor.counts.BILL_REQUESTED ? `${plural(floor.counts.BILL_REQUESTED, 'table')} waiting for the bill` : `${floor.total - floor.inUse} free`} />
-        <StatTile icon="chef" label="Avg prep" value={prep ? `${Math.round(prep)} min` : '–'} loading={!rep}
-          delta={prep > 0 && prep14 > 0 && <Delta value={prep - prep14} unit="min" goodWhenUp={false} vs="vs. 15-day average" />}
-          sub={prep > 0 ? null : 'Nothing cooked yet today'} />
-      </div>
-
-      <div className="adm-ov-grid">
-        <Panel className="ov-trend" title="Revenue trend" sub="Daily revenue for the last 7 days. Today is still filling up."
-          tools={rep && (
-            <div className="adm-trend-fig">
-              <Legend items={[{ key: 'w', label: 'This week', kind: 'line', color: 'var(--viz-1)' }, { key: 'p', label: 'Previous week', kind: 'dash', color: 'var(--viz-prev)' }]} />
-              <span className="adm-trend-sum"><b>{m(Math.round(lastFull))}</b> last 7 full days <Delta value={change(lastFull, prevFull)} vs="vs. week before" /></span>
-            </div>
-          )}>
-          {!rep ? <div className="skel skel-chart" /> : (
-            <>
-              <AreaChart height={330} name="Revenue per day, this week against the week before" fmt={m} prevName="Previous week" partialLast
-                tickFmt={tickMoney(cur, Math.max(...week.map((d) => d.revenue), ...before.map((d) => d.revenue)))}
-                rows={week.map((d, i) => ({
-                  key: d.day, label: i === week.length - 1 ? 'Today' : shortDay(d.day), value: d.revenue,
-                  title: i === week.length - 1 ? 'Today, so far' : longDay(d.day), extra: plural(d.bills, 'paid bill'),
-                  prev: before[i]?.revenue ?? 0, prevTitle: before[i] ? shortDay(before[i].day) : '',
-                }))} />
-              <TableView caption="Revenue per day, this week and the week before" cols={[{ label: 'Date' }, { label: 'Revenue', num: true }, { label: 'Same day last week', num: true }]}
-                rows={week.map((d, i) => [longDay(d.day), m(d.revenue), before[i] ? m(before[i].revenue) : '–']).reverse()} />
-            </>
-          )}
-        </Panel>
-
-        <Panel className="ov-status" title="Table status" sub="Current table occupancy."
-          tools={<button type="button" className="btn btn-sm adm-outline" onClick={() => onTab('floor')}>Open floor<Icon name="arrow" size={16} /></button>}>
-          <div className="viz-split">
-            <Donut parts={donutParts} label="Tables by status" fmt={(n) => plural(n, 'table')} center={{ value: floor.inUse, caption: 'In use' }} />
-            <PartList parts={donutParts} />
+    <div className={`adm-overview dash-wrap ${busy && rep ? 'refreshing' : ''}`}>
+      <div className="dash-main">
+        <section className="adm-hero dash-hero" aria-labelledby="adm-hero-title">
+          <div className="adm-hero-txt">
+            <h1 id="adm-hero-title">{greeting(now)}{first ? `, ${first}` : ''}</h1>
+            <p>
+              {attention.length
+                ? `${plural(attention.length, 'table needs', 'tables need')} you right now · ${floor.inUse} of ${floor.total} tables in use.`
+                : floor.inUse ? `Service is running smoothly · ${floor.inUse} of ${floor.total} tables in use.` : 'The floor is quiet. Every table is free.'}
+            </p>
           </div>
-          <p className="adm-status-foot">{floor.inUse} of {floor.total} tables in use ({floor.total ? Math.round((floor.inUse / floor.total) * 100) : 0}%).</p>
-        </Panel>
+          <Brand className="dash-hero-logo" />
+        </section>
 
-        <Panel className="ov-dishes" title="Top dishes" sub={`Best-selling dishes ${bestWhen}.`}
-          tools={<button type="button" className="link adm-more" onClick={() => onTab('menu')}>View full menu<Icon name="arrow" size={17} /></button>}>
-          {!rep ? <div className="skel skel-list" /> : !best.length ? <Empty icon="utensils" text="Nothing served yet. The best sellers show here once orders are served." /> : (
-            <ul className="adm-top-dishes">
+        <div className="dash-sec-head">
+          <h2>Today at a glance</h2>
+          <div className="dash-sec-tools">
+            <div className="dash-toggle" role="group" aria-label="Chart layout">
+              <button type="button" aria-pressed={layout === 'grid'} onClick={() => setLayout('grid')} title="Two per row"><Icon name="grid" size={19} /><span className="sr-only">Two per row</span></button>
+              <button type="button" aria-pressed={layout === 'rows'} onClick={() => setLayout('rows')} title="One per row"><Icon name="rows" size={19} /><span className="sr-only">One per row</span></button>
+            </div>
+            <button type="button" className="btn dash-pill-btn" disabled={!t} onClick={() => downloadExcel(t)}>Export<Icon name="download" size={18} /></button>
+          </div>
+        </div>
+
+        <div className={`dash-charts ${layout}`}>
+          <ChartCard title="Revenue" icon="wallet"
+            select={<PillSelect label="Revenue range" value={revView} onChange={setRevView} options={[['week', 'This week'], ['hours', 'Today by hour']]} />}
+            figure={{ value: compactMoney(cur)(revenue), unit: 'today', note: yesterday ? `Yesterday ${m(yesterday.revenue)}` : null }}>
+            {!rep ? <div className="skel skel-chart" /> : revView === 'week' ? (
+              <>
+                <Legend items={[{ key: 'w', label: 'This week', kind: 'line', color: 'var(--viz-1)' }, { key: 'p', label: 'Previous week', kind: 'dash', color: 'var(--viz-prev)' }]} />
+                <AreaChart height={210} name="Revenue per day, this week against the week before" fmt={m} prevName="Previous week" partialLast labelMax={false}
+                  tickFmt={tickMoney(cur, Math.max(...week.map((d) => d.revenue), ...before.map((d) => d.revenue)))}
+                  rows={week.map((d, i) => ({
+                    key: d.day, label: i === week.length - 1 ? 'Today' : shortDay(d.day), value: d.revenue,
+                    title: i === week.length - 1 ? 'Today, so far' : longDay(d.day), extra: plural(d.bills, 'paid bill'),
+                    prev: before[i]?.revenue ?? 0, prevTitle: before[i] ? shortDay(before[i].day) : '',
+                  }))} />
+                <TableView caption="Revenue per day, this week and the week before" cols={[{ label: 'Date' }, { label: 'Revenue', num: true }, { label: 'Same day last week', num: true }]}
+                  rows={week.map((d, i) => [longDay(d.day), m(d.revenue), before[i] ? m(before[i].revenue) : '–']).reverse()} />
+              </>
+            ) : (
+              <>
+                <AreaChart height={226} name="Food served by hour today" fmt={m} labelMax={false}
+                  tickFmt={tickMoney(cur, Math.max(...hours.map((h) => h.sales)))}
+                  rows={hours.map((h) => ({ key: h.hour, label: hourLabel(h.hour, true), value: h.sales, title: `${hourLabel(h.hour)} to ${hourLabel(h.hour + 1)}`, extra: plural(h.orders, 'order') }))} />
+                <TableView caption="Food served by hour today" cols={[{ label: 'Hour' }, { label: 'Served', num: true }, { label: 'Orders', num: true }]}
+                  rows={hours.filter((h) => h.orders).map((h) => [hourLabel(h.hour), m(h.sales), h.orders])} />
+              </>
+            )}
+          </ChartCard>
+
+          <ChartCard title="Orders by hour" icon="concierge"
+            select={<PillSelect label="Orders range" value={ordView} onChange={setOrdView} options={[['today', 'Today'], ['15', `Last ${TREND_DAYS} days`]]} />}
+            figure={{ value: orders, unit: orders === 1 ? 'order' : 'orders', note: t ? `${plural(t.summary.items_sold, 'dish', 'dishes')} served` : null }}>
+            {!rep ? <div className="skel skel-chart" /> : (
+              <>
+                <ColumnChart height={206}
+                  highlight={ordView === 'today' && ordRows.some((h) => h.hour === nowHour && h.orders) ? nowHour : ordPeak?.hour}
+                  callout={(r) => plural(r.value, 'order')}
+                  rows={ordRows.map((h) => ({ key: h.hour, label: hourLabel(h.hour, true), value: h.orders, tip: plural(h.orders, 'order'), title: `${hourLabel(h.hour)} to ${hourLabel(h.hour + 1)}` }))} />
+                <TableView caption="Orders by hour" cols={[{ label: 'Hour' }, { label: 'Orders', num: true }]}
+                  rows={ordRows.filter((h) => h.orders).map((h) => [hourLabel(h.hour), h.orders])} />
+              </>
+            )}
+          </ChartCard>
+
+          <ChartCard title="Average bill" icon="receipt"
+            select={<PillSelect label="Average bill range" value={String(billDays)} onChange={(v) => setBillDays(Number(v))} options={[['7', 'Last 7 days'], ['14', 'Last 14 days']]} />}
+            figure={{ value: avgBill ? compactMoney(cur)(avgBill) : '–', unit: 'today', note: plural(bills, 'bill') + ' paid' }}>
+            {!rep ? <div className="skel skel-chart" /> : (
+              <>
+                <Lollipop height={206} tickFmt={tickMoney(cur, Math.max(...billRows.map((d) => (d.bills ? d.revenue / d.bills : 0))))} highlight={today}
+                  rows={billRows.map((d) => {
+                    const v = d.bills ? Math.round(d.revenue / d.bills) : 0;
+                    return { key: d.day, label: d.day === today ? 'Today' : shortDay(d.day), value: v, tip: d.bills ? `${m(v)} a bill` : 'No bills', title: `${longDay(d.day)} · ${plural(d.bills, 'bill')}` };
+                  })} />
+                <TableView caption="Average bill per day" cols={[{ label: 'Date' }, { label: 'Bills', num: true }, { label: 'Average bill', num: true }]}
+                  rows={billRows.map((d) => [longDay(d.day), d.bills, d.bills ? m(d.revenue / d.bills) : '–']).reverse()} />
+              </>
+            )}
+          </ChartCard>
+
+          <ChartCard title="Tables in use" icon="tables" className="gauge"
+            select={<button type="button" className="dash-pill-sm" onClick={() => onTab('floor')}>Open floor<Icon name="arrow" size={15} /></button>}>
+            <Gauge value={floor.inUse} max={floor.total} unit={floor.inUse === 1 ? 'table' : 'tables'} label="Tables in use" />
+            <p className="dash-gauge-note">
+              <b>{floor.total ? Math.round((floor.inUse / floor.total) * 100) : 0}%</b> of the floor · {floor.total - floor.inUse} free
+              {floor.counts.BILL_REQUESTED ? ` · ${plural(floor.counts.BILL_REQUESTED, 'bill')} asked for` : ''}
+            </p>
+          </ChartCard>
+        </div>
+
+        <div className="dash-sec-head">
+          <h2>Top dishes <small>{bestWhen}</small></h2>
+          <button type="button" className="dash-plus" onClick={() => onTab('menu')} aria-label="Add or edit dishes on the menu" title="Menu"><Icon name="plus" size={22} /></button>
+        </div>
+        <section className="adm-card dash-dishes" aria-label="Top dishes">
+          {!rep ? <div className="skel skel-line" /> : !best.length ? <Empty icon="utensils" text="Nothing served yet. The best sellers show here once orders are served." /> : (
+            <ul>
               {best.map((d, i) => {
                 const item = byId.get(d.id);
                 const src = menuImageUrl(item);
                 return (
                   <li key={d.id} style={{ '--d': `${i * 60}ms` }}>
-                    <span className="adm-top-img">{src ? <img src={src} alt="" loading="lazy" /> : <Icon name="utensils" size={26} strokeWidth={1.5} />}</span>
-                    <span className="adm-top-txt"><b>{d.name}</b><span>{item?.description || d.category}</span></span>
-                    <span className="adm-sold"><Icon name="trendUp" size={18} />{d.qty} sold</span>
+                    <span className="dash-dish-img">{src ? <img src={src} alt="" loading="lazy" /> : <Icon name="utensils" size={20} />}</span>
+                    <span className="dash-dish-txt"><b>{d.name}</b><small>{plural(d.qty, 'sold', 'sold')} · {d.category}</small></span>
                   </li>
                 );
               })}
             </ul>
           )}
-        </Panel>
-
-        <Panel className="ov-attn" title="Needs attention" sub="Tables that need a quick action from the team."
-          tools={attention.length > 0 && <span className="adm-count-pill">{attention.length}</span>}>
-          {!attention.length ? <Empty icon="check" text="Nothing waiting. Every table is looked after." /> : (
-            <div className="adm-scroll">
-              <table className="adm-table attn">
-                <thead><tr><th>Table</th><th>Issue</th><th>Waiter</th><th>Action</th></tr></thead>
-                <tbody>
-                  {attention.slice(0, 6).map((a) => (
-                    <tr key={`${a.no}-${a.issue}`}>
-                      <td><span className="adm-tno">T{a.no}</span></td>
-                      <td className={`adm-issue ${a.tone}`}>{a.issue}</td>
-                      <td><span className="adm-who-sm"><Icon name="person" size={18} />{a.waiter || <span className="muted">None</span>}</span></td>
-                      <td><button type="button" className={`btn btn-sm ${a.p === 0 ? 'btn-primary' : 'adm-outline'}`} onClick={() => onOpenTable(a.no)}><Icon name={a.icon} size={16} />{a.action}</button></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-          {attention.length > 6 && <button type="button" className="link adm-more" onClick={() => onTab('floor')}>{plural(attention.length - 6, 'more item')} on the floor<Icon name="arrow" size={17} /></button>}
-        </Panel>
+        </section>
       </div>
+
+      <FloorPanel data={data} floor={floor} attention={attention} waiters={t?.waiters || []} onOpenTable={onOpenTable} onTab={onTab} />
     </div>
+  );
+}
+
+/** A chart card: title and a pill control on top, the chart, and the headline figure beside it. */
+function ChartCard({ title, icon, select, figure, className = '', children }) {
+  return (
+    <section className={`adm-card dash-card ${className}`}>
+      <header className="dash-card-head">
+        <span className="dash-card-ico"><Icon name={icon} size={18} /></span>
+        <h3>{title}</h3>
+        {select}
+      </header>
+      <div className={`dash-card-body ${figure ? 'has-fig' : ''}`}>
+        <div className="dash-card-chart">{children}</div>
+        {figure && (
+          <p className="dash-fig">
+            <b>{figure.value}</b><small>{figure.unit}</small>
+            {figure.note && <span>{figure.note}</span>}
+          </p>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function PillSelect({ label, value, onChange, options }) {
+  return (
+    <label className="dash-select">
+      <Icon name="clock" size={14} />
+      <span className="sr-only">{label}</span>
+      <select value={value} onChange={(e) => onChange(e.target.value)}>
+        {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+      </select>
+      <Icon name="down" size={15} />
+    </label>
+  );
+}
+
+const SPOT = { INACTIVE: 'free', OPENED: 'dining', ACTIVE: 'dining', BILL_REQUESTED: 'bill', PAID: 'paid' };
+const SPOT_LABEL = { free: 'Available', dining: 'Dining', bill: 'Bill requested', paid: 'Paid, to clear' };
+
+/** The dark side panel: find a table, the best waiter today, every table as a dot, and what needs doing. */
+function FloorPanel({ data, floor, attention, waiters, onOpenTable, onTab }) {
+  const [q, setQ] = useState('');
+  const [busyOnly, setBusyOnly] = useState(false);
+  const query = q.trim().toLowerCase().replace(/^(table|t)\s*/, '');
+  const urgent = new Set(attention.filter((a) => a.p <= 1).map((a) => a.no));
+  const match = (tb) => (!busyOnly || tb.session) && (!query
+    || String(tb.table_no) === query || (tb.session?.waiter_name || '').toLowerCase().includes(query));
+  const shown = data.tables.filter(match).length;
+  const top = [...waiters].filter((w) => Number(w.revenue) > 0 || Number(w.orders_served) > 0)
+    .sort((a, b) => Number(b.revenue) - Number(a.revenue) || Number(b.orders_served) - Number(a.orders_served))[0];
+  const spots = Object.fromEntries(Object.keys(SPOT_LABEL).map((k) => [k, 0]));
+  for (const tb of data.tables) spots[SPOT[tableState(tb)]] += 1;
+
+  return (
+    <aside className="dash-side" aria-labelledby="dash-side-title">
+      <h2 id="dash-side-title">Tables right now</h2>
+
+      <div className="dash-find">
+        <Icon name="search" size={18} />
+        <label className="sr-only" htmlFor="dash-find">Find a table or waiter</label>
+        <input id="dash-find" type="search" placeholder="Table no. or waiter" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" />
+        <button type="button" aria-pressed={busyOnly} onClick={() => setBusyOnly((b) => !b)} title={busyOnly ? 'Show every table' : 'Only tables in use'}>
+          <Icon name="sliders" size={18} /><span className="sr-only">Only tables in use</span>
+        </button>
+      </div>
+
+      <div className="dash-star">
+        <span className="dash-star-av" aria-hidden="true">{top ? initials(top.name) : <Icon name="waiter" size={24} />}</span>
+        <span className="dash-star-txt">
+          <b>{top ? top.name : 'No sales yet'}</b>
+          <small>{top ? 'Top waiter today' : 'The top waiter of the day shows here'}</small>
+        </span>
+      </div>
+      {top && (
+        <ul className="dash-star-stats" aria-label={`${top.name} today`}>
+          <li><Icon name="tables" size={16} /><b>{top.tables}</b><span className="sr-only">tables</span></li>
+          <li><Icon name="concierge" size={16} /><b>{top.orders_served}</b><span className="sr-only">orders served</span></li>
+          <li><Icon name="star" size={16} /><b>{top.rating ?? '–'}</b><span className="sr-only">guest rating</span></li>
+        </ul>
+      )}
+
+      <div className="dash-side-head">
+        <h3>Floor</h3>
+        <span>{query || busyOnly ? `${shown} of ${floor.total} shown` : `${floor.inUse} of ${floor.total} in use`}</span>
+      </div>
+      <ul className="dash-spots">
+        {data.tables.map((tb) => {
+          const kind = SPOT[tableState(tb)];
+          const who = tb.session?.waiter_name;
+          const text = `Table ${tb.table_no}, ${SPOT_LABEL[kind]}${who ? `, ${who}` : ''}`;
+          return (
+            <li key={tb.id ?? tb.table_no}>
+              <button type="button" className={`s-${kind}${urgent.has(tb.table_no) ? ' urgent' : ''}${match(tb) ? '' : ' dim'}`}
+                aria-label={text} title={text} onClick={() => onOpenTable(tb.table_no)}>{tb.table_no}</button>
+            </li>
+          );
+        })}
+      </ul>
+      <ul className="dash-spot-key">
+        {Object.entries(SPOT_LABEL).map(([k, l]) => <li key={k}><i className={`k-${k}`} aria-hidden="true" />{l} <b>{spots[k]}</b></li>)}
+      </ul>
+
+      <div className="dash-side-head">
+        <h3>Needs attention</h3>
+        {attention.length > 0 && <span className="dash-count">{attention.length}</span>}
+      </div>
+      {!attention.length ? <p className="dash-calm"><Icon name="check" size={18} />Nothing waiting. Every table is looked after.</p> : (
+        <ul className="dash-todo">
+          {attention.slice(0, 4).map((a) => (
+            <li key={`${a.no}-${a.issue}`}>
+              <button type="button" className={a.tone} onClick={() => onOpenTable(a.no)}>
+                <span className="dash-todo-no">T{a.no}</span>
+                <span className="dash-todo-txt"><b>{a.issue}</b><small>{a.waiter || 'No waiter'} · {a.action}</small></span>
+                <Icon name="chevron" size={18} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {attention.length > 4 && <button type="button" className="dash-more" onClick={() => onTab('floor')}>{plural(attention.length - 4, 'more item')} on the floor</button>}
+
+      <button type="button" className="dash-cta" onClick={() => onTab('floor')}><Icon name="grid" size={20} />Open floor plan</button>
+    </aside>
   );
 }

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   api, useInfo, useSocket, useToasts, useNow, minutesSince, money, clock, menuImageUrl, shrinkImage, uploadMenuImage,
 } from '../lib.js';
-import { Brand, TableIcon, Sprig } from '../icons.jsx';
+import { Brand, Logo, TableIcon, Sprig } from '../icons.jsx';
 import { Toasts, StatusPill, ConfirmDialog, Switch } from '../components.jsx';
 import { SettingsTab, OffersTab, ReportsTab, OptionsEditor } from './AdminExtras.jsx';
 import { Icon, PageHead, Panel, Empty, plural, initials, pad2 } from './AdminCharts.jsx';
@@ -14,6 +14,7 @@ const TABS = [
   ['offers', 'Offers', 'tag'], ['reports', 'Reports', 'chart'], ['settings', 'Settings', 'settings'], ['qr', 'QR codes', 'qr'],
 ];
 const TAB_KEY = 'rms.admin.tab';
+const MAIN_TABS = 4; // on phones the bottom bar shows the first four; the rest open from the More sheet
 
 /** Closes an open <details> popover on a click outside it or on Escape. */
 function useDismiss(ref) {
@@ -94,27 +95,30 @@ export default function Admin({ auth, logout }) {
       <aside className="adm-side">
         <div className="adm-brand">
           <h1 className="sr-only">{info.restaurantName || 'Euphoria'} Admin</h1>
+          <Logo size={46} className="adm-emblem" />
           <Brand name={info.restaurantName} className="adm-logo" />
         </div>
         <nav className="adm-nav" aria-label="Admin sections">
-          {TABS.map(([k, l, ic]) => (
-            <button key={k} type="button" className={tab === k ? 'on' : ''} aria-current={tab === k ? 'page' : undefined} onClick={() => setTab(k)}>
+          {TABS.map(([k, l, ic], i) => (
+            <button key={k} type="button" className={`${tab === k ? 'on' : ''}${i >= MAIN_TABS ? ' extra' : ''}`} aria-current={tab === k ? 'page' : undefined} onClick={() => setTab(k)}>
               <Icon name={ic} size={22} strokeWidth={1.6} /><span>{l}</span>
               {k === 'floor' && billWaiting > 0 && <em className="adm-nav-badge" title={`${plural(billWaiting, 'table')} waiting for the bill`}>{billWaiting}</em>}
             </button>
           ))}
+          <MoreTabs tab={tab} setTab={setTab} />
         </nav>
         <UserCard user={auth.user} onLogout={logout} />
       </aside>
 
       <div className="adm-main">
         <div className="adm-topbar">
+          <TopSearch tables={data?.tables || []} waiters={data?.waiters || []} onTab={setTab} onOpenTable={openTable} />
+          <div className="grow" />
           <span className={`adm-live ${connected ? 'on' : 'off'}`} title={connected ? 'Updates arrive as they happen' : 'Re-checking every 20 s until the live connection is back'}>
             {connected ? 'Live service' : 'Reconnecting…'}
           </span>
           <span className="adm-topbar-sep" aria-hidden="true" />
           <span className="adm-today"><Icon name="calendar" size={20} strokeWidth={1.6} />{new Date(now).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
-          <div className="grow" />
           <AlertsBell alerts={alerts} unread={alerts.length - seen} onOpen={() => setSeen(alerts.length)} onOpenTable={openTable} />
         </div>
 
@@ -141,6 +145,39 @@ export default function Admin({ auth, logout }) {
   );
 }
 
+// ---------------------------------------------------------------- phone tab bar: More sheet
+/** Only shown on phones: the sections that don't fit in the bottom bar, in a sheet above it. */
+function MoreTabs({ tab, setTab }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  const extra = TABS.slice(MAIN_TABS);
+  const current = extra.find(([k]) => k === tab);
+  useEffect(() => {
+    if (!open) return undefined;
+    const close = (e) => { if (e.type === 'keydown' ? e.key === 'Escape' : !ref.current?.contains(e.target)) setOpen(false); };
+    document.addEventListener('pointerdown', close);
+    document.addEventListener('keydown', close);
+    return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', close); };
+  }, [open]);
+  return (
+    <div className="adm-more" ref={ref}>
+      <button type="button" className={`adm-nav-more${current ? ' on' : ''}${open ? ' open' : ''}`} aria-expanded={open} aria-controls="adm-more-sheet"
+        onClick={() => setOpen((o) => !o)}>
+        <Icon name={current ? current[2] : 'layers'} size={22} strokeWidth={1.6} /><span>{current ? current[1] : 'More'}</span>
+      </button>
+      {open && (
+        <div id="adm-more-sheet" className="adm-more-sheet">
+          {extra.map(([k, l, ic]) => (
+            <button key={k} type="button" className={tab === k ? 'on' : ''} aria-current={tab === k ? 'page' : undefined} onClick={() => { setTab(k); setOpen(false); }}>
+              <span className="adm-more-ico"><Icon name={ic} size={20} strokeWidth={1.7} /></span>{l}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ---------------------------------------------------------------- sidebar user and alerts
 function UserCard({ user, onLogout }) {
   const ref = useRef(null);
@@ -157,6 +194,64 @@ function UserCard({ user, onLogout }) {
         <button type="button" role="menuitem" onClick={onLogout}><Icon name="logout" size={18} />Log out</button>
       </div>
     </details>
+  );
+}
+
+/** Top-bar search: jump to a section, a table (by number or its waiter) or the waiters page. */
+function TopSearch({ tables, waiters, onTab, onOpenTable }) {
+  const [q, setQ] = useState('');
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const wrap = useRef(null);
+  const query = q.trim().toLowerCase();
+  const results = useMemo(() => {
+    if (!query) return [];
+    const num = query.replace(/^(table|t)\s*/, '');
+    const out = [];
+    for (const [k, l, ic] of TABS) if (l.toLowerCase().includes(query)) out.push({ id: `tab-${k}`, icon: ic, text: l, sub: 'Section', go: () => onTab(k) });
+    for (const t of tables) {
+      const who = t.session?.waiter_name || '';
+      if (String(t.table_no).startsWith(num) || (query.length > 1 && who.toLowerCase().includes(query))) {
+        out.push({ id: `t-${t.table_no}`, icon: 'tables', text: `Table ${t.table_no}`, sub: t.session ? `In use${who ? ` · ${who}` : ''}` : 'Available', go: () => onOpenTable(t.table_no) });
+      }
+    }
+    for (const w of waiters) if (w.name.toLowerCase().includes(query)) out.push({ id: `w-${w.id}`, icon: 'person', text: w.name, sub: w.on_shift ? 'Waiter · on shift' : 'Waiter · off shift', go: () => onTab('waiters') });
+    return out.slice(0, 8);
+  }, [query, tables, waiters, onTab, onOpenTable]);
+  useEffect(() => { setActive(0); }, [query]);
+  useEffect(() => {
+    const close = (e) => { if (!wrap.current?.contains(e.target)) setOpen(false); };
+    document.addEventListener('pointerdown', close);
+    return () => document.removeEventListener('pointerdown', close);
+  }, []);
+  const choose = (r) => { r.go(); setQ(''); setOpen(false); };
+  const show = open && query.length > 0;
+  function onKey(e) {
+    if (e.key === 'ArrowDown') { e.preventDefault(); setOpen(true); setActive((i) => Math.min(results.length - 1, i + 1)); }
+    if (e.key === 'ArrowUp') { e.preventDefault(); setActive((i) => Math.max(0, i - 1)); }
+    if (e.key === 'Enter' && results[active]) { e.preventDefault(); choose(results[active]); }
+    if (e.key === 'Escape') { setOpen(false); }
+  }
+  return (
+    <div className="adm-search-top" ref={wrap}>
+      <Icon name="search" size={19} />
+      <input type="search" role="combobox" aria-expanded={show} aria-controls="adm-search-list" aria-autocomplete="list"
+        aria-activedescendant={show && results[active] ? `adm-sr-${results[active].id}` : undefined}
+        aria-label="Search tables, waiters and sections" placeholder="Search tables, waiters, sections…"
+        value={q} onChange={(e) => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)} onKeyDown={onKey} autoComplete="off" />
+      {show && (
+        <ul id="adm-search-list" role="listbox" className="adm-search-list">
+          {!results.length && <li className="adm-search-none" role="option" aria-disabled="true" aria-selected="false">No match for "{q.trim()}"</li>}
+          {results.map((r, i) => (
+            <li key={r.id} id={`adm-sr-${r.id}`} role="option" aria-selected={i === active} className={i === active ? 'on' : ''}
+              onPointerEnter={() => setActive(i)} onPointerDown={(e) => { e.preventDefault(); choose(r); }}>
+              <span className="adm-search-ico"><Icon name={r.icon} size={17} /></span>
+              <span><b>{r.text}</b><small>{r.sub}</small></span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 

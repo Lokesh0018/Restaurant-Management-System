@@ -517,7 +517,7 @@ function DishTable({ rows, m, max, empty }) {
 }
 
 // CSV with a byte-order mark, so Excel opens ₹ and Indian characters correctly.
-function downloadExcel(r) {
+export function downloadExcel(r) {
   const esc = (v) => {
     const t = v == null ? '' : String(v);
     return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;

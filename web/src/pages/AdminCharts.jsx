@@ -7,14 +7,14 @@
 //  - hover and keyboard focus show the same tooltip
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  TrendingUp, TrendingDown, Table2, TriangleAlert, Download, ExternalLink, Link2, Copy, ArrowLeftRight, UserRound, Bell, House,
+  TrendingUp, TrendingDown, Table2, TriangleAlert, Download, ExternalLink, Link2, Copy, ArrowLeftRight, UserRound, Bell, House, Rows3,
 } from 'lucide-react';
 import { Icon as BaseIcon } from '../icons.jsx';
 
 // The shared icon set plus the few the dashboard needs (kept here so icons.jsx stays as it is).
 const EXTRA = {
   trendUp: TrendingUp, trendDown: TrendingDown, table: Table2, warn: TriangleAlert, download: Download,
-  external: ExternalLink, link: Link2, copy: Copy, swap: ArrowLeftRight, waiter: UserRound, bellOutline: Bell, home: House,
+  external: ExternalLink, link: Link2, copy: Copy, swap: ArrowLeftRight, waiter: UserRound, bellOutline: Bell, home: House, rows: Rows3,
 };
 export function Icon({ name, size = 22, className = '', title, strokeWidth = 1.8 }) {
   const C = EXTRA[name];
@@ -357,6 +357,10 @@ export function AreaChart({ rows, fmt, tickFmt, name, partialLast, height = 230,
               <stop offset="1" style={{ stopColor: 'var(--viz-1)', stopOpacity: 0.03 }} />
             </linearGradient>
           </defs>
+          {n > 1 && n <= 31 && rows.map((r, i) => {
+            const bw = Math.max(6, Math.min(22, (pw / n) * 0.42));
+            return <rect key={`band-${r.key}`} className={`viz-band${idx === i ? ' on' : ''}`} x={x(i) - bw / 2} y={M.t - 6} width={bw} height={ph + 6} rx={bw / 2} />;
+          })}
           {ticks.map((t) => (
             <g key={t}>
               <line className={t ? 'viz-gridline' : 'viz-baseline'} x1={M.l} x2={W - M.r} y1={y(t)} y2={y(t)} />
@@ -375,6 +379,7 @@ export function AreaChart({ rows, fmt, tickFmt, name, partialLast, height = 230,
               <text x={x(maxI)} y={y(rows[maxI].value) - 12} textAnchor={maxI === 0 ? 'start' : maxI >= n - 1 ? 'end' : 'middle'}>{fmt(rows[maxI].value)}</text>
             </g>
           )}
+          {n > 0 && idx == null && <circle className="viz-end-halo" cx={x(n - 1)} cy={y(rows[n - 1].value)} r="11" />}
           {n > 0 && idx == null && <circle className="viz-end" cx={x(n - 1)} cy={y(rows[n - 1].value)} r="5" />}
           {cur && (
             <g className="viz-cross">
@@ -418,13 +423,19 @@ export function ColumnChart({ rows, tickFmt = String, highlight, height = 220, c
       </div>
       <div className="viz-cols-area">
         {ticks.map((t) => <i key={t} className={t ? 'viz-grid' : 'viz-grid base'} style={{ bottom: `${(t / top) * 100}%` }} />)}
+        {rows.length > 1 && (
+          <svg className="viz-cols-line" viewBox={`0 0 ${rows.length} 100`} preserveAspectRatio="none" aria-hidden="true">
+            <polyline points={rows.map((r, i) => `${i + 0.5},${100 - (r.value / top) * 100}`).join(' ')} vectorEffect="non-scaling-stroke" />
+          </svg>
+        )}
         {rows.map((r, i) => {
           const hl = r.key === highlight;
           return (
             <button type="button" key={r.key} aria-label={`${r.title}: ${r.tip}`}
               className={`viz-col ${hover === i ? 'on' : ''} ${hl ? 'hl' : ''} ${i < 2 ? 'edge-l' : i > rows.length - 3 ? 'edge-r' : ''}`}
               onPointerEnter={() => setHover(i)} onFocus={() => setHover(i)} onBlur={() => setHover(null)}>
-              <span className="viz-col-bar" style={{ height: `${(r.value / top) * 100}%`, '--d': `${i * 22}ms` }}>
+              <span className="viz-col-track" aria-hidden="true" />
+              <span className={`viz-col-bar${r.value ? '' : ' zero'}`} style={{ height: `${(r.value / top) * 100}%`, '--d': `${i * 22}ms` }}>
                 {hl && callout && r.value > 0 && hover !== i && <em className="viz-callout">{callout(r)}</em>}
               </span>
               {hover === i && <span className="viz-tip" role="tooltip"><b>{r.tip}</b><span>{r.title}</span></span>}
@@ -467,6 +478,7 @@ export function PairColumns({ rows, fmt, tickFmt, height = 230, name, prevName =
             aria-label={`${r.title}: ${fmt(r.value)}. ${prevName}${r.prevTitle ? ` (${r.prevTitle})` : ''}: ${fmt(r.prev || 0)}`}
             className={`viz-col ${hover === i ? 'on' : ''} ${i < 2 ? 'edge-l' : i > rows.length - 3 ? 'edge-r' : ''}`}
             onPointerEnter={() => setHover(i)} onFocus={() => setHover(i)} onBlur={() => setHover(null)}>
+            <span className="viz-col-track" aria-hidden="true" />
             <span className="viz-col-bar" style={{ height: `${(r.value / top) * 100}%`, '--d': `${i * 30}ms` }}>
               {labels && r.value > 0 && <em className={`viz-col-cap ${i === best ? 'best' : ''}`}>{tf(r.value)}</em>}
             </span>
@@ -493,18 +505,18 @@ export function PairColumns({ rows, fmt, tickFmt, height = 230, name, prevName =
  * At most four parts, always next to a legend that prints every figure (the ring alone is never the only read).
  * parts: [{ key, label, value, color }]; center: { value, caption }.
  */
-export function Donut({ parts, center, size = 196, thickness = 30, label, fmt = String }) {
+export function Donut({ parts, center, size = 196, thickness = 22, label, fmt = String }) {
   const [hover, setHover] = useState(null);
   const total = parts.reduce((s, p) => s + p.value, 0);
   const r = size / 2 - thickness / 2 - 2;
   const c = size / 2;
   const shown = parts.filter((p) => p.value > 0);
-  const gap = shown.length > 1 ? 2.2 / r : 0; // 2 px of surface between parts, in radians
+  const gap = shown.length > 1 ? (thickness + 5) / r : 0; // round caps need the cap width plus a 5 px gap
   let a = -Math.PI / 2;
   const arcs = shown.map((p) => {
     const sweep = (p.value / total) * Math.PI * 2;
     const a0 = a + gap / 2;
-    const a1 = a + sweep - gap / 2;
+    const a1 = Math.max(a0 + 0.001, a + sweep - gap / 2); // too small for an arc: the round cap draws a dot
     a += sweep;
     const big = a1 - a0 > Math.PI ? 1 : 0;
     const pt = (t) => `${(c + r * Math.cos(t)).toFixed(2)},${(c + r * Math.sin(t)).toFixed(2)}`;
@@ -517,7 +529,7 @@ export function Donut({ parts, center, size = 196, thickness = 30, label, fmt = 
       <svg width={size} height={size} aria-hidden="true">
         <circle cx={c} cy={c} r={r} className="viz-donut-track" strokeWidth={thickness} />
         {arcs.map((p) => (
-          <path key={p.key} d={p.d} stroke={p.color} strokeWidth={hover === p.key ? thickness + 6 : thickness} fill="none"
+          <path key={p.key} d={p.d} stroke={p.color} strokeWidth={hover === p.key ? thickness + 6 : thickness} fill="none" strokeLinecap="round"
             onPointerEnter={() => setHover(p.key)} onPointerLeave={() => setHover(null)} className="viz-donut-arc" />
         ))}
       </svg>
@@ -592,6 +604,90 @@ export function PaymentBreakdown({ payments, m, cur }) {
     <div className="viz-split">
       <Donut parts={parts} label="Money taken by payment method" fmt={m} center={{ value: compactMoney(cur)(total), caption: 'Total sales' }} />
       <PartList parts={parts} fmt={m} shares />
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- lollipops (one value per day)
+/**
+ * A thin stem from the baseline with a round head on each value: lighter than columns when the values
+ * sit close together. One colour (terracotta), the highlighted head is filled; hover and focus show a tip.
+ * rows: [{ key, label, value, tip, title }]
+ */
+export function Lollipop({ rows, tickFmt = String, highlight, height = 200 }) {
+  const [hover, setHover] = useState(null);
+  const max = Math.max(0, ...rows.map((r) => r.value));
+  const ticks = niceTicks(max);
+  const top = ticks[ticks.length - 1];
+  const every = Math.ceil(rows.length / 5);
+  const yW = Math.max(...ticks.map((t) => tickFmt(t).length)) * 7 + 6;
+  return (
+    <div className="viz-cols viz-pops" style={{ '--h': `${height}px` }} onPointerLeave={() => setHover(null)}>
+      <div className="viz-cols-y" style={{ width: yW }} aria-hidden="true">
+        {ticks.map((t) => <span key={t} style={{ bottom: `${(t / top) * 100}%` }}>{tickFmt(t)}</span>)}
+      </div>
+      <div className="viz-cols-area">
+        {ticks.map((t) => <i key={t} className={t ? 'viz-grid' : 'viz-grid base'} style={{ bottom: `${(t / top) * 100}%` }} />)}
+        {rows.map((r, i) => (
+          <button type="button" key={r.key} aria-label={`${r.title}: ${r.tip}`}
+            className={`viz-col ${hover === i ? 'on' : ''} ${r.key === highlight ? 'hl' : ''} ${i < 2 ? 'edge-l' : i > rows.length - 3 ? 'edge-r' : ''}`}
+            onPointerEnter={() => setHover(i)} onFocus={() => setHover(i)} onBlur={() => setHover(null)}>
+            <span className={`viz-pop${r.value ? '' : ' zero'}`} style={{ height: `${(r.value / top) * 100}%`, '--d': `${i * 30}ms` }} />
+            {hover === i && <span className="viz-tip" role="tooltip"><b>{r.tip}</b><span>{r.title}</span></span>}
+          </button>
+        ))}
+      </div>
+      <div className="viz-cols-x" aria-hidden="true">
+        {rows.map((r, i) => <span key={r.key}>{(rows.length - 1 - i) % every === 0 ? r.label : ''}</span>)}
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- dial gauge (a share of a whole, right now)
+const STAGE_W = 360;
+const STAGE_H = 200;
+/**
+ * Half-circle of ticks filled up to value/max, with a dial of the neighbouring whole numbers along the
+ * arc and the current one raised in the middle. The figure and caption are always printed, so the ticks
+ * are decoration for them. The stage is drawn at one size and scaled to the card.
+ */
+export function Gauge({ value, max, unit, label, ticks = 46 }) {
+  const [ref, w] = useWidth();
+  const share = max > 0 ? Math.min(1, Math.max(0, value / max)) : 0;
+  const cx = STAGE_W / 2;
+  const cy = STAGE_H - 4;
+  const r1 = 168;
+  const pos = (i, r) => {
+    const a = Math.PI + (i / (ticks - 1)) * Math.PI;
+    return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+  };
+  const mark = Math.round(share * (ticks - 1));
+  const dial = [-2, -1, 1, 2].map((d) => value + d).filter((v) => v >= 0 && v <= max);
+  const s = w ? Math.min(1.1, w / STAGE_W) : 1;
+  return (
+    <div className="viz-gauge" ref={ref} role="meter" aria-valuemin={0} aria-valuemax={max} aria-valuenow={value}
+      aria-label={`${label}: ${value} of ${max} ${unit}`} style={{ height: STAGE_H * s }}>
+      <div className="viz-gauge-stage" style={{ width: STAGE_W, height: STAGE_H, transform: `translateX(-50%) scale(${s})` }} aria-hidden="true">
+        <svg width={STAGE_W} height={STAGE_H}>
+          {Array.from({ length: ticks }, (_, i) => {
+            const major = i % 5 === 0;
+            const [x1, y1] = pos(i, r1 - (i === mark ? 26 : major ? 18 : 11));
+            const [x2, y2] = pos(i, r1);
+            return <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} className={`g-tick${i <= mark && value > 0 ? ' on' : ''}${i === mark ? ' mark' : ''}${major ? ' major' : ''}`} />;
+          })}
+          <path className="g-hub" d={`M${cx - 76},${cy} A76,76 0 0 1 ${cx + 76},${cy} Z`} />
+        </svg>
+        <div className="g-dial">
+          {dial.map((v) => {
+            const off = v - value;
+            return <span key={v} className={`g-card far${Math.abs(off)}`} style={{ '--a': `${off * 30}deg` }}>{v}</span>;
+          })}
+          <span className="g-card now"><b>{value}</b><small>{unit}</small></span>
+        </div>
+        <span className="g-end l">0</span>
+        <span className="g-end r">{max}</span>
+      </div>
     </div>
   );
 }
