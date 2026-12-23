@@ -7,6 +7,7 @@ import logo from './assets/logo.webp';
 import logoMark from './assets/logo-mark.webp';
 import './staff-login.css';
 import './login-theme.css'; // logo theme: black, sunflower yellow, leaf green (after staff-login.css)
+import { AppDownload } from './AppDownload.jsx'; // "Get the Android app" card (hidden inside the app and on iPhone)
 
 // One sign-in for every team: the server's answer carries the role, and main.jsx opens that team's workspace.
 // The panel's live bits: today's date and time, and the three dishes guests order most (with a photo).
@@ -186,6 +187,7 @@ export function StaffLogin({ onLogin }) {
       <ul className="signin-teams" aria-label="This sign-in opens the workspace for your team">
         {PORTALS.map(([Icon, name]) => <li key={name}><Icon aria-hidden="true" />{name}</li>)}
       </ul>
+      <AppDownload />
       <footer className="signin-card-foot">
         <span>© {now.getFullYear()} {brand}</span>
         <span className="signin-secure"><LockKeyhole aria-hidden="true" />Staff only · your session stays on this device</span>

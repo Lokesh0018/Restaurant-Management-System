@@ -5,5 +5,6 @@ server/.data/
 rms-deploy.tgz
 euphoria-demo-access.md
 
-# Android build of the mobile app (built from mobile/, too large for git)
+# Android builds of the mobile app (built from mobile/); only the download copy is kept
 *.apk
+!web/public/downloads/euphoria.apk
