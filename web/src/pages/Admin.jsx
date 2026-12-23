@@ -17,6 +17,7 @@ import { WaiterPerformance } from './AdminWaiterPerformance.jsx'; // per-waiter 
 import './admin-menu.css'; // Menu tab: quick filters, grouped dish list
 import './admin-confirm.css'; // the Are you sure? pop-up
 import './admin-user.css'; // sidebar account button and its menu
+import './admin-mobile.css'; // phone fixes: one-column Menu and QR, waiter cards
 
 const TABS = [
   ['overview', 'Overview', 'home'], ['floor', 'Tables', 'grid'], ['waiters', 'Waiters', 'person'], ['menu', 'Menu', 'concierge'],

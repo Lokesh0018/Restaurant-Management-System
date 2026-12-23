@@ -1,0 +1,45 @@
+/* Phones (kitchen /kds and waiter /waiter): keep the dark top bar on one or two tidy rows and stop sideways scrolling.
+   Prefixed with div.kds / div.waiter so these win over staff-theme.css, bento.css and styles.css. */
+
+@media (max-width: 560px) {
+  /* account button: avatar only, menu never leaves the screen */
+  :is(div.kds, div.waiter) .bar-dark .user-menu > summary { gap: 0; padding: 3px; }
+  :is(div.kds, div.waiter) .bar-dark .user-menu-caret { display: none; }
+  :is(div.kds, div.waiter) .user-menu-pop { max-width: calc(100vw - 24px); }
+  :is(div.kds, div.waiter) .bar-dark .sound-btn { flex: none; width: 40px; min-width: 40px; padding: 0; }
+
+  /* kitchen: logo, status dot, sound and account on row 1, the three tabs filling row 2 */
+  div.kds .kds-top { flex-wrap: wrap; gap: 10px; padding-right: 10px; }
+  div.kds .kds-logo { --logo-w: 140px; flex: 0 1 auto; min-width: 0; }
+  div.kds .kds-time { display: none; }
+  div.kds .kds-nav { order: 9; flex: 1 0 100%; width: 100%; overflow-x: auto; scrollbar-width: none; }
+  div.kds .kds-nav::-webkit-scrollbar { display: none; }
+  div.kds .kds-nav-item { flex: 1 0 auto; justify-content: center; gap: 6px; padding: 8px 10px; font-size: 14px; white-space: nowrap; }
+
+  /* waiter: logo shrinks before anything is pushed off the edge */
+  div.waiter .w-top { gap: 8px; padding-right: 10px; }
+  div.waiter .w-logo { --logo-w: 128px; flex: 0 1 auto; min-width: 0; }
+  div.waiter .w-top .live-pill { flex: none; padding: 4px 10px; font-size: 13px; }
+
+  /* "My tables" + "Last updated" wrap instead of overflowing */
+  div.waiter .w-listhead { flex-wrap: wrap; row-gap: 6px; }
+  div.waiter .w-listhead h2 { min-width: 0; }
+  div.waiter .w-refresh { margin-left: auto; }
+}
+
+/* item check boxes in the kitchen: a 44px finger target around the 22px box */
+@media (pointer: coarse) {
+  div.kds .tick { position: relative; }
+  div.kds button.tick::after { content: ''; position: absolute; inset: -11px; }
+}
+
+@media (max-width: 400px) {
+  div.kds .kds-nav-item { padding: 8px; font-size: 13.5px; }
+  div.kds .kds-nav-item .ico { display: none; }
+  div.waiter .w-logo { --logo-w: 116px; }
+  div.kds .kds-top { gap: 8px; }
+  div.kds .kds-logo { --logo-w: 112px; }
+  /* the three counters share the width and their labels may wrap */
+  div.kds .kds-stat { flex: 1 1 0; min-width: 0; padding: 2px 10px; }
+  div.kds .kds-stat small { white-space: normal; line-height: 1.25; }
+}

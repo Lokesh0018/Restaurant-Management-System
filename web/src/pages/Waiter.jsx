@@ -5,6 +5,7 @@ import { BillView } from './Customer.jsx';
 import { Icon, Brand, TableIcon } from '../icons.jsx';
 import '../staff-theme.css'; // logo theme for the kitchen and waiter pages (after bento.css and kitchen.css)
 import './waiter-board.css'; // greeting, counter tiles, accept card, item rows (over staff-theme.css)
+import '../staff-mobile.css'; // phone layout for the top bar and list head
 
 const pad2 = (n) => String(n).padStart(2, '0');
 const ENDED = ['SERVED', 'REJECTED', 'CANCELLED'];

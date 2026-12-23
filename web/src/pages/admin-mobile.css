@@ -1,0 +1,80 @@
+/* Admin on tablets and phones: fixes for tabs whose two-column grids or wide tables pushed the page sideways.
+   .admin.admin doubles the specificity so these beat admin-menu.css and admin-qr.css, which load later. */
+
+/* Scroll boxes hold their own screen-reader-only labels; without this an absolutely placed label in a wide table
+   escapes the box and stretches the whole page sideways on phones (Menu and Waiters tabs). */
+.admin .adm-scroll, .admin .adm-cats { position: relative; }
+
+@media (max-width: 860px) {
+  /* Menu (categories + dishes) and QR codes (list + print sheet): one column */
+  .admin.admin .adm-menu, .admin.admin .adm-qr { grid-template-columns: minmax(0, 1fr); }
+  .admin.admin .adm-menu > *, .admin.admin .adm-qr > * { min-width: 0; }
+}
+
+@media (max-width: 600px) {
+  /* Waiters roster: each waiter becomes a card instead of a 980px-wide table */
+  .admin.admin .adm-wr thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .admin.admin .adm-wr, .admin.admin .adm-wr tbody { display: block; width: 100%; min-width: 0; }
+  .admin.admin .adm-wr tbody tr {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: center; gap: 12px 8px;
+    margin-bottom: 10px; padding: 14px; border: 1px solid #e6e8e7; border-radius: 18px; background: #fff;
+  }
+  .admin.admin .adm-wr tbody tr:last-child { margin-bottom: 0; }
+  .admin.admin .adm-wr tbody td { display: block; min-width: 0; padding: 0; border: 0; text-align: left; }
+  .admin.admin .adm-wr tbody td:only-child { grid-column: 1 / -1; }
+  .admin.admin .adm-wr tbody td:nth-child(1) { grid-column: 1 / 4; grid-row: 1; }
+  .admin.admin .adm-wr tbody td:nth-child(3) { grid-column: 4; grid-row: 1; justify-self: end; }
+  .admin.admin .adm-wr tbody td:nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
+  .admin.admin .adm-wr-contact span { max-width: 100%; }
+  .admin.admin .adm-wr tbody td:nth-child(n+4):nth-child(-n+7) {
+    display: grid; align-self: stretch; align-content: start; justify-items: start; gap: 2px; padding: 8px 10px; border-radius: 12px; background: #f4f5f4;
+  }
+  .admin.admin .adm-wr tbody td:nth-child(n+4):nth-child(-n+7)::before { font-size: 11.5px; font-weight: 600; color: var(--ink-2); }
+  .admin.admin .adm-wr tbody td:nth-child(4)::before { content: 'Tables'; }
+  .admin.admin .adm-wr tbody td:nth-child(5)::before { content: 'Orders'; }
+  .admin.admin .adm-wr tbody td:nth-child(6)::before { content: 'Ready'; }
+  .admin.admin .adm-wr tbody td:nth-child(7)::before { content: 'Today'; }
+  .admin.admin .adm-wr tbody td:nth-child(8) { grid-column: 1 / -1; }
+  .admin.admin .adm-wr-actions { display: flex; width: 100%; }
+  .admin.admin .adm-wr-actions .btn { flex: 1; min-width: 0; min-height: 44px; }
+  .admin.admin .adm-wr-icon { flex: none; width: 44px; height: 44px; }
+  .admin.admin .adm-wr tbody tr:hover { background: #fff; }
+
+  /* Menu dish list: each dish is a card; price, stock, availability and actions sit on one row under the name */
+  .admin.admin .adm-dishes thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .admin.admin .adm-dishes, .admin.admin .adm-dishes tbody { display: block; width: 100%; min-width: 0; }
+  .admin.admin .adm-dishes .adm-dish-group { display: block; }
+  .admin.admin .adm-dishes .adm-dish-group th { display: block; padding: 18px 0 8px; }
+  .admin.admin .adm-dishes tbody tr:not(.adm-dish-group) {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px;
+    padding: 14px; background: #fff; border-bottom: 1px solid #eef0ef;
+  }
+  .admin.admin .adm-dishes tbody tr:not(.adm-dish-group):first-of-type { border-radius: 18px 18px 0 0; }
+  .admin.admin .adm-dishes tbody tr:not(.adm-dish-group):last-child { border-bottom: 0; border-radius: 0 0 18px 18px; }
+  .admin.admin .adm-dishes tbody tr:not(.adm-dish-group):only-of-type { border-radius: 18px; }
+  .admin.admin .adm-dishes tbody tr:not(.adm-dish-group) td { display: block; padding: 0; border: 0; background: none; border-radius: 0; text-align: left; }
+  .admin.admin .adm-dishes tbody tr:not(.adm-dish-group) td:first-child { flex: 1 1 100%; min-width: 0; padding: 0; }
+  .admin.admin .adm-dishes tbody tr td:has(.adm-cat-pill) { flex: 1 1 100%; }
+  .admin.admin .adm-dishes .adm-price { margin-right: auto; }
+  .admin.admin .adm-dishes td:has(.adm-stock, .adm-stock-in), .admin.admin .adm-dishes td:has(.switch) { display: flex; align-items: center; gap: 6px; }
+  .admin.admin .adm-dishes td:has(.adm-stock, .adm-stock-in)::before { content: 'Stock'; font-size: 12px; font-weight: 600; color: var(--ink-2); }
+  .admin.admin .adm-dishes .adm-stock { height: 40px; }
+  .admin.admin .adm-dishes .adm-wr-icon { width: 40px; height: 40px; }
+  .admin.admin .adm-dishes td.nowrap { margin-left: auto; }
+  .admin.admin .adm-dish-desc { max-width: 100%; }
+
+  /* Reports: the period picker takes the full row so the dates stay on one line; its panel stays on screen */
+  .admin.admin .adm-page-actions .adm-range { flex: 1 1 100%; }
+  .admin.admin .adm-range > summary span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .admin.admin .adm-range-panel { left: 0; right: 0; width: auto; }
+  .admin.admin .adm-range-panel .seg-tabs { overflow-x: auto; scrollbar-width: none; }
+
+  /* Manage tables dialog: number + seats on the first line, state + remove on the second (was 30px too wide) */
+  .adm-tm .adm-tm-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .adm-tm .adm-tm-no { min-width: 0; }
+  .adm-tm .adm-tm-state { grid-column: 1; grid-row: 2; }
+  .adm-tm .adm-tm-acts { grid-column: 2; grid-row: 2; justify-self: end; }
+
+  /* small links get a finger-sized hit area */
+  .admin.admin .ov-link { min-height: 40px; padding-inline: 10px; }
+}

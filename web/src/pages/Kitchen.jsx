@@ -5,6 +5,7 @@ import { Icon, Brand } from '../icons.jsx';
 import { printTicket, StockPanel } from './KitchenExtras.jsx';
 import './kitchen.css';
 import './kitchen-board.css'; // lane heads, progress, reject button, sticky bar (over staff-theme.css)
+import '../staff-mobile.css'; // phone layout for the top bar
 
 // Board columns, in the order an order moves through the kitchen.
 const COLUMNS = [
