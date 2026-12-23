@@ -1,0 +1,214 @@
+/* ============================================================================
+   Bento layer for the kitchen, waiter and guest pages: the same look as the admin dashboard
+   (pages/admin.css, "Bento layer"), so every screen reads as one product.
+   A light canvas, borderless white cards with big radii and soft shadows, round icon bubbles,
+   pill controls, a floating rounded forest bar for the logo (white "FINE DINE" lettering needs it),
+   a forest banner for the one "state of my shift" strip, and leaf green for "on" states.
+   Leaf #a6d45a always carries dark #10301c text (9.6:1); it marks state, never data.
+   Scoped to .kds / .waiter / .cust / .g-ty, so nothing here reaches the admin or sign-in pages.
+   ============================================================================ */
+:is(.kds, .waiter, .cust, .g-ty) {
+  --canvas: #eef0ea; --card: #ffffff; --leaf: #a6d45a; --leaf-hi: #b7df74; --leaf-ink: #10301c; --leaf-soft: #edf5e0;
+  --r-card: 24px; --r-ctl: 14px; --hair: #eceee8;
+  --card-shadow: 0 1px 2px rgb(16 32 20 / .04), 0 10px 30px rgb(16 32 20 / .06);
+  --card-shadow-hi: 0 2px 4px rgb(16 32 20 / .05), 0 16px 36px rgb(16 32 20 / .1);
+  --bar: linear-gradient(120deg, #0f3622, var(--forest-deep) 60%, #0a2817);
+  background: var(--canvas);
+}
+
+/* ---------------------------------------------------------------- shared: pills, buttons, inputs */
+:is(.kds, .waiter, .cust, .g-ty) .btn { border-radius: 999px; }
+:is(.kds, .waiter, .cust, .g-ty) .icon-btn { border-radius: 50%; }
+:is(.kds, .waiter, .cust, .g-ty) .banner { border: 0; border-radius: 18px; }
+:is(.kds, .waiter) .search-field input, :is(.kds, .waiter) select { border-color: transparent; border-radius: 999px; background-color: var(--card); box-shadow: var(--card-shadow); }
+:is(.kds, .waiter, .cust, .g-ty) .modal, :is(.kds, .waiter, .cust, .g-ty) .sheet { border: 0; border-radius: 26px; }
+
+/* floating forest bar (kitchen and waiter) */
+:is(.kds-top, .w-top).bar-dark {
+  top: 12px; margin: 12px 12px 0; padding: 8px 12px 8px 22px; border-radius: 24px;
+  background:
+    radial-gradient(420px 120px at 0% 0%, rgb(56 104 64 / .45), transparent 70%),
+    var(--bar);
+  box-shadow: 0 14px 32px rgb(10 40 22 / .22);
+}
+.bar-dark :is(.sound-btn, .user-menu > summary) { border-radius: 999px; }
+.bar-dark .sound-btn { border-color: transparent; background: rgb(255 255 255 / .08); }
+.bar-dark .sound-btn:hover:not(:disabled) { background: rgb(255 255 255 / .14); }
+.bar-dark .user-menu > summary { padding-inline: 6px 12px; background: rgb(255 255 255 / .06); }
+.bar-dark .avatar { color: var(--forest); background: linear-gradient(160deg, #f3e8cd, #d9c08a); }
+
+/* ================================================================ kitchen (KDS) */
+.kds .kds-logo { border-right: 0; }
+.kds .kds-nav { gap: 6px; padding: 4px; border-radius: 999px; background: rgb(255 255 255 / .06); }
+.kds .kds-nav-item { border-radius: 999px; }
+.kds .kds-nav-item.on { color: var(--leaf-ink); background: var(--leaf); box-shadow: 0 6px 16px rgb(166 212 90 / .3); }
+.kds .kds-nav-item.on .ico { color: var(--leaf-ink); }
+.kds .kds-time { border-inline: 0; padding: 4px 16px; border-radius: 999px; background: rgb(255 255 255 / .06); }
+
+.kds .kds-main { padding-top: 26px; }
+.kds .kds-titlebar { padding-bottom: 6px; border-bottom: 0; }
+.kds .kds-lead { border-left-color: #d9ddd2; }
+.kds .kds-stats { gap: 0; padding: 12px 8px; border: 0; border-radius: var(--r-card); background: var(--card); box-shadow: var(--card-shadow); }
+.kds .kds-stat + .kds-stat { border-left-color: var(--hair); }
+.kds .kds-stat > .ico { box-sizing: content-box; width: 22px; height: 22px; padding: 11px; border-radius: 50%; color: var(--forest); background: var(--leaf-soft); }
+
+.kds .kds-filters { padding: 18px 0; }
+.kds .kds-chips { padding: 4px; border-radius: 999px; background: var(--card); box-shadow: var(--card-shadow); }
+.kds .kds-chip { border: 0; border-radius: 999px; }
+.kds .kds-chip:hover { background: #f2f4ee; }
+.kds .kds-chip.on { color: var(--leaf-ink); background: var(--leaf); }
+
+.kds .kds-cols { gap: 18px; }
+.kds .kds-col-head { min-height: 82px; padding: 14px 16px; border-radius: 20px; background: var(--card); box-shadow: var(--card-shadow); }
+.kds .kds-col-head > .ico { box-sizing: content-box; flex: none; padding: 10px; border-radius: 50%; color: var(--forest); background: var(--leaf-soft); }
+.kds .kds-count { display: inline-grid; place-items: center; min-width: 30px; margin-left: 4px; padding: 0 9px; border-radius: 999px;
+  font-family: var(--font-sans); font-size: 14px; font-weight: 700; vertical-align: 3px; color: var(--sage-ink); background: var(--leaf-soft); }
+.kds .kds-empty { border: 0; border-radius: 20px; background: #f7f8f4; box-shadow: inset 0 0 0 1.5px #dfe3d8; }
+
+.kds .kds-card { gap: 12px; padding: 16px 16px 14px; border: 0; border-radius: 22px; background: var(--card); box-shadow: var(--card-shadow); }
+.kds .kds-card:hover { box-shadow: var(--card-shadow-hi); }
+.kds .kds-card.waiting { background: #fbfcf9; box-shadow: var(--card-shadow), inset 0 0 0 1.5px #e2e6dc; }
+.kds .kds-card.late { box-shadow: var(--card-shadow), inset 0 0 0 2px #e3a198; }
+.kds .kds-card-top { border-bottom-color: var(--hair); }
+.kds .kds-timer { padding: 4px 10px 4px 8px; border-radius: 999px; background: var(--orange-soft); }
+.kds .kds-card.late .kds-timer { background: var(--red-soft); }
+.kds .items li { border-color: var(--hair); }
+.kds .kds-note { border-radius: 14px; background: #f6f7f2; }
+.kds .kds-btn, .kds .kds-print { border-radius: 999px; }
+.kds .kds-foot { width: fit-content; margin: 24px auto 0; padding: 10px 18px; border-radius: 999px; background: var(--card); box-shadow: var(--card-shadow); }
+
+/* stock dialog (KitchenExtras) */
+.kds .stock-table th { background: #f2f4ee; }
+.kds .stock-table th:first-child { border-radius: 999px 0 0 999px; }
+.kds .stock-table th:last-child { border-radius: 0 999px 999px 0; }
+.kds .stock-table td { border-bottom-color: var(--hair); }
+.kds .stock-head-ico { border-radius: 50%; background: var(--leaf-soft); color: var(--forest); }
+.kds .cat-pill { border-radius: 999px; }
+.kds .cat-pill.on { color: var(--leaf-ink); background: var(--leaf); border-color: var(--leaf); }
+
+@media (max-width: 760px) {
+  :is(.kds-top, .w-top).bar-dark { top: 8px; margin: 8px 8px 0; padding-left: 14px; border-radius: 20px; }
+}
+
+/* ================================================================ waiter */
+.waiter .w-main { padding-top: 26px; }
+
+/* the shift strip becomes the dashboard's forest greeting banner */
+.waiter .w-shift {
+  position: relative; overflow: hidden; margin-top: 18px; padding: 18px 18px 18px 26px; border-radius: var(--r-card); color: #f4f0e4;
+  background:
+    radial-gradient(260px 220px at 92% -40%, rgb(166 212 90 / .28), transparent 70%),
+    radial-gradient(300px 180px at 60% 150%, rgb(195 154 69 / .2), transparent 70%),
+    linear-gradient(120deg, #0f3a24, #1c5236 55%, #2a6a44);
+  box-shadow: 0 16px 36px rgb(16 58 34 / .22);
+}
+.waiter .w-shift::after { content: ''; position: absolute; right: -50px; bottom: -80px; width: 200px; height: 200px; border-radius: 50%; border: 26px solid rgb(255 255 255 / .05); pointer-events: none; }
+.waiter .w-shift > * { position: relative; z-index: 1; }
+.waiter .w-shift-state { color: #fff; }
+.waiter .w-shift-state i { background: var(--leaf); box-shadow: 0 0 0 4px rgb(166 212 90 / .25); }
+.waiter .w-shift-since { color: rgb(244 240 228 / .86); border-left-color: rgb(244 240 228 / .25); }
+.waiter .w-shift .btn { color: var(--leaf-ink); background: var(--leaf); border: 0; box-shadow: 0 8px 20px rgb(166 212 90 / .3); }
+.waiter .w-shift .btn:hover:not(:disabled) { background: var(--leaf-hi); }
+.waiter .w-shift.off { background: var(--card); color: var(--ink); box-shadow: var(--card-shadow), inset 0 0 0 1.5px #ebd1a1; }
+.waiter .w-shift.off::after { display: none; }
+.waiter .w-shift.off .w-shift-state { color: var(--amber); }
+.waiter .w-shift.off .w-shift-state i { background: #d1a85e; box-shadow: 0 0 0 4px rgb(209 168 94 / .2); }
+.waiter .w-shift.off .w-shift-since { color: var(--ink-2); border-left-color: var(--line); }
+
+/* stat tiles = dashboard KPI tiles */
+.waiter .w-stats { gap: 16px; margin-top: 18px; }
+.waiter .w-stat { padding: 16px 18px; border: 0; border-radius: 22px; color: var(--ink); background: var(--card); box-shadow: var(--card-shadow); }
+.waiter .w-stat:hover { box-shadow: var(--card-shadow-hi); }
+.waiter .w-stat > .ico { box-sizing: content-box; padding: 10px; border-radius: 50%; }
+.waiter .w-stat.orange > .ico { color: var(--orange); background: var(--orange-soft); }
+.waiter .w-stat.green > .ico { color: var(--forest); background: var(--leaf-soft); }
+.waiter .w-stat.orange b { color: var(--orange); }
+.waiter .w-stat.green b { color: var(--forest); }
+.waiter .w-stat span { color: var(--ink-2); font-weight: 600; }
+
+.waiter .w-refresh { padding: 6px 14px; border-radius: 999px; background: var(--card); box-shadow: var(--card-shadow); }
+.waiter .w-refresh:hover { background: #f6f8f2; }
+.waiter .w-list { gap: 18px; }
+.waiter .w-empty { border: 0; border-radius: var(--r-card); background: #f7f8f4; box-shadow: inset 0 0 0 1.5px #dfe3d8; }
+
+.waiter .w-table { border: 0; border-radius: var(--r-card); background: var(--card); box-shadow: var(--card-shadow); }
+.waiter .w-table.open { box-shadow: var(--card-shadow-hi); }
+.waiter .w-table-head { padding: 16px; }
+.waiter .w-table-head:hover { background: #f8f9f5; }
+.waiter .w-table-ico { border-radius: 50%; color: var(--forest); background: var(--leaf-soft); }
+.waiter .w-table-no { font-family: var(--font-sans); font-size: 22px; font-weight: 700; letter-spacing: -.01em; }
+.waiter .w-chip { border: 0; }
+.waiter .w-chip.green { color: var(--leaf-ink); background: var(--leaf); }
+.waiter .w-table-body { border-top-color: var(--hair); }
+.waiter .w-order + .w-order { border-top-color: #dfe3d8; }
+.waiter .w-items li, .waiter .w-order-total { border-color: var(--hair); }
+.waiter .w-order-note { border-radius: 14px; background: #f6f7f2; }
+.waiter .pay-btns .btn, .waiter .w-order-actions .btn { border-radius: 999px; }
+.waiter .bill { border: 0; border-radius: 20px; background: #f6f7f2; box-shadow: none; }
+@media (max-width: 560px) {
+  .waiter .w-shift { padding: 14px 14px 14px 18px; }
+  .waiter .w-stats { gap: 10px; }
+  .waiter .w-stat { padding: 12px; border-radius: 18px; }
+  .waiter .w-stat > .ico { padding: 7px; }
+  .waiter .w-table-no { font-size: 19px; }
+}
+
+/* ================================================================ guest phone: menu, cart, orders, bill, thank you */
+.cust .g-top, .g-ty .g-top {
+  top: 8px; margin: 8px 8px 0; border-radius: 22px;
+  background:
+    radial-gradient(320px 110px at 0% 0%, rgb(56 104 64 / .45), transparent 70%),
+    var(--bar);
+  box-shadow: 0 12px 28px rgb(10 40 22 / .22);
+}
+.cust .g-lang { border-color: transparent; border-radius: 999px; background: rgb(255 255 255 / .08); }
+.cust .g-lang:hover { background: rgb(255 255 255 / .14); border-color: transparent; }
+
+.cust .g-table { border-radius: 999px; color: var(--leaf-ink); background: var(--leaf-soft); }
+.cust .g-waiter { border-radius: 999px; }
+
+.cust .g-tabs { gap: 6px; padding: 6px; border: 0; border-radius: 999px; background: var(--card); box-shadow: var(--card-shadow); }
+.cust .g-tabs button { min-height: 54px; border-radius: 999px; }
+.cust .g-tabs button:hover:not(.on) { background: #f2f4ee; }
+.cust .g-tabs button.on { color: var(--leaf-ink); background: var(--leaf); box-shadow: 0 6px 16px rgb(166 212 90 / .3); }
+.cust .g-tabs button.on .g-tab-n { box-shadow: 0 0 0 2px var(--leaf); }
+
+.cust .g-hero-track, .cust .g-hero-slide { border-radius: var(--r-card); }
+.cust .g-hero-btn { color: var(--leaf-ink); background: var(--leaf); border: 0; box-shadow: 0 8px 20px rgb(166 212 90 / .3); }
+.cust .g-hero-btn:hover:not(:disabled) { background: var(--leaf-hi); }
+
+.cust .g-search input { border: 0; border-radius: 999px; background: var(--card); box-shadow: var(--card-shadow); }
+.cust .g-offer { border: 0; border-radius: 20px; box-shadow: var(--card-shadow); }
+.cust .g-offer-ico { border-radius: 50%; }
+
+.cust .g-cats button { border: 0; border-radius: 22px; background: var(--card); box-shadow: var(--card-shadow); }
+.cust .g-cats button .ico { box-sizing: content-box; padding: 8px; border-radius: 50%; background: var(--leaf-soft); }
+.cust .g-cats button:hover { background: #f8f9f5; }
+.cust .g-cats button.on { color: var(--leaf-ink); background: var(--leaf); box-shadow: 0 6px 16px rgb(166 212 90 / .3); }
+.cust .g-cats button.on .ico { color: var(--leaf); background: var(--leaf-ink); }
+.cust .g-cats-bar { background: rgb(238 240 234 / .92); border-bottom: 0; box-shadow: 0 8px 20px rgb(16 32 20 / .06); }
+.cust .g-cats-in button { border: 0; border-radius: 999px; background: var(--card); box-shadow: var(--card-shadow); }
+.cust .g-cats-in button.on { color: var(--leaf-ink); background: var(--leaf); }
+.cust .g-cats-in button.on .ico { color: var(--leaf-ink); }
+.cust .g-sec-count { color: var(--leaf-ink); background: var(--leaf-soft); }
+
+.cust .g-dish { gap: 14px; padding: 10px; border: 0; border-radius: 22px; background: var(--card); box-shadow: var(--card-shadow); }
+.cust .g-dish-img, .cust .g-line-img { border-radius: 16px; }
+.cust .g-add { border-radius: 999px; }
+.cust .stepper { border-radius: 999px; }
+.cust .g-cartbar { border-radius: 999px; box-shadow: 0 16px 36px rgb(10 40 22 / .3); }
+.cust .g-cartbar-go { border-radius: 999px; color: var(--leaf-ink); background: var(--leaf); }
+
+.cust .g-line, .cust .g-kitchen, .cust .g-order, .cust .bill, .g-ty .g-visit, .g-ty .g-rate {
+  border: 0; border-radius: var(--r-card); background: var(--card); box-shadow: var(--card-shadow);
+}
+.cust .g-kitchen textarea { border-radius: 16px; }
+.cust .g-step-row { border-radius: 999px; }
+.cust .g-step.now .g-step-row { background: var(--leaf-soft); }
+.cust .g-qr { border: 0; border-radius: 20px; box-shadow: var(--card-shadow); }
+.cust .opt-chip { border-radius: 999px; }
+.cust .opt-chip.on { color: var(--leaf-ink); background: var(--leaf-soft); border-color: var(--leaf); }
+.g-ty .g-total, .cust .g-total { border-radius: 16px; }
+.g-ty .g-ty-check { border-color: var(--leaf); color: var(--forest); background: var(--leaf-soft); }
+.g-ty .g-ty-mark { color: #7ea84a; }
+.cust .bill-meta { border: 0; border-radius: 16px; background: #f6f7f2; }
