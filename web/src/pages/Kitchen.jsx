@@ -3,6 +3,7 @@ import { api, useInfo, useSocket, useToasts, useNow, elapsed, minutesSince, stat
 import { Toasts, SoundButton, ItemsList, ConfirmDialog, UserMenu } from '../components.jsx';
 import { Icon, Brand } from '../icons.jsx';
 import { printTicket, StockPanel } from './KitchenExtras.jsx';
+import './kitchen.css';
 
 // Board columns, in the order an order moves through the kitchen.
 const COLUMNS = [

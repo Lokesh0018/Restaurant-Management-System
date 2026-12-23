@@ -1,3 +1,4 @@
+@import './admin-overview.css';
 /* ============================================================================
    Admin sidebar: expand and collapse (wide screens, >= 768 px).
    Closed, the sidebar is the icon rail from admin.css. Clicking the round logo opens it
@@ -24,24 +25,38 @@
   .admin .adm-side { transition: width .25s var(--ease, ease), padding .25s var(--ease, ease); }
   .admin .adm-main { transition: margin-left .25s var(--ease, ease); }
 
-  .admin.adm.side-open { --side-w: 248px; }
+  /* tighter icon rail: 44 px targets with 20 px icons instead of 56 px circles */
+  .admin.adm { --side-w: 76px; }
+  .admin .adm-side { padding: 16px 0 14px; }
+  .admin .adm-brand { padding: 0 0 18px; }
+  .admin .adm-emblem { width: 44px; height: 44px; padding: 5px; }
+  .admin .adm-nav { gap: 8px; }
+  .admin .adm-nav button { width: 44px; height: 44px; background: none; }
+  .admin .adm-nav button .ico { width: 20px; height: 20px; }
+  .admin .adm-nav button:hover { background: rgb(255 255 255 / .1); }
+  .admin .adm-nav button.on { box-shadow: 0 4px 12px rgb(166 212 90 / .28); }
+  .admin .adm-nav button > span { left: calc(100% + 14px); font-size: 13.5px; }
+  .admin .adm-nav-badge { top: -4px; right: -4px; }
+  .admin .adm-user .adm-avatar { width: 40px; height: 40px; font-size: 13.5px; box-shadow: 0 0 0 2px rgb(255 255 255 / .1); }
+
+  .admin.adm.side-open { --side-w: 236px; }
   .admin.side-open .adm-side { align-items: stretch; padding: 18px 14px 16px; overflow-x: hidden; overflow-y: auto; }
 
   /* brand row: wordmark on the left, X on the right */
   .admin.side-open .adm-brand { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 0 22px 10px; }
   .admin.side-open .adm-brand-btn { display: none; }
-  .admin.side-open .adm-brand .adm-logo { display: block; --logo-w: 148px; }
+  .admin.side-open .adm-brand .adm-logo { display: block; --logo-w: 150px; }
   .admin.side-open .adm-side-close {
-    display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 50%;
+    display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 50%;
     color: var(--on-dark, #eef3e8); background: rgb(255 255 255 / .08); transition: background .15s;
   }
   .admin.side-open .adm-side-close:hover { background: rgb(255 255 255 / .16); }
   .admin.side-open .adm-side-close:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
   /* nav: round icons become labelled pills */
-  .admin.side-open .adm-nav { justify-items: stretch; gap: 6px; }
+  .admin.side-open .adm-nav { justify-items: stretch; gap: 4px; }
   .admin.side-open .adm-nav button {
-    width: 100%; height: 50px; padding: 0 16px 0 14px; justify-content: flex-start; gap: 14px;
+    width: 100%; height: 44px; padding: 0 14px 0 12px; justify-content: flex-start; gap: 12px;
     border-radius: 999px; background: none; white-space: nowrap;
   }
   .admin.side-open .adm-nav button:hover { background: rgb(255 255 255 / .08); }
@@ -49,15 +64,16 @@
   .admin.side-open .adm-nav button:focus-visible { outline-offset: -2px; }
   .admin.side-open .adm-nav button > span {
     position: static; padding: 0; overflow: hidden; text-overflow: ellipsis;
-    font-size: 15.5px; font-weight: 600; color: inherit; background: none; box-shadow: none;
+    font-size: 15px; font-weight: 600; color: inherit; background: none; box-shadow: none;
     opacity: 1; transform: none; pointer-events: auto; transition: none;
   }
   .admin.side-open .adm-nav-badge { position: static; margin-left: auto; }
+  .admin.side-open .adm-nav button.on { box-shadow: 0 6px 14px rgb(166 212 90 / .22); }
 
   /* account: avatar plus name and role */
   .admin.side-open .adm-user { justify-items: stretch; }
   .admin.side-open .adm-user > summary { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 20px; background: rgb(255 255 255 / .06); }
-  .admin.side-open .adm-user .adm-avatar { width: 42px; height: 42px; font-size: 14px; }
+  .admin.side-open .adm-user .adm-avatar { width: 38px; height: 38px; font-size: 13px; }
   .admin.side-open .adm-user-txt { display: grid; }
   .admin.side-open .adm-user-caret { display: block; }
   .admin.side-open .adm-user-menu { left: 0; right: auto; top: auto; bottom: calc(100% + 8px); width: 100%; }
@@ -65,7 +81,7 @@
 
 /* tablets: float over the page instead of squeezing it */
 @media (min-width: 768px) and (max-width: 1100px) {
-  .admin.adm.side-open { --side-space: 96px; }
+  .admin.adm.side-open { --side-space: 88px; }
   .admin.side-open .adm-side { z-index: 50; box-shadow: 0 24px 60px rgb(10 30 18 / .35); }
   .admin.side-open .adm-side-scrim {
     display: block; position: fixed; inset: 0; z-index: 45; border: 0; padding: 0;

@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import {
-  ArrowRight, ChefHat, CircleAlert, Clock3, ConciergeBell, Eye, EyeOff, Flame, Info, LoaderCircle, LockKeyhole, Mail, QrCode, ShieldCheck,
+  ArrowRight, ChefHat, CircleAlert, Clock3, ConciergeBell, Eye, EyeOff, Flame, Info, LoaderCircle, LockKeyhole, Mail, Moon, QrCode, ShieldCheck, Sun, Sunrise,
 } from 'lucide-react';
 import { api, enableSound, menuImageUrl, money } from './lib.js';
 import logo from './assets/logo.webp';
+import logoMark from './assets/logo-mark.webp';
 import './staff-login.css';
+import './login-theme.css'; // logo theme: black, sunflower yellow, leaf green (after staff-login.css)
 
 // One sign-in for every team: the server's answer carries the role, and main.jsx opens that team's workspace.
 // The panel's live bits: today's date and time, and the three dishes guests order most (with a photo).
@@ -39,7 +41,7 @@ function Favourites({ menu, currency }) {
 }
 
 const PORTALS = [
-  [ShieldCheck, 'Admin', 'Floor, menu and reports'],
+  [ShieldCheck, 'Admin', 'Tables, menu and reports'],
   [ChefHat, 'Kitchen', 'Live orders and stock'],
   [ConciergeBell, 'Waiter', 'Tables, orders and bills'],
 ];
@@ -54,6 +56,7 @@ export function StaffLogin({ onLogin }) {
   const [cuisines, setCuisines] = useState([]);
   const [currency, setCurrency] = useState('₹');
   const [menu, setMenu] = useState([]);
+  const [brand, setBrand] = useState('Euphoria Fine Dine');
   const now = useNow();
 
   // The forest panel shows the restaurant's own cuisines (Admin → Settings tagline), nothing invented.
@@ -61,6 +64,7 @@ export function StaffLogin({ onLogin }) {
     api('/public/info').then((info) => {
       setCuisines(String(info?.tagline || '').split('·').map((s) => s.trim()).filter(Boolean));
       if (info?.currency) setCurrency(info.currency);
+      if (info?.restaurantName) setBrand(info.restaurantName);
     }).catch(() => {});
     api('/public/menu').then((m) => setMenu(Array.isArray(m) ? m : [])).catch(() => {});
   }, []);
@@ -96,6 +100,8 @@ export function StaffLogin({ onLogin }) {
 
   const checkCaps = (event) => setCaps(Boolean(event.getModifierState?.('CapsLock')));
   const invalid = error ? true : undefined;
+  const hour = now.getHours();
+  const [Greet, greeting] = hour < 5 || hour >= 18 ? [Moon, 'Good evening'] : hour < 12 ? [Sunrise, 'Good morning'] : [Sun, 'Good afternoon'];
 
   return <main className="signin">
     {/* forest panel: the logo needs a dark ground (white "FINE DINE" lettering) */}
@@ -111,7 +117,7 @@ export function StaffLogin({ onLogin }) {
       <Favourites menu={menu} currency={currency} />
       <div className="signin-panel-copy">
         <p className="signin-panel-kicker">{cuisines[0] || 'Staff workspace'}</p>
-        <p className="signin-panel-title">{cuisines.length > 1 ? cuisines.slice(1).join(' · ') : 'The floor, the kitchen and the office in one place.'}</p>
+        <p className="signin-panel-title">{cuisines.length > 1 ? cuisines.slice(1).join(' · ') : 'The tables, the kitchen and the office in one place.'}</p>
       </div>
       <ul className="signin-portals" aria-label="One sign-in for every team">
         {PORTALS.map(([Icon, name, what]) => <li key={name}>
@@ -125,8 +131,13 @@ export function StaffLogin({ onLogin }) {
     <form className="signin-card" onSubmit={submit} noValidate
       onInput={(e) => { if (error) setError(''); if (bad[e.target.name]) setBad({ ...bad, [e.target.name]: undefined }); }}
       aria-labelledby="signin-title" aria-describedby="signin-sub" aria-busy={busy}>
+      <div className="signin-card-top" aria-hidden="true">
+        <span className="signin-mark"><img src={logoMark} alt="" width="40" height="40" /></span>
+        <span className="signin-card-brand"><b>{brand}</b><small>Staff workspace</small></span>
+        <span className="signin-badge"><ShieldCheck />Secure sign-in</span>
+      </div>
       <div className="signin-head">
-        <p className="signin-kicker"><LockKeyhole aria-hidden="true" />Staff portal</p>
+        <p className="signin-kicker"><Greet aria-hidden="true" />{greeting} · Staff portal</p>
         <h1 id="signin-title">Welcome back</h1>
         <p id="signin-sub" className="signin-sub">Sign in and we’ll open your workspace.</p>
       </div>
@@ -172,7 +183,13 @@ export function StaffLogin({ onLogin }) {
           ? <><LoaderCircle className="signin-spin" aria-hidden="true" />Signing in…</>
           : <>Sign in<span className="signin-go"><ArrowRight aria-hidden="true" /></span></>}
       </button>
-      <p className="signin-secure"><LockKeyhole aria-hidden="true" />Staff only · your session stays on this device</p>
+      <ul className="signin-teams" aria-label="This sign-in opens the workspace for your team">
+        {PORTALS.map(([Icon, name]) => <li key={name}><Icon aria-hidden="true" />{name}</li>)}
+      </ul>
+      <footer className="signin-card-foot">
+        <span>© {now.getFullYear()} {brand}</span>
+        <span className="signin-secure"><LockKeyhole aria-hidden="true" />Staff only · your session stays on this device</span>
+      </footer>
     </form>
 
   </main>;

@@ -1,0 +1,57 @@
+/* ============================================================================
+   Toasts: one dark card in the Euphoria logo colours on every screen (guest, kitchen, waiter, admin).
+   Tone shows as a coloured icon and a draining time bar (sunflower = info, leaf = done, orange = warning,
+   red = error), so it never relies on colour alone. Hovering or focusing a toast pauses its timer.
+   Loaded last from main.jsx, on top of the older .toast rules in legacy.css and styles.css.
+   ============================================================================ */
+.toasts {
+  position: fixed; right: 20px; bottom: 20px; z-index: 80; display: grid; gap: 10px; width: min(400px, calc(100vw - 24px));
+  max-width: none; pointer-events: none;
+}
+.toast {
+  --tone: #f7d70a; --tone-bg: rgb(247 215 10 / .16);
+  position: relative; display: grid; grid-template-columns: 34px minmax(0, 1fr) 32px; align-items: center; gap: 12px;
+  padding: 12px 10px 14px 12px; overflow: hidden; border: 0; border-radius: 18px; text-align: left; cursor: pointer;
+  color: #f4f4f2; background: #141516; box-shadow: 0 18px 40px rgb(10 12 14 / .28), 0 2px 6px rgb(10 12 14 / .18), inset 0 0 0 1px rgb(255 255 255 / .06);
+  pointer-events: auto; animation: toast-pop .42s cubic-bezier(.2, .9, .25, 1.15) both;
+}
+.toast-ok { --tone: #8fd35c; --tone-bg: rgb(143 211 92 / .16); }
+.toast-warn { --tone: #f5a524; --tone-bg: rgb(245 165 36 / .16); }
+.toast-error { --tone: #ff7a66; --tone-bg: rgb(255 122 102 / .16); }
+.toast-ico { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; color: var(--tone); background: var(--tone-bg); }
+.toast-txt { margin: 0; font-size: 14.5px; font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; }
+.toast-x {
+  display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; cursor: pointer;
+  color: rgb(244 244 242 / .6); background: transparent; transition: color .15s, background-color .15s;
+}
+.toast-x:hover { color: #fff; background: rgb(255 255 255 / .1); }
+.toast-x:focus-visible { outline: 2px solid var(--tone); outline-offset: 1px; }
+.toast-time {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--tone); transform-origin: left center;
+  animation: toast-time linear forwards;
+}
+.toast:hover .toast-time, .toast:focus-within .toast-time { animation-play-state: paused; }
+.toast.leaving { animation: toast-out .22s ease-in forwards; pointer-events: none; }
+
+@keyframes toast-pop { from { opacity: 0; transform: translateY(14px) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes toast-out { to { opacity: 0; transform: translateX(24px) scale(.98); } }
+@keyframes toast-time { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+
+/* phones: full width along the bottom, clear of the home bar */
+@media (max-width: 600px) {
+  .toasts { left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); width: auto; }
+  @keyframes toast-out { to { opacity: 0; transform: translateY(16px) scale(.98); } }
+}
+
+/* "Tap to turn on sound": a gentle pulse until the first tap unlocks audio */
+.sound-wait .ico { animation: sound-nudge 2.4s ease-in-out infinite; transform-origin: 50% 10%; }
+@keyframes sound-nudge { 0%, 70%, 100% { transform: none; } 76% { transform: rotate(14deg); } 82% { transform: rotate(-12deg); } 88% { transform: rotate(6deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .toast { animation: toast-fade .01s both; }
+  .toast.leaving { animation: toast-out .01s forwards; }
+  .sound-wait .ico { animation: none; }
+  @keyframes toast-fade { from { opacity: 0; } to { opacity: 1; } }
+}
+
+@media print { .toasts { display: none !important; } }

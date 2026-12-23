@@ -10,6 +10,8 @@ import { OverviewTab, FLOOR_STATES, tableState, durText, orderValue } from './Ad
 import './admin.css';
 import './admin-side.css';
 import './admin-frame.css'; // reference frame: grey canvas, bare rail, white stage (loaded last)
+import './admin-tables.css';
+import { ManageTablesButton } from './AdminTablesManage.jsx'; // add, edit and remove tables
 
 const TABS = [
   ['overview', 'Overview', 'home'], ['floor', 'Tables', 'grid'], ['waiters', 'Waiters', 'person'], ['menu', 'Menu', 'concierge'],
@@ -322,7 +324,9 @@ function FloorTab({ data, now, cur, selected, setSelected, call, setAsk }) {
 
   return (
     <div className="adm-floor-page">
-      <PageHead title="Tables" sub="Manage tables, check status and take quick actions for a smooth service." />
+      <PageHead title="Tables" sub="Manage tables, check status and take quick actions for a smooth service.">
+        <ManageTablesButton data={data} call={call} setAsk={setAsk} />
+      </PageHead>
 
       <div className="adm-filterbar">
         <label className="adm-select with-ico"><Icon name="layers" size={18} /><span className="sr-only">Status</span>
@@ -339,7 +343,13 @@ function FloorTab({ data, now, cur, selected, setSelected, call, setAsk }) {
           </select>
         </label>
         <ul className="adm-floor-legend" aria-label="Tables by status">
-          {FLOOR_STATES.map((s) => <li key={s.key} className={counts[s.key] ? '' : 'zero'}><i style={{ background: s.color }} />{s.label} ({counts[s.key]})</li>)}
+          {FLOOR_STATES.map((s) => (
+            <li key={s.key} className={counts[s.key] ? '' : 'zero'}>
+              <button type="button" className="adm-floor-chip" aria-pressed={status === s.key} onClick={() => setStatus(status === s.key ? 'all' : s.key)}>
+                <i style={{ background: s.color }} />{s.label}<b>{counts[s.key]}</b>
+              </button>
+            </li>
+          ))}
         </ul>
       </div>
 
@@ -362,7 +372,7 @@ function FloorTab({ data, now, cur, selected, setSelected, call, setAsk }) {
                     </span>
                     <span className={`adm-state s-${st}`}><i />{meta.label}</span>
                     <span className="adm-tile-line"><Icon name="clock" size={16} />{s ? durText(minutesSince(s.opened_at, now)) : '—'}</span>
-                    <span className="adm-tile-line"><Icon name="person" size={16} />{s ? (s.waiter_name || 'No waiter') : '—'}</span>
+                    <span className={`adm-tile-line ${s && !s.waiter_name ? 'warn' : ''}`}><Icon name="person" size={16} />{s ? (s.waiter_name || 'No waiter') : '—'}</span>
                   </button>
                 );
               })}

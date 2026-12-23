@@ -71,8 +71,16 @@ export async function initDb() {
   };
 
   // create the database on first run
+  // (MariaDB, used by many hosts, has no utf8mb4_0900_ai_ci; a hosted database already exists and
+  // its user may not be allowed to create databases, so neither failure stops the start)
   const admin = await mysql.createConnection(base);
-  await admin.query(`CREATE DATABASE IF NOT EXISTS \`${database.replace(/`/g, '')}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci`);
+  const dbName = database.replace(/`/g, '');
+  try {
+    await admin.query(`CREATE DATABASE IF NOT EXISTS \`${dbName}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci`);
+  } catch {
+    try { await admin.query(`CREATE DATABASE IF NOT EXISTS \`${dbName}\` CHARACTER SET utf8mb4`); }
+    catch (e) { console.warn(`[db] could not create database "${dbName}" (${e.code}); using it as it is`); }
+  }
   await admin.end();
 
   pool = mysql.createPool({ ...base, database, connectionLimit: 10, multipleStatements: true, dateStrings: false });

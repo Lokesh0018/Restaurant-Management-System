@@ -3,3 +3,4 @@ web/dist/
 server/.data/
 .env
 rms-deploy.tgz
+euphoria-demo-access.md

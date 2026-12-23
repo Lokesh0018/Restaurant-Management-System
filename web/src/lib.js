@@ -190,42 +190,71 @@ export function statusSince(o) {
     READY: o.ready_at, SERVED: o.served_at }[o.status] || o.created_at;
 }
 
-// ---- sound: browsers allow audio only after a user click, so screens show an "enable sound" button ----
+// ---- sound: always on. Browsers keep audio locked until someone first touches the page, so the first tap,
+// click or key press anywhere unlocks it (no button to find), and it is woken again whenever the screen
+// comes back to the front (phones and tablets suspend audio in the background).
 let audioCtx = null;
+const soundSubs = new Set();
+function audio() {
+  if (!audioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    audioCtx = new AC();
+    audioCtx.onstatechange = () => soundSubs.forEach((fn) => fn());
+  }
+  return audioCtx;
+}
+function wakeSound() {
+  const c = audio();
+  if (c && c.state !== 'running') c.resume().catch(() => {});
+}
+if (typeof window !== 'undefined') {
+  for (const ev of ['pointerdown', 'keydown', 'touchend']) window.addEventListener(ev, wakeSound, { capture: true, passive: true });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && audioCtx) wakeSound(); });
+}
 export function enableSound() {
-  audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-  audioCtx.resume();
+  wakeSound();
   chime('soft');
 }
 export function soundEnabled() {
   return !!audioCtx && audioCtx.state === 'running';
 }
+/** Calls fn whenever sound turns on or off; returns the unsubscribe function. */
+export function onSoundChange(fn) {
+  soundSubs.add(fn);
+  return () => soundSubs.delete(fn);
+}
 export function chime(kind = 'new') {
-  if (!audioCtx) return;
+  if (navigator.vibrate && kind !== 'soft') navigator.vibrate([120, 60, 120]);
+  const c = audio();
+  if (!c) return;
   const notes = { new: [880, 1175, 1568], confirm: [660, 990], ready: [988, 1319, 988], soft: [740] }[kind] || [880];
-  notes.forEach((f, i) => {
-    const o = audioCtx.createOscillator();
-    const g = audioCtx.createGain();
+  const play = () => notes.forEach((f, i) => {
+    const o = c.createOscillator();
+    const g = c.createGain();
     o.frequency.value = f;
     o.type = 'sine';
-    const t = audioCtx.currentTime + i * 0.16;
+    const t = c.currentTime + i * 0.16;
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(0.35, t + 0.02);
     g.gain.exponentialRampToValueAtTime(0.0001, t + 0.15);
-    o.connect(g).connect(audioCtx.destination);
+    o.connect(g).connect(c.destination);
     o.start(t);
     o.stop(t + 0.16);
   });
-  if (navigator.vibrate && kind !== 'soft') navigator.vibrate([120, 60, 120]);
+  if (c.state === 'running') { play(); return; }
+  // suspended (screen was in the background): wake it and play, but never play a stale alert much later
+  const asked = performance.now();
+  c.resume().then(() => { if (performance.now() - asked < 1500) play(); }, () => {});
 }
 
-/** Small toast list. */
+/** Small toast list. Each toast closes itself after ms (0 = stays until dismissed); the timer runs in <Toasts>,
+ *  so it pauses while the pointer is over the toast. */
 export function useToasts() {
   const [toasts, setToasts] = useState([]);
   const push = useCallback((text, tone = 'info', ms = 5000) => {
     const id = Math.random().toString(36).slice(2);
-    setToasts((t) => [...t, { id, text, tone }]);
-    if (ms) setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), ms);
+    setToasts((t) => [...t, { id, text, tone, ms }]);
   }, []);
   const dismiss = useCallback((id) => setToasts((t) => t.filter((x) => x.id !== id)), []);
   return { toasts, push, dismiss };

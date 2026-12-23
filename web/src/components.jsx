@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { api, enableSound, soundEnabled, ORDER_LABEL, TABLE_LABEL } from './lib.js';
+import { api, enableSound, soundEnabled, onSoundChange, ORDER_LABEL, TABLE_LABEL } from './lib.js';
 import { Icon, Logo } from './icons.jsx';
 
 export function StatusPill({ status, small, label }) {
@@ -10,22 +10,43 @@ export function TablePill({ status, label }) {
   return <span className={`pill tb-${status}`}>{label || TABLE_LABEL[status] || status}</span>;
 }
 
+const TOAST_ICON = { ok: 'check', error: 'alert', warn: 'alert', info: 'bell' };
+
 export function Toasts({ toasts, dismiss }) {
   return (
-    <div className="toasts">
-      {toasts.map((t) => (
-        <button key={t.id} className={`toast toast-${t.tone}`} onClick={() => dismiss(t.id)}>{t.text}</button>
-      ))}
+    <div className="toasts" role="region" aria-label="Notifications">
+      {toasts.map((t) => <Toast key={t.id} t={t} dismiss={dismiss} />)}
     </div>
   );
 }
 
+/** One toast: tone icon, message, close button and a bar that drains until it closes (paused on hover). */
+function Toast({ t, dismiss }) {
+  const [leaving, setLeaving] = useState(false);
+  const close = () => setLeaving(true);
+  return (
+    <div className={`toast toast-${t.tone}${leaving ? ' leaving' : ''}`} role={t.tone === 'error' ? 'alert' : 'status'} onClick={close}
+      onAnimationEnd={(e) => { if (e.animationName === 'toast-out') dismiss(t.id); }}>
+      <span className="toast-ico"><Icon name={TOAST_ICON[t.tone] || 'info'} size={18} strokeWidth={2} /></span>
+      <p className="toast-txt">{t.text}</p>
+      <button type="button" className="toast-x" aria-label="Dismiss" onClick={(e) => { e.stopPropagation(); close(); }}>
+        <Icon name="x" size={16} strokeWidth={2} />
+      </button>
+      {t.ms ? <span className="toast-time" aria-hidden="true" style={{ animationDuration: `${t.ms}ms` }}
+        onAnimationEnd={(e) => { e.stopPropagation(); close(); }} /> : null}
+    </div>
+  );
+}
+
+/** Sound is always on: the first tap anywhere unlocks it. Until then this shows a reminder that also unlocks it. */
 export function SoundButton() {
   const [on, setOn] = useState(soundEnabled());
+  useEffect(() => onSoundChange(() => setOn(soundEnabled())), []);
   if (on) return <span className="sound-on" title="Sound alerts are on"><Icon name="ring" size={18} /><span className="sound-txt">Sound on</span></span>;
   return (
-    <button type="button" className="btn btn-ghost sound-btn" onClick={() => { enableSound(); setOn(true); }} title="Tap to enable sound alerts">
-      <Icon name="bell" size={18} /><span className="sound-txt">Tap to enable sound</span>
+    <button type="button" className="btn btn-ghost sound-btn sound-wait" onClick={() => { enableSound(); setOn(soundEnabled()); }}
+      title="Sound alerts start after the first tap on this screen">
+      <Icon name="bell" size={18} /><span className="sound-txt">Tap to turn on sound</span>
     </button>
   );
 }

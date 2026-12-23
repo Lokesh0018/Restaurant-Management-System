@@ -259,6 +259,60 @@ api.get('/admin/qr', requireRole(ROLES.manager), wrap(async () => {
   }));
 }));
 
+// ---- tables: add, change seats or number, remove ----
+// A removed table is switched off, not deleted, so past visits, orders and bills keep their table;
+// adding the same number again switches it back on. A table with guests at it cannot be renumbered or removed.
+const tablesChanged = () => emit('tables.changed', {}, ['admin', 'waiters']);
+function tableInput(body = {}, partial = false) {
+  const out = {};
+  if (!partial || body.tableNo !== undefined) {
+    const n = Number(body.tableNo);
+    if (!Number.isInteger(n) || n < 1 || n > 999) throw new HttpError(400, 'Table number must be a whole number from 1 to 999');
+    out.table_no = n;
+  }
+  if (!partial || body.seats !== undefined) {
+    const s = Number(body.seats ?? 4);
+    if (!Number.isInteger(s) || s < 1 || s > 40) throw new HttpError(400, 'Seats must be a whole number from 1 to 40');
+    out.seats = s;
+  }
+  return out;
+}
+const activeTable = (no) => db.one('SELECT id, table_no, seats FROM restaurant_tables WHERE table_no = $1 AND is_active', [Number(no)]);
+const hasGuests = async (id) => !!(await db.one('SELECT id FROM table_sessions WHERE table_id = $1 AND closed_at IS NULL LIMIT 1', [id]));
+
+api.post('/admin/tables', requireRole(ROLES.manager), wrap(async (req) => {
+  const t = tableInput(req.body);
+  const old = await db.one('SELECT id, is_active FROM restaurant_tables WHERE table_no = $1', [t.table_no]);
+  if (old?.is_active) throw new HttpError(409, `Table ${t.table_no} already exists`);
+  if (old) await db.query('UPDATE restaurant_tables SET seats = $2, is_active = true WHERE id = $1', [old.id, t.seats]);
+  else await db.query('INSERT INTO restaurant_tables(table_no, seats) VALUES ($1, $2)', [t.table_no, t.seats]);
+  tablesChanged();
+  return activeTable(t.table_no);
+}));
+api.patch('/admin/tables/:no', requireRole(ROLES.manager), wrap(async (req) => {
+  const cur = await activeTable(req.params.no);
+  if (!cur) throw new HttpError(404, 'Table not found');
+  const t = tableInput(req.body, true);
+  if (t.table_no !== undefined && t.table_no !== cur.table_no) {
+    if (await hasGuests(cur.id)) throw new HttpError(409, `Table ${cur.table_no} has guests right now. Change its number once they have left.`);
+    const other = await db.one('SELECT is_active FROM restaurant_tables WHERE table_no = $1', [t.table_no]);
+    if (other?.is_active) throw new HttpError(409, `Table ${t.table_no} already exists`);
+    if (other) throw new HttpError(409, `Table ${t.table_no} was removed earlier and keeps its past bills. Add it back instead of renumbering.`);
+  }
+  await db.query('UPDATE restaurant_tables SET table_no = $2, seats = $3 WHERE id = $1',
+    [cur.id, t.table_no ?? cur.table_no, t.seats ?? cur.seats]);
+  tablesChanged();
+  return activeTable(t.table_no ?? cur.table_no);
+}));
+api.delete('/admin/tables/:no', requireRole(ROLES.manager), wrap(async (req) => {
+  const cur = await activeTable(req.params.no);
+  if (!cur) throw new HttpError(404, 'Table not found');
+  if (await hasGuests(cur.id)) throw new HttpError(409, `Table ${cur.table_no} has guests right now. Close their visit before removing it.`);
+  await db.query('UPDATE restaurant_tables SET is_active = false WHERE id = $1', [cur.id]);
+  tablesChanged();
+  return { tableNo: cur.table_no };
+}));
+
 api.post('/admin/sessions/:id/reassign', requireRole(ROLES.manager), wrap((req) =>
   reassignManually(req.params.id, Number(req.body.waiterId), req.user)));
 api.post('/admin/staff/:id/clock-in', requireRole(ROLES.manager), wrap((req) => clockIn(Number(req.params.id))));

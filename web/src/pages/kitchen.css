@@ -1,0 +1,78 @@
+/* ============================================================================
+   Kitchen board polish, layered over styles.css and bento.css.
+   Each column is a lane with its own accent, so a cook reads the step at a glance:
+     Waiting  slate #7b8577 · Accepted blue #4f7fbf · Preparing orange #e0914a
+     Prepared forest #1d7744 · Ready leaf #a6d45a
+   Accents mark lanes and states only; every label stays dark ink on white or a pale tint.
+   ============================================================================ */
+.kds .kds-col { --acc: #7b8577; --acc-soft: #eef0ec; }
+.kds .col-ACCEPTED { --acc: #4f7fbf; --acc-soft: #e9f0f9; }
+.kds .col-PREPARING { --acc: #e0914a; --acc-soft: #fcefe2; }
+.kds .col-PREPARED { --acc: #1d7744; --acc-soft: #e3f1e7; }
+.kds .col-READY { --acc: #8fc043; --acc-soft: #edf5e0; }
+
+/* ---- lanes fill the screen, so the board reads as a board even when it is quiet */
+@media (min-width: 1101px) {
+  .kds .kds-cols { align-items: stretch; }
+  .kds .kds-col {
+    grid-template-rows: auto 1fr; align-content: stretch; min-height: max(360px, calc(100vh - 330px));
+    padding: 8px; border-radius: 28px; background: rgb(255 255 255 / .42); box-shadow: inset 0 0 0 1px rgb(16 32 20 / .04);
+  }
+  .kds .kds-col-body { align-content: start; }
+  .kds .kds-col-body:has(> .kds-empty:only-child) { align-content: stretch; }
+}
+
+/* ---- column heads: equal height, an accent bar on top, tinted icon and count */
+.kds .kds-col-head {
+  position: relative; overflow: hidden; height: 88px; min-height: 0;
+  box-shadow: var(--card-shadow), inset 0 4px 0 var(--acc);
+}
+.kds .kds-col-head > .ico { color: var(--acc); background: var(--acc-soft); }
+.kds .col-PREPARED .kds-col-head > .ico, .kds .col-READY .kds-col-head > .ico { color: #1d6a3e; }
+.kds .kds-col-head h2 { font-size: 21px; }
+.kds .kds-col-head small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.kds .kds-count { color: var(--ink); background: var(--acc-soft); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--acc) 30%, transparent); }
+
+/* ---- empty lane: a calm dashed well with the lane's colour dot */
+.kds .kds-empty {
+  display: grid; place-content: center; justify-items: center; gap: 10px; min-height: 120px;
+  font-weight: 600; color: var(--muted); background: rgb(255 255 255 / .55);
+  box-shadow: none; border: 1.5px dashed #d3d9ca;
+}
+.kds .kds-empty::before {
+  content: ''; width: 12px; height: 12px; border-radius: 50%; background: var(--acc);
+  box-shadow: 0 0 0 6px var(--acc-soft);
+}
+
+/* ---- tickets: lane-coloured edge, a bigger table number, a calmer timer */
+.kds .kds-card { position: relative; overflow: hidden; padding-left: 20px; transition: box-shadow .2s, transform .2s; }
+.kds .kds-card::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 5px; background: var(--acc); }
+.kds .kds-card:hover { transform: translateY(-1px); }
+.kds .kds-card.waiting::before { background: repeating-linear-gradient(180deg, var(--acc) 0 8px, transparent 8px 14px); }
+.kds .kds-table { font-size: 28px; }
+.kds .kds-table small { text-transform: uppercase; letter-spacing: .08em; font-size: 11.5px; font-weight: 700; }
+.kds .kds-timer { margin-left: auto; color: var(--ink); background: var(--acc-soft); }
+.kds .kds-timer b { font-variant-numeric: tabular-nums; }
+.kds .kds-meta { color: var(--ink-2); }
+.kds .kds-waiter { padding: 2px 8px; border-radius: 999px; background: #f2f4ee; }
+.kds .kds-card .items li { padding-block: 7px; }
+.kds .kds-card .items .qty { display: inline-grid; place-items: center; min-width: 30px; padding: 1px 6px; margin-right: 4px; border-radius: 8px;
+  font-weight: 800; font-variant-numeric: tabular-nums; color: var(--ink); background: var(--acc-soft); }
+.kds .kds-card .kds-btn { flex: 1; justify-content: center; min-height: 44px; }
+
+/* running late: red edge and a soft pulse on the ring */
+.kds .kds-card.late::before { background: #c4402b; }
+.kds .kds-card.late { animation: kds-late 2.4s ease-in-out infinite; }
+.kds .kds-card.late .kds-timer { color: #9c2a17; background: #fbe5dd; }
+@keyframes kds-late {
+  0%, 100% { box-shadow: var(--card-shadow), inset 0 0 0 2px #e3a198; }
+  50% { box-shadow: var(--card-shadow), inset 0 0 0 2px #e3a198, 0 0 0 5px rgb(196 64 43 / .12); }
+}
+
+/* ---- the summary tiles beside the title */
+.kds .kds-stat b { font-variant-numeric: tabular-nums; }
+
+@media (prefers-reduced-motion: reduce) {
+  .kds .kds-card, .kds .kds-card.late { animation: none; transition: none; }
+  .kds .kds-card:hover { transform: none; }
+}

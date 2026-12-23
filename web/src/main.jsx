@@ -15,6 +15,7 @@ import './euphoria.css'; // admin look (scoped to .admin); loads after admin.css
 import './pages/admin-qr.css'; // admin Table QR codes page; after admin.css so it wins
 import './pages/admin-reports.css'; // admin Reports page; after admin.css so it wins
 import './pages/admin-side-motion.css'; // admin sidebar expand/collapse motion; after admin-side.css and admin-frame.css
+import './toasts.css'; // toasts on every screen; after the older .toast rules
 
 
 function App() {

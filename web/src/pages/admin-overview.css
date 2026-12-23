@@ -1,0 +1,67 @@
+/* ============================================================================
+   Admin Overview polish, layered over admin.css (kept separate so admin.css can keep changing).
+   Calmer KPI headers that don't wrap, cards that answer the pointer, a leaf accent on section
+   titles, ranked "Top dishes", and tidier chart axes. Colours are the dashboard's own tokens.
+   ============================================================================ */
+
+/* ---- KPI tiles: label on one line, figures in tabular numerals, soft hover */
+.admin .dash-kpis .adm-kpi {
+  position: relative; overflow: hidden; isolation: isolate;
+  transition: box-shadow .2s var(--ease, ease), transform .2s var(--ease, ease);
+}
+.admin .dash-kpis .adm-kpi:hover { box-shadow: 0 2px 4px rgb(16 32 20 / .05), 0 16px 34px rgb(16 32 20 / .1); transform: translateY(-2px); }
+.admin .dash-kpis .adm-kpi-head { gap: 10px; }
+.admin .dash-kpis .adm-kpi-head > .ico { padding: 8px; }
+.admin .dash-kpis .adm-kpi-label { font-size: 14.5px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.admin .dash-kpis .adm-kpi-value { font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.admin .dash-kpis .adm-kpi-foot { color: var(--ink-2); }
+/* a faint leaf corner glow on the white tiles, echoing the hero */
+.admin .dash-kpis .adm-kpi::after {
+  content: ''; position: absolute; z-index: -1; right: -40px; top: -40px; width: 120px; height: 120px; border-radius: 50%;
+  background: radial-gradient(circle, rgb(166 212 90 / .11), transparent 70%); pointer-events: none;
+}
+
+/* ---- section titles: a short leaf bar before "Trends" and "Top dishes" */
+.admin .dash-sec-head h2 { display: flex; align-items: baseline; gap: 0; }
+.admin .dash-sec-head h2::before {
+  content: ''; align-self: center; flex: none; width: 6px; height: 22px; margin-right: 12px; border-radius: 6px;
+  background: linear-gradient(180deg, var(--leaf), #6fb34f);
+}
+
+/* ---- chart cards: hairline under the header, hover lift, tidier axes */
+.admin .dash-card { transition: box-shadow .2s var(--ease, ease); }
+.admin .dash-card:hover { box-shadow: 0 2px 4px rgb(16 32 20 / .05), 0 16px 34px rgb(16 32 20 / .09); }
+.admin .dash-card-head { padding-bottom: 14px; border-bottom: 1px solid #eef1ea; }
+.admin .dash-card-ico { width: 36px; height: 36px; box-shadow: inset 0 0 0 1px rgb(29 119 68 / .08); }
+.admin .dash-card-chart .viz-cols-x span { font-size: 11.5px; letter-spacing: -.01em; overflow: visible; }
+.admin .dash-card-chart .viz-cols-y span { font-size: 12px; }
+.admin .dash-fig b { font-variant-numeric: tabular-nums; }
+.admin .dash-fig small { font-weight: 600; color: var(--ink); }
+
+/* ---- toolbar beside "Trends": one quiet group */
+.admin .dash-sec-tools .dash-icon-btn { box-shadow: var(--card-shadow); }
+
+/* ---- Top dishes: ranked tiles with a hover state */
+.admin .dash-dishes ul { counter-reset: dish; }
+.admin .dash-dishes li {
+  position: relative; counter-increment: dish; padding-right: 48px;
+  background: linear-gradient(120deg, #f6f8f2, #eef3e6); box-shadow: inset 0 0 0 1px #e6ecdd;
+  transition: box-shadow .2s, transform .2s;
+}
+.admin .dash-dishes li:hover { box-shadow: inset 0 0 0 1px #d3e2bf, 0 8px 18px rgb(16 32 20 / .07); transform: translateY(-1px); }
+.admin .dash-dishes li::after {
+  content: '#' counter(dish); position: absolute; right: 14px; top: 50%; transform: translateY(-50%);
+  min-width: 28px; height: 28px; padding: 0 6px; display: grid; place-items: center; box-sizing: border-box;
+  border-radius: 999px; font-size: 12.5px; font-weight: 800; font-variant-numeric: tabular-nums;
+  color: var(--leaf-ink); background: #fff; box-shadow: inset 0 0 0 1px #dfe8d2;
+}
+.admin .dash-dishes li:first-child::after { background: var(--leaf); box-shadow: none; }
+.admin .dash-dish-img { box-shadow: 0 0 0 3px #fff, 0 4px 10px rgb(16 32 20 / .12); }
+
+/* ---- the dark "Tables right now" column: a little more depth */
+.admin .dash-side { box-shadow: 0 18px 40px rgb(10 40 22 / .22); }
+
+@media (prefers-reduced-motion: reduce) {
+  .admin .dash-kpis .adm-kpi, .admin .dash-card, .admin .dash-dishes li { transition: none; }
+  .admin .dash-kpis .adm-kpi:hover, .admin .dash-dishes li:hover { transform: none; }
+}

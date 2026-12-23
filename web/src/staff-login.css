@@ -132,6 +132,60 @@ body:has(.signin) { min-height: 0; background: #eef0ea; }
   animation: signin-in .6s cubic-bezier(.2, .8, .2, 1) .05s both;
 }
 .signin-card > * { animation: signin-rise .5s cubic-bezier(.2, .8, .2, 1) both; }
+/* the card's own ground: a leaf glow top right and the panel's soft ring bottom left */
+.signin-card { isolation: isolate; overflow: hidden; padding-block: 6.2em 5.4em; }
+.signin-card::before, .signin-card::after { content: ''; position: absolute; z-index: -1; pointer-events: none; }
+.signin-card::before {
+  inset: 0;
+  background:
+    radial-gradient(34em 22em at 108% -6%, rgb(166 212 90 / .2), transparent 62%),
+    radial-gradient(26em 18em at -8% 110%, rgb(20 63 40 / .07), transparent 65%),
+    radial-gradient(circle at 1px 1px, rgb(20 63 40 / .07) 1px, transparent 1.6px) 0 0 / 22px 22px;
+  -webkit-mask-image: linear-gradient(180deg, #000, transparent 30%, transparent 70%, #000);
+          mask-image: linear-gradient(180deg, #000, transparent 30%, transparent 70%, #000);
+}
+.signin-card::after {
+  left: -7em; bottom: -9em; width: 20em; height: 20em; border-radius: 50%;
+  border: 2.6em solid rgb(20 63 40 / .045);
+}
+
+/* top row: emblem and name left, "secure" badge right */
+.signin-card-top {
+  position: absolute; top: 1.6em; left: 1.8em; right: 1.8em;
+  display: flex; align-items: center; gap: .8em; animation-delay: 0ms;
+}
+.signin-mark {
+  display: grid; place-items: center; flex: none; width: 2.9em; height: 2.9em; border-radius: 50%;
+  background: radial-gradient(circle at 30% 25%, #24603f, var(--forest-deep)); box-shadow: 0 6px 14px rgb(13 48 30 / .25);
+}
+.signin-mark img { width: 72%; height: 72%; object-fit: contain; }
+.signin-card-brand { display: grid; min-width: 0; line-height: 1.2; }
+.signin-card-brand b { overflow: hidden; font-size: 1em; font-weight: 700; color: var(--ink); white-space: nowrap; text-overflow: ellipsis; }
+.signin-card-brand small { font-size: .8em; color: var(--muted); }
+.signin-badge {
+  display: inline-flex; align-items: center; gap: .45em; margin-left: auto; padding: .45em .9em .45em .7em; border-radius: 999px;
+  font-size: .8em; font-weight: 700; color: var(--leaf-ink); background: #fff; box-shadow: inset 0 0 0 1px #dfe6d6, 0 4px 12px rgb(16 32 20 / .05);
+  white-space: nowrap;
+}
+.signin-badge svg { width: 1.15em; height: 1.15em; color: #2f7a3f; stroke-width: 2; }
+
+/* the three teams this one sign-in opens */
+.signin-teams { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: .5em; margin: 1.3em 0 0; padding: 0; list-style: none; }
+.signin-teams::before { content: 'Opens your workspace:'; width: 100%; margin-bottom: .1em; text-align: center; font-size: .8em; color: var(--muted); }
+.signin-teams li {
+  display: inline-flex; align-items: center; gap: .4em; padding: .38em .85em .38em .6em; border-radius: 999px;
+  font-size: .84em; font-weight: 600; color: var(--ink-2); background: var(--field);
+}
+.signin-teams svg { width: 1.15em; height: 1.15em; color: #2f7a3f; stroke-width: 1.9; }
+
+/* bottom row */
+.signin-card-foot {
+  position: absolute; left: 1.8em; right: 1.8em; bottom: 1.4em;
+  display: flex; align-items: center; justify-content: space-between; gap: 1em; padding-top: 1em;
+  font-size: .8em; color: var(--muted); border-top: 1px solid #e9ede3;
+}
+.signin-card-foot > span:first-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.signin-card-foot .signin-secure { margin: 0; font-size: 1em; white-space: nowrap; }
 .signin-card > :nth-child(n+2) { animation-delay: 70ms; } .signin-card > :nth-child(n+5) { animation-delay: 120ms; }
 .signin-card > :nth-last-child(-n+2) { animation-delay: 170ms; }
 
@@ -236,6 +290,9 @@ body:has(.signin) { min-height: 0; background: #eef0ea; }
   .signin-portals li { padding: 8px 12px; border-radius: 18px; }
 }
 @media (max-height: 760px) { .signin-secure { display: none; } }
+@media (max-height: 760px) and (min-width: 901px) { .signin-teams { display: none; } }
+@media (max-height: 640px) { .signin-card-foot { display: none; } .signin-card { padding-block: 5em 2em; } }
+@media (max-width: 1100px) and (min-width: 901px) { .signin-card-brand small { display: none; } }
 @media (max-height: 820px) and (min-width: 901px) { .signin-fav li:nth-child(3) { display: none; } }
 @media (max-height: 700px) and (min-width: 901px) { .signin-fav { display: none; } }
 @media (max-width: 1100px) and (min-width: 901px) { .signin-now small { display: none; } }
@@ -266,6 +323,8 @@ body:has(.signin) { min-height: 0; background: #eef0ea; }
   .signin-guest { padding: .5em .9em; font-size: 12.5px; }
   .signin-card { justify-content: center; padding: clamp(1.4em, 4vh, 2.6em) max(1.3em, calc((100% - 27em) / 2)) 1.5em; border-radius: 26px; }
   .signin-card h1 { font-size: 2.6em; }
+  .signin-card-top, .signin-teams { display: none; }
+  .signin-card { padding-block: clamp(1.4em, 4vh, 2.6em) 4.4em; }
 }
 @media (max-width: 560px) {
   .signin-guest { display: none; }
@@ -282,7 +341,8 @@ body:has(.signin) { min-height: 0; background: #eef0ea; }
   .signin-panel-copy, .signin-portals, .signin-guest, .signin-fav, .signin-now { display: none; }
   .signin-logo { width: clamp(160px, 30vw, 280px); }
   .signin-card { justify-content: center; padding: .9em 1.4em; border-radius: 22px; }
-  .signin-kicker, .signin-sub { display: none; }
+  .signin-kicker, .signin-sub, .signin-card-top, .signin-card-foot, .signin-teams { display: none; }
+  .signin-card { padding-block: .9em; }
   .signin-head { margin-bottom: .7em; }
   .signin-card h1 { font-size: 1.9em; }
   .signin .signin-label, .signin-label-row { margin-bottom: .35em; }
