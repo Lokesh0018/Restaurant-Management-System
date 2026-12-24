@@ -221,6 +221,30 @@ api.get('/sessions/:id/receipt', requireRole(ROLES.waiter), wrap(async (req) => 
   const r = await billReceipt(req.params.id);
   return { ...r, rows: receiptRows(r, 42) };
 }));
+// every bill made in a date range (restaurant's local dates), newest first, with totals for the page header
+api.get('/admin/bills', requireRole(ROLES.manager), wrap(async (req) => {
+  const st = await getSettings();
+  const tz = tzOffsetMinutes(st.timezone);
+  const day = (s, fallback) => (/^\d{4}-\d{2}-\d{2}$/.test(String(s || '')) ? String(s) : fallback);
+  const today = new Date(Date.now() + tz * 60000).toISOString().slice(0, 10);
+  const from = day(req.query.from, today);
+  const to = day(req.query.to, from);
+  const bills = await db.many(
+    `SELECT b.id, b.bill_no, b.table_session_id AS session_id, b.status, b.subtotal, b.discount, b.offer_text, b.tax, b.total,
+            b.issued_at, b.paid_at, b.payment_method, b.payment_ref, t.table_no, ts.status AS session_status,
+            ts.closed_at IS NULL AS table_open, ib.name AS issued_by, pb.name AS paid_by,
+            (SELECT COALESCE(SUM(oi.qty), 0) FROM order_items oi JOIN orders o ON o.id = oi.order_id
+              WHERE o.table_session_id = b.table_session_id AND o.status = 'SERVED') AS items
+     FROM bills b
+     JOIN table_sessions ts ON ts.id = b.table_session_id
+     JOIN restaurant_tables t ON t.id = ts.table_id
+     LEFT JOIN staff ib ON ib.id = b.issued_by
+     LEFT JOIN staff pb ON pb.id = b.paid_recorded_by
+     WHERE DATE(b.issued_at + INTERVAL $1 MINUTE) BETWEEN $2 AND $3
+     ORDER BY b.issued_at DESC LIMIT 1000`, [tz, from, to]);
+  for (const b of bills) b.table_open = !!b.table_open;
+  return { from, to, currency: st.currency, printer: !!st.printer_host, bills };
+}));
 // send the bill to the network KOT / bill printer set in Settings
 api.post('/sessions/:id/print-bill', requireRole(ROLES.waiter), wrap(async (req) => {
   const st = await getSettings();

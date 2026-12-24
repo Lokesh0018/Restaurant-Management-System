@@ -5,6 +5,7 @@ import {
 import { Brand, Logo, TableIcon, Sprig } from '../icons.jsx';
 import { Toasts, StatusPill, ConfirmDialog, Switch } from '../components.jsx';
 import { SettingsTab, OffersTab, ReportsTab, OptionsEditor } from './AdminExtras.jsx';
+import { BillsTab } from './AdminBills.jsx'; // every bill made: view, PDF, print, record payment
 import { Icon, PageHead, Panel, Empty, plural, initials, pad2 } from './AdminCharts.jsx';
 import { OverviewTab, FLOOR_STATES, tableState, durText, orderValue } from './AdminOverview.jsx';
 import './admin.css';
@@ -23,7 +24,7 @@ import './admin-mobile.css'; // phone fixes: one-column Menu and QR, waiter card
 
 const TABS = [
   ['overview', 'Overview', 'home'], ['floor', 'Tables', 'grid'], ['waiters', 'Waiters', 'person'], ['menu', 'Menu', 'concierge'],
-  ['offers', 'Offers', 'tag'], ['reports', 'Reports', 'chart'], ['settings', 'Settings', 'settings'], ['qr', 'QR codes', 'qr'],
+  ['offers', 'Offers', 'tag'], ['reports', 'Reports', 'chart'], ['bills', 'Bills', 'receipt'], ['settings', 'Settings', 'settings'], ['qr', 'QR codes', 'qr'],
 ];
 const TAB_KEY = 'rms.admin.tab';
 const MAIN_TABS = 4; // on phones the bottom bar shows the first four; the rest open from the More sheet
@@ -171,6 +172,7 @@ export default function Admin({ auth, logout }) {
           {tab === 'menu' && <MenuTab token={auth.token} cur={cur} push={push} tick={menuTick} setAsk={setAsk} />}
           {tab === 'offers' && <OffersTab token={auth.token} push={push} cur={cur} setAsk={setAsk} />}
           {tab === 'reports' && <ReportsTab token={auth.token} push={push} cur={cur} tableCount={data?.tables.length || 0} />}
+          {tab === 'bills' && <BillsTab token={auth.token} cur={cur} push={push} setAsk={setAsk} refreshKey={data} />}
           {tab === 'settings' && <SettingsTab token={auth.token} push={push} />}
           {tab === 'qr' && <QrTab token={auth.token} tables={data?.tables || []} brandName={info.restaurantName} />}
         </main>
@@ -569,7 +571,7 @@ function TableDetail({ t, data, now, cur, call, setAsk, token, onPay }) {
                 }}><Icon name="download" size={16} />PDF</button>
                 <button type="button" className="btn btn-sm btn-ghost adm-outline" title="Print on a printer installed on this device" onClick={async () => {
                   const r = await call(`/sessions/${s.id}/receipt`, null, null, 'GET');
-                  if (r) printReceiptHere(r);
+                  if (r) printReceiptHere(r, cur);
                 }}><Icon name="printer" size={16} />Print here</button>
                 {data.printer && (
                   <button type="button" className="btn btn-sm btn-primary" title="Send to the bill / KOT printer set in Settings"

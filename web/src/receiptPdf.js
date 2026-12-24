@@ -1,65 +1,191 @@
-// The bill as a PDF and as a print from this device, both drawn from the receipt rows the server lays out
-// (GET /api/sessions/:id/receipt). 80 mm wide like a thermal slip, 42 monospaced columns. No library needed.
+// The bill as a PDF and as a print from this device, styled like the bill card on the Settings page:
+// dark header with the logo and tagline, the restaurant's details, dashed dividers, dishes, tax and a bold total.
+// Built by hand (no library): one page, Helvetica, with the logo embedded as a JPEG.
+import logoUrl from './assets/logo.webp';
 
 const PT = 72 / 25.4; // points per mm
-const W = 80 * PT;
-const MARGIN = 5 * PT;
-const COLS = 42;
-const BODY = ((W - 2 * MARGIN) / COLS) / 0.6; // Courier is 0.6 em wide: the font size that fills 42 columns
-const SIZES = { title: BODY * 1.7, big: BODY * 1.5 };
+const W = 80 * PT; // 80 mm wide: fits phones, A4 and thermal paper alike
+const PAD = 6 * PT;
+const INK = '0.078 0.082 0.086';
+const MUTED = '0.36 0.38 0.39';
+const RULE = '0.84 0.85 0.86';
 
-const pdfStr = (s) => String(s ?? '').replace(/[^ -~]/g, '?').replace(/[\\()]/g, (c) => '\\' + c);
-const rowH = (row) => (row.kind === 'text' ? (SIZES[row.size] || BODY) * 1.3 : row.kind === 'rule' ? 7 : row.kind === 'total' ? 26 : 5);
+// Helvetica / Helvetica-Bold advance widths for ASCII 32-126 (1/1000 em), for centring and right-aligning text
+const WIDTHS = {
+  F1: '278 278 355 556 556 889 667 191 333 333 389 584 278 333 278 278 556 556 556 556 556 556 556 556 556 556 278 278 584 584 584 556 1015 667 667 722 722 667 611 778 722 278 500 667 556 833 722 778 667 778 722 667 611 722 667 944 667 667 611 278 278 278 469 556 333 556 556 500 556 556 278 556 556 222 222 500 222 833 556 556 556 556 333 500 278 556 500 722 500 500 500 334 260 334 584'.split(' ').map(Number),
+  F2: '278 333 474 556 556 889 722 238 333 333 389 584 278 333 278 278 556 556 556 556 556 556 556 556 556 556 333 333 584 584 584 611 975 722 722 722 722 667 611 778 722 278 556 722 611 833 722 778 667 778 722 667 611 722 667 944 667 667 611 333 278 333 584 556 333 556 611 556 611 556 333 611 611 278 278 556 278 889 611 611 611 611 389 556 333 611 556 778 556 556 500 389 280 389 584'.split(' ').map(Number),
+};
+const ascii = (s) => String(s ?? '').replace(/₹/g, 'Rs ').replace(/[·•–—]/g, '-').replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/×/g, 'x')
+  .normalize('NFKD').replace(/\p{M}/gu, '').replace(/[^ -~]/g, '?');
+const textW = (s, font, size) => [...ascii(s)].reduce((n, c) => n + (WIDTHS[font][c.charCodeAt(0) - 32] || 556), 0) * size / 1000;
+const pdfStr = (s) => ascii(s).replace(/[\\()]/g, (c) => '\\' + c);
+const rs = (n) => 'Rs ' + Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-/** Build the PDF file (a Blob) for one receipt. */
-export function receiptPdf(r) {
-  const H = Math.ceil(MARGIN * 2 + r.rows.reduce((n, row) => n + rowH(row), 0));
-  let y = H - MARGIN;
-  const ops = ['0 g'];
-  const draw = (s, x, size, bold) => ops.push(`BT /${bold ? 'F2' : 'F1'} ${size.toFixed(2)} Tf ${x.toFixed(2)} ${y.toFixed(2)} Td (${pdfStr(s)}) Tj ET`);
-  for (const row of r.rows) {
-    const h = rowH(row);
-    if (row.kind === 'text') {
-      const size = SIZES[row.size] || BODY;
-      y -= size;
-      const width = row.s.length * size * 0.6;
-      draw(row.s, row.center ? Math.max(MARGIN, (W - width) / 2) : MARGIN, size, row.bold);
-      y -= h - size;
-    } else if (row.kind === 'rule') {
-      y -= h / 2;
-      ops.push(`[2 2] 0 d 0.6 w ${MARGIN.toFixed(2)} ${y.toFixed(2)} m ${(W - MARGIN).toFixed(2)} ${y.toFixed(2)} l S [] 0 d`);
-      y -= h / 2;
-    } else if (row.kind === 'total') {
-      y -= 19;
-      draw(row.l, MARGIN + 4, 19, true);
-      draw(row.r, W - MARGIN - 4 - row.r.length * 19 * 0.6, 19, true);
-      y -= h - 19;
-    } else {
-      y -= h;
+function wrapW(text, font, size, maxW) {
+  const out = [];
+  for (const para of String(text || '').split(/\n/)) {
+    let line = '';
+    for (const word of para.split(/\s+/).filter(Boolean)) {
+      const next = line ? line + ' ' + word : word;
+      if (!line || textW(next, font, size) <= maxW) line = next;
+      else { out.push(line); line = word; }
+    }
+    if (line) out.push(line);
+  }
+  return out;
+}
+
+/** The logo drawn on the dark header colour, as JPEG bytes (null if it cannot be loaded). */
+async function logoJpeg() {
+  try {
+    const img = new Image();
+    img.src = logoUrl;
+    await img.decode();
+    const c = document.createElement('canvas');
+    c.width = 600; c.height = Math.round(600 * img.naturalHeight / img.naturalWidth);
+    const g = c.getContext('2d');
+    g.fillStyle = '#141516'; g.fillRect(0, 0, c.width, c.height);
+    g.drawImage(img, 0, 0, c.width, c.height);
+    const b64 = c.toDataURL('image/jpeg', 0.9).split(',')[1];
+    return { bin: atob(b64), w: c.width, h: c.height };
+  } catch { return null; }
+}
+
+/** Build the PDF (a Blob) for one receipt from GET /api/sessions/:id/receipt. */
+export async function receiptPdf(r) {
+  const logo = await logoJpeg();
+  const R = r.restaurant || {};
+  const inner = W - PAD * 2;
+  const ops = [];
+  // layout pass collects draw calls with y measured from the top; flipped once the page height is known
+  const items = [];
+  let y = 0;
+  const put = (s, { font = 'F1', size = 8, color = INK, align = 'left', x } = {}) => {
+    y += size * 1.18;
+    const w = textW(s, font, size);
+    const at = x ?? (align === 'center' ? (W - w) / 2 : align === 'right' ? W - PAD - w : PAD);
+    items.push({ t: 'text', s, font, size, color, x: at, y });
+    y += size * 0.32;
+  };
+  const row = (l, rgt, o = {}) => {
+    const size = o.size || 8;
+    y += size * 1.18;
+    items.push({ t: 'text', s: l, font: o.lfont || 'F1', size, color: o.lcolor || MUTED, x: PAD, y });
+    items.push({ t: 'text', s: rgt, font: o.rfont || 'F2', size, color: INK, x: W - PAD - textW(rgt, o.rfont || 'F2', size), y });
+    y += size * 0.32 + (o.after || 0);
+  };
+  const dash = (gapTop = 5, gapBottom = 6) => { y += gapTop; items.push({ t: 'dash', y }); y += gapBottom; };
+
+  // dark header: logo + tagline
+  const headTop = y;
+  y += 14;
+  if (logo) {
+    const lw = 52 * PT; const lh = lw * logo.h / logo.w;
+    items.push({ t: 'logo', x: (W - lw) / 2, y: y + lh, w: lw, h: lh });
+    y += lh + 6;
+  } else {
+    put(R.name, { font: 'F2', size: 15, color: '1 1 1', align: 'center' });
+  }
+  for (const l of wrapW(R.tagline, 'F1', 7.6, inner)) put(l, { size: 7.6, color: '0.79 0.8 0.8', align: 'center' });
+  y += 11;
+  items.unshift({ t: 'head', y0: headTop, y1: y });
+
+  // restaurant details
+  y += 10;
+  put(R.name, { font: 'F2', size: 10.5, align: 'center' });
+  y += 2;
+  for (const l of wrapW(R.address, 'F1', 7.8, inner)) put(l, { size: 7.8, color: MUTED, align: 'center' });
+  if (R.phone) put(`Phone ${R.phone}`, { size: 7.8, color: MUTED, align: 'center' });
+  const ids = [R.gstin && `GSTIN ${R.gstin}`, R.fssai && `FSSAI ${R.fssai}`].filter(Boolean).join('     ');
+  if (ids) put(ids, { size: 7, color: MUTED, align: 'center' });
+
+  // bill details
+  dash(8, 3);
+  row(`Bill #${r.billNo}`, `Table ${r.tableNo}`, { lfont: 'F2', lcolor: INK, size: 8.5 });
+  row(r.issuedAt, r.issuedBy ? `By ${r.issuedBy}` : '', { size: 7.2, rfont: 'F1' });
+  row(`Invoice ${r.invoiceNo}`, '', { size: 7.2 });
+
+  // dishes
+  dash(5, 3);
+  for (const l of r.lines) {
+    const amount = rs(l.amount);
+    const name = wrapW(l.name, 'F1', 8.2, inner - textW(amount, 'F2', 8.2) - 8);
+    row(name[0] || '', amount, { size: 8.2, lcolor: INK });
+    for (const more of name.slice(1)) put(more, { size: 8.2 });
+    put(`${l.qty} x ${rs(l.rate)}`, { size: 6.8, color: MUTED });
+    y += 1.5;
+  }
+
+  // totals
+  dash(4, 3);
+  row('Food', rs(r.subtotal), { size: 8.4 });
+  if (r.discount > 0) row(r.offerText ? `Offer: ${r.offerText}`.slice(0, 40) : 'Offer', '-' + rs(r.discount), { size: 8.4 });
+  row(`GST ${r.taxPercent}%`, rs(r.tax), { size: 8.4 });
+  put(`CGST ${r.halfRate}% ${rs(r.cgst)}  +  SGST ${r.halfRate}% ${rs(r.sgst)}`, { size: 6.6, color: MUTED });
+  if (r.rounding) row('Rounding', (r.rounding > 0 ? '+' : '-') + rs(Math.abs(r.rounding)), { size: 8.4 });
+  dash(4, 4);
+  row('Total', rs(r.total), { size: 12, lfont: 'F2', lcolor: INK });
+
+  // payment pill
+  y += 9;
+  const paid = r.status === 'PAID';
+  const pill = paid ? `Paid${r.paymentMethod ? ` - ${String(r.paymentMethod).toUpperCase()}` : ''}`
+    : R.upi ? `Pay with UPI - ${R.upiName || ''}` : 'Payment due';
+  items.push({ t: 'pill', y0: y, y1: y + 22, dark: paid || R.upi, s: pill });
+  y += 22;
+  y += 10;
+  put('Thank you. Visit again!', { size: 7.4, color: MUTED, align: 'center' });
+  y += PAD;
+
+  const H = Math.ceil(y);
+  const fy = (v) => (H - v).toFixed(2);
+  const roundRect = (x, yb, w, h, rad) => {
+    const k = rad * 0.5523;
+    return `${(x + rad).toFixed(2)} ${yb.toFixed(2)} m ${(x + w - rad).toFixed(2)} ${yb.toFixed(2)} l `
+      + `${(x + w - rad + k).toFixed(2)} ${yb.toFixed(2)} ${(x + w).toFixed(2)} ${(yb + rad - k).toFixed(2)} ${(x + w).toFixed(2)} ${(yb + rad).toFixed(2)} c `
+      + `${(x + w).toFixed(2)} ${(yb + h - rad).toFixed(2)} l ${(x + w).toFixed(2)} ${(yb + h - rad + k).toFixed(2)} ${(x + w - rad + k).toFixed(2)} ${(yb + h).toFixed(2)} ${(x + w - rad).toFixed(2)} ${(yb + h).toFixed(2)} c `
+      + `${(x + rad).toFixed(2)} ${(yb + h).toFixed(2)} l ${(x + rad - k).toFixed(2)} ${(yb + h).toFixed(2)} ${x.toFixed(2)} ${(yb + h - rad + k).toFixed(2)} ${x.toFixed(2)} ${(yb + h - rad).toFixed(2)} c `
+      + `${x.toFixed(2)} ${(yb + rad).toFixed(2)} l ${x.toFixed(2)} ${(yb + rad - k).toFixed(2)} ${(x + rad - k).toFixed(2)} ${yb.toFixed(2)} ${(x + rad).toFixed(2)} ${yb.toFixed(2)} c h`;
+  };
+  ops.push('1 1 1 rg', `0 0 ${W.toFixed(2)} ${H} re f`);
+  for (const it of items) {
+    if (it.t === 'head') ops.push('0.078 0.082 0.086 rg', `0 ${fy(it.y1)} ${W.toFixed(2)} ${(it.y1 - it.y0).toFixed(2)} re f`);
+    else if (it.t === 'logo') ops.push(`q ${it.w.toFixed(2)} 0 0 ${it.h.toFixed(2)} ${it.x.toFixed(2)} ${fy(it.y)} cm /Im1 Do Q`);
+    else if (it.t === 'dash') ops.push(`${RULE} RG [2.2 2.2] 0 d 0.9 w ${PAD.toFixed(2)} ${fy(it.y)} m ${(W - PAD).toFixed(2)} ${fy(it.y)} l S [] 0 d`);
+    else if (it.t === 'pill') {
+      ops.push(it.dark ? '0.078 0.082 0.086 rg' : '0.945 0.949 0.945 rg', roundRect(PAD, H - it.y1, inner, it.y1 - it.y0, 11) + ' f');
+      const size = 8.4; const w = textW(it.s, 'F2', size);
+      ops.push(`${it.dark ? '1 1 1' : MUTED} rg BT /F2 ${size} Tf ${((W - w) / 2).toFixed(2)} ${(H - it.y1 + (it.y1 - it.y0) / 2 - size * 0.35).toFixed(2)} Td (${pdfStr(it.s)}) Tj ET`);
+    } else if (it.t === 'text' && it.s) {
+      ops.push(`${it.color} rg BT /${it.font} ${it.size} Tf ${it.x.toFixed(2)} ${fy(it.y)} Td (${pdfStr(it.s)}) Tj ET`);
     }
   }
   const stream = ops.join('\n');
   const objs = [
     '<< /Type /Catalog /Pages 2 0 R >>',
     '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W.toFixed(2)} ${H}] /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> /Contents 4 0 R >>`,
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W.toFixed(2)} ${H}] /Resources << /Font << /F1 5 0 R /F2 6 0 R >>${logo ? ' /XObject << /Im1 8 0 R >>' : ''} >> /Contents 4 0 R >>`,
     `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
-    '<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>',
-    '<< /Type /Font /Subtype /Type1 /BaseFont /Courier-Bold /Encoding /WinAnsiEncoding >>',
-    `<< /Title (${pdfStr(`Bill ${r.billNo} - Table ${r.tableNo}`)}) /Producer (${pdfStr(r.restaurant?.name)}) >>`,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>',
+    `<< /Title (${pdfStr(`Bill ${r.billNo} - Table ${r.tableNo}`)}) /Producer (${pdfStr(R.name)}) >>`,
   ];
-  let out = '%PDF-1.4\n';
+  if (logo) objs.push(`<< /Type /XObject /Subtype /Image /Width ${logo.w} /Height ${logo.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${logo.bin.length} >>\nstream\n${logo.bin}\nendstream`);
+  let out = '%PDF-1.4\n%' + String.fromCharCode(226, 227, 207, 211) + '\n';
   const offsets = [];
   objs.forEach((o, i) => { offsets.push(out.length); out += `${i + 1} 0 obj\n${o}\nendobj\n`; });
   const xref = out.length;
   out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + offsets.map((n) => `${String(n).padStart(10, '0')} 00000 n \n`).join('');
-  out += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R /Info ${objs.length} 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
-  return new Blob([out], { type: 'application/pdf' });
+  out += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R /Info 7 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  // every character is one byte (0-255): write them as bytes, not as UTF-8
+  const bytes = new Uint8Array(out.length);
+  for (let i = 0; i < out.length; i++) bytes[i] = out.charCodeAt(i) & 255;
+  return new Blob([bytes], { type: 'application/pdf' });
 }
 
 /** Save the receipt as a PDF (the browser's download), e.g. Bill-1012-Table-4.pdf. */
-export function downloadReceiptPdf(r) {
-  const url = URL.createObjectURL(receiptPdf(r));
+export async function downloadReceiptPdf(r) {
+  const url = URL.createObjectURL(await receiptPdf(r));
   const a = document.createElement('a');
   a.href = url;
   a.download = `Bill-${r.billNo}-Table-${r.tableNo}.pdf`;
@@ -70,33 +196,57 @@ export function downloadReceiptPdf(r) {
 }
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const inr = (n, cur = '₹') => cur + Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-/**
- * Print the receipt on a printer installed on this device (the KOT printer added to Windows / Android by its IP).
- * Same hidden-frame print as the kitchen ticket; with Chrome's --kiosk-printing it prints with no dialog.
- */
-export function printReceiptHere(r) {
-  const body = r.rows.map((row) => {
-    if (row.kind === 'text') return `<div class="${[row.center && 'c', row.bold && 'b', row.size].filter(Boolean).join(' ')}">${esc(row.s) || '&nbsp;'}</div>`;
-    if (row.kind === 'rule') return '<hr>';
-    if (row.kind === 'total') return `<div class="tot"><span>${esc(row.l)}</span><span>${esc(row.r)}</span></div>`;
-    return '<div class="gap"></div>';
-  }).join('');
+/** Print the bill card on a printer installed on this device (hidden frame, like the kitchen ticket). */
+export function printReceiptHere(r, cur = '₹') {
+  const R = r.restaurant || {};
+  const m = (n) => inr(n, cur);
+  const lines = r.lines.map((l) => `<div class="ln"><span>${esc(l.name)}<small>${l.qty} × ${m(l.rate)}</small></span><b>${m(l.amount)}</b></div>`).join('');
+  const paid = r.status === 'PAID';
+  const pill = paid ? `Paid${r.paymentMethod ? ` · ${esc(String(r.paymentMethod).toUpperCase())}` : ''}` : R.upi ? `Pay with UPI · ${esc(R.upiName || '')}` : 'Payment due';
   const html = `<!doctype html><html><head><meta charset="utf-8"><title>Bill ${r.billNo}</title><style>
-    @page { size: 80mm auto; margin: 3mm; }
-    body { margin: 0; width: 74mm; color: #000; font: 11.4px/1.32 "Courier New", Courier, monospace; }
-    div { white-space: pre; overflow: hidden; } .c { text-align: center; white-space: pre-wrap; } .b { font-weight: 700; }
-    .title { font-size: 19px; line-height: 1.25; } .big { font-size: 17px; } .gap { height: 5px; }
-    hr { border: 0; border-top: 1px dashed #000; margin: 3px 0; }
-    .tot { display: flex; justify-content: space-between; font-size: 24px; font-weight: 700; padding: 2px 4px; }
-  </style></head><body>${body}</body></html>`;
+    @page { size: 80mm auto; margin: 0; }
+    * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body { margin: 0; width: 80mm; font: 12px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: #141516; }
+    .top { background: #141516; color: #c9cccd; text-align: center; padding: 16px 14px 13px; }
+    .top img { width: 58mm; height: auto; display: block; margin: 0 auto 6px; }
+    .body { padding: 12px 16px 16px; text-align: center; color: #5b6164; }
+    .name { color: #141516; font-weight: 700; font-size: 15px; } p { margin: 2px 0; }
+    .ids { font-size: 11px; } hr { border: 0; border-top: 1.5px dashed #d6d9db; margin: 9px 0; }
+    .row, .ln { display: flex; justify-content: space-between; gap: 8px; text-align: left; }
+    .row b, .ln b { color: #141516; white-space: nowrap; } .ln { margin: 4px 0; color: #141516; }
+    .ln small { display: block; color: #5b6164; font-size: 10.5px; } .meta { font-size: 11px; }
+    .tot { font-size: 16px; font-weight: 800; color: #141516; } .sub { font-size: 10.5px; text-align: left; }
+    .pill { margin-top: 12px; padding: 9px; border-radius: 999px; font-weight: 700; background: ${paid || R.upi ? '#141516' : '#f1f2f1'}; color: ${paid || R.upi ? '#fff' : '#5b6164'}; }
+    .thanks { margin-top: 10px; font-size: 11px; }
+  </style></head><body>
+    <div class="top"><img src="${new URL(logoUrl, location.href).href}" alt="">${R.tagline ? esc(R.tagline) : ''}</div>
+    <div class="body">
+      <p class="name">${esc(R.name)}</p>
+      ${R.address ? `<p>${esc(R.address)}</p>` : ''}${R.phone ? `<p>Phone ${esc(R.phone)}</p>` : ''}
+      ${R.gstin || R.fssai ? `<p class="ids">${R.gstin ? `GSTIN ${esc(R.gstin)}` : ''}&nbsp;&nbsp;&nbsp;${R.fssai ? `FSSAI ${esc(R.fssai)}` : ''}</p>` : ''}
+      <hr>
+      <div class="row"><b>Bill #${r.billNo}</b><b>Table ${r.tableNo}</b></div>
+      <div class="row meta"><span>${esc(r.issuedAt)}</span><span>${r.issuedBy ? `By ${esc(r.issuedBy)}` : ''}</span></div>
+      <hr>${lines}<hr>
+      <div class="row"><span>Food</span><b>${m(r.subtotal)}</b></div>
+      ${r.discount > 0 ? `<div class="row"><span>${esc(r.offerText || 'Offer')}</span><b>−${m(r.discount)}</b></div>` : ''}
+      <div class="row"><span>GST ${r.taxPercent}%</span><b>${m(r.tax)}</b></div>
+      <div class="sub">CGST ${r.halfRate}% ${m(r.cgst)} + SGST ${r.halfRate}% ${m(r.sgst)}</div>
+      ${r.rounding ? `<div class="row"><span>Rounding</span><b>${r.rounding > 0 ? '+' : '−'}${m(Math.abs(r.rounding))}</b></div>` : ''}
+      <hr><div class="row tot"><span>Total</span><span>${m(r.total)}</span></div>
+      <div class="pill">${pill}</div>
+      <div class="thanks">Thank you. Visit again!</div>
+    </div>
+  </body></html>`;
   const frame = document.createElement('iframe');
   frame.style.cssText = 'position:fixed;width:0;height:0;border:0;right:0;bottom:0';
   frame.srcdoc = html;
   frame.onload = () => {
-    frame.contentWindow.focus();
-    frame.contentWindow.print();
-    setTimeout(() => frame.remove(), 60000);
+    const img = frame.contentDocument.querySelector('img');
+    const go = () => { frame.contentWindow.focus(); frame.contentWindow.print(); setTimeout(() => frame.remove(), 60000); };
+    if (img && !img.complete) { img.onload = go; img.onerror = go; } else go();
   };
   document.body.appendChild(frame);
 }

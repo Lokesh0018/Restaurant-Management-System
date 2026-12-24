@@ -204,7 +204,13 @@ export async function billReceipt(sessionId) {
   const total = Number(s.bill.total);
   const rounded = Math.round(total);
   return {
-    restaurant: { name: st.restaurant_name, address: st.address, phone: st.phone, gstin: st.gstin, fssai: st.fssai },
+    restaurant: { name: st.restaurant_name, tagline: st.tagline, address: st.address, phone: st.phone, gstin: st.gstin, fssai: st.fssai, upi: !!st.upi_id, upiName: st.upi_name || st.upi_id || null },
+    sessionId: s.id,
+    sessionStatus: s.status,
+    tableOpen: !s.closed_at,
+    paidAt: s.bill.paid_at,
+    taxPercent: Number(st.tax_percent),
+    tax,
     billNo: s.bill.bill_no,
     invoiceNo: `${parts.day}${parts.month}${parts.year.slice(2)}-${s.table_no}-${s.bill.bill_no}`,
     tableNo: s.table_no,
