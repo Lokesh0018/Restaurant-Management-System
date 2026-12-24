@@ -12,7 +12,7 @@ const groupsOf = (m) => {
 const optKey = (picked) => picked.map((p) => `${p.group}:${p.label}`).sort().join('|');
 
 /** The "Add items" pop-up for one table. onSend({ items, note }) resolves true when the order went through. */
-export function AddItemsDialog({ tableNo, token, cur, onClose, onSend }) {
+export function AddItemsDialog({ tableNo, title, token, cur, onClose, onSend }) {
   const [menu, setMenu] = useState(null);
   const [error, setError] = useState('');
   const [query, setQuery] = useState('');
@@ -89,7 +89,7 @@ export function AddItemsDialog({ tableNo, token, cur, onClose, onSend }) {
     <div className="modal-bg" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <form className="modal adm-modal wide adm-addo" onSubmit={send} aria-labelledby="adm-addo-h">
         <div className="adm-modal-head">
-          <div><h2 id="adm-addo-h">Add items · Table {tableNo}</h2><p className="muted small">Goes straight to the kitchen, no waiter confirmation needed.</p></div>
+          <div><h2 id="adm-addo-h">{title || `Add items · Table ${tableNo}`}</h2><p className="muted small">Goes straight to the kitchen, no waiter confirmation needed.</p></div>
           <button type="button" className="icon-btn" aria-label="Close" onClick={onClose}><Icon name="x" size={20} /></button>
         </div>
 

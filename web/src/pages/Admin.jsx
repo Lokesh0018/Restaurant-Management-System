@@ -6,6 +6,7 @@ import { Brand, Logo, TableIcon, Sprig } from '../icons.jsx';
 import { Toasts, StatusPill, ConfirmDialog, Switch } from '../components.jsx';
 import { SettingsTab, OffersTab, ReportsTab, OptionsEditor } from './AdminExtras.jsx';
 import { BillsTab } from './AdminBills.jsx'; // every bill made: view, PDF, print, record payment
+import { ParcelsTab } from './AdminParcels.jsx'; // takeaway orders: add dishes, hand over, bill
 import { Icon, PageHead, Panel, Empty, plural, initials, pad2 } from './AdminCharts.jsx';
 import { OverviewTab, FLOOR_STATES, tableState, durText, orderValue } from './AdminOverview.jsx';
 import './admin.css';
@@ -24,7 +25,7 @@ import './admin-mobile.css'; // phone fixes: one-column Menu and QR, waiter card
 
 const TABS = [
   ['overview', 'Overview', 'home'], ['floor', 'Tables', 'grid'], ['waiters', 'Waiters', 'person'], ['menu', 'Menu', 'concierge'],
-  ['offers', 'Offers', 'tag'], ['reports', 'Reports', 'chart'], ['bills', 'Bills', 'receipt'], ['settings', 'Settings', 'settings'], ['qr', 'QR codes', 'qr'],
+  ['parcels', 'Parcels', 'bag'], ['offers', 'Offers', 'tag'], ['reports', 'Reports', 'chart'], ['bills', 'Bills', 'receipt'], ['settings', 'Settings', 'settings'], ['qr', 'QR codes', 'qr'],
 ];
 const TAB_KEY = 'rms.admin.tab';
 const MAIN_TABS = 4; // on phones the bottom bar shows the first four; the rest open from the More sheet
@@ -172,6 +173,7 @@ export default function Admin({ auth, logout }) {
           {tab === 'menu' && <MenuTab token={auth.token} cur={cur} push={push} tick={menuTick} setAsk={setAsk} />}
           {tab === 'offers' && <OffersTab token={auth.token} push={push} cur={cur} setAsk={setAsk} />}
           {tab === 'reports' && <ReportsTab token={auth.token} push={push} cur={cur} tableCount={data?.tables.length || 0} />}
+          {tab === 'parcels' && <ParcelsTab token={auth.token} cur={cur} push={push} setAsk={setAsk} refreshKey={data} />}
           {tab === 'bills' && <BillsTab token={auth.token} cur={cur} push={push} setAsk={setAsk} refreshKey={data} />}
           {tab === 'settings' && <SettingsTab token={auth.token} push={push} />}
           {tab === 'qr' && <QrTab token={auth.token} tables={data?.tables || []} brandName={info.restaurantName} />}

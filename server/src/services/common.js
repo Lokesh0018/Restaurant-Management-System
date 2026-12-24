@@ -36,6 +36,7 @@ const ORDER_SELECT = `
   SELECT o.id, o.order_no, o.status, o.customer_note, o.subtotal, o.status_reason, o.sla_alerted,
          o.created_at, o.accepted_at, o.preparing_at, o.prepared_at, o.ready_at, o.served_at, o.closed_at,
          o.table_session_id, t.table_no, ts.waiter_id, ts.status AS session_status,
+         ts.kind AS session_kind, ts.parcel_no, ts.customer_name,
          w.name AS waiter_name, cb.name AS confirmed_by_name
   FROM orders o
   JOIN table_sessions ts ON ts.id = o.table_session_id
@@ -62,6 +63,7 @@ export async function orderById(id, q = db) {
 const SESSION_SELECT = `
   SELECT ts.id, ts.table_id, ts.status, ts.waiter_id, ts.opened_at, ts.activated_at, ts.bill_requested_at,
          ts.paid_at, ts.closed_at, ts.closed_by, ts.upi_claimed_at,
+         ts.kind, ts.parcel_no, ts.customer_name, ts.customer_phone,
          t.table_no, w.name AS waiter_name
   FROM table_sessions ts
   JOIN restaurant_tables t ON t.id = ts.table_id
@@ -91,7 +93,7 @@ export async function sessionById(id, q = db) {
 }
 
 export async function openSessionForTable(tableNo, q = db) {
-  return (await sessionsWhere('t.table_no = $1 AND ts.closed_at IS NULL', [tableNo], q))[0] || null;
+  return (await sessionsWhere("t.table_no = $1 AND ts.closed_at IS NULL AND ts.kind = 'dine'", [tableNo], q))[0] || null;
 }
 
 /** Tell every screen that cares about this table to refresh. A table nobody has accepted yet goes to every waiter. */

@@ -65,13 +65,18 @@ CREATE TABLE restaurant_tables (
   id          int AUTO_INCREMENT PRIMARY KEY,
   table_no    int NOT NULL UNIQUE CHECK (table_no BETWEEN 1 AND 999),
   seats       int NOT NULL DEFAULT 4,
-  is_active   boolean NOT NULL DEFAULT true
+  is_active   boolean NOT NULL DEFAULT true,
+  kind        enum('dine','parcel') NOT NULL DEFAULT 'dine' -- one hidden 'parcel' row holds every takeaway order
 );
 
 -- one session = one group's visit: opened by the first QR order, closed by the waiter after payment
 CREATE TABLE table_sessions (
   id                 char(36) PRIMARY KEY DEFAULT (UUID()),
   table_id           int NOT NULL,
+  kind               enum('dine','parcel') NOT NULL DEFAULT 'dine',
+  parcel_no          int,                                -- takeaway: parcel number and who collects it
+  customer_name      varchar(80),
+  customer_phone     varchar(20),
   status             enum('OPENED','ACTIVE','BILL_REQUESTED','PAID','CLOSED') NOT NULL DEFAULT 'OPENED',
   waiter_id          int,                                -- sticky waiter for the whole visit
   opened_at          datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
@@ -81,8 +86,8 @@ CREATE TABLE table_sessions (
   closed_at          datetime(6),
   closed_by          int,
   upi_claimed_at     datetime(6),                        -- guest says they paid by UPI; the waiter checks
-  -- 1 while the visit is open: one open session per table
-  open_flag          tinyint GENERATED ALWAYS AS (IF(closed_at IS NULL, 1, NULL)) STORED,
+  -- 1 while the visit is open: one open session per table (parcels: any number open at once)
+  open_flag          tinyint GENERATED ALWAYS AS (IF(closed_at IS NULL AND kind = 'dine', 1, NULL)) STORED,
   UNIQUE KEY one_open_session_per_table (table_id, open_flag),
   FOREIGN KEY (table_id) REFERENCES restaurant_tables(id),
   FOREIGN KEY (waiter_id) REFERENCES staff(id),

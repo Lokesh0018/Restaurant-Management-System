@@ -16,15 +16,23 @@ const KITCHEN_STEPS = ['PREPARING', 'PREPARED', 'READY'];
  * by: a manager/admin adding items from the Tables page. Their order skips waiter confirmation and goes
  * straight to the kitchen (ACCEPTED); it may also re-open a table whose bill was asked for but not paid.
  */
-export async function placeOrder(tableNo, { items, note } = {}, by = null) {
+/** opts.sessionId: add to that parcel (takeaway) visit instead of the table's open visit (staff only). */
+export async function placeOrder(tableNo, { items, note } = {}, by = null, opts = {}) {
   if (!Array.isArray(items) || !items.length) throw new HttpError(400, 'Your cart is empty');
   if (items.length > 40) throw new HttpError(400, 'Too many items in one order');
 
   const result = await txAs(by?.id ?? null, async (q) => {
-    const table = (await q.query('SELECT * FROM restaurant_tables WHERE table_no = $1 AND is_active FOR UPDATE', [tableNo])).rows[0];
-    if (!table) throw new HttpError(404, 'Table not found');
+    const parcel = !!(opts.sessionId && by);
+    const table = parcel
+      ? (await q.query(`SELECT t.* FROM restaurant_tables t JOIN table_sessions ts ON ts.table_id = t.id
+           WHERE ts.id = $1 AND ts.kind = 'parcel' FOR UPDATE`, [opts.sessionId])).rows[0]
+      : (await q.query("SELECT * FROM restaurant_tables WHERE table_no = $1 AND is_active AND kind = 'dine' FOR UPDATE", [tableNo])).rows[0];
+    if (!table) throw new HttpError(404, parcel ? 'Parcel not found' : 'Table not found');
 
-    let session = (await q.query('SELECT * FROM table_sessions WHERE table_id = $1 AND closed_at IS NULL FOR UPDATE', [table.id])).rows[0];
+    let session = parcel
+      ? (await q.query('SELECT * FROM table_sessions WHERE id = $1 AND closed_at IS NULL FOR UPDATE', [opts.sessionId])).rows[0]
+      : (await q.query("SELECT * FROM table_sessions WHERE table_id = $1 AND closed_at IS NULL AND kind = 'dine' FOR UPDATE", [table.id])).rows[0];
+    if (parcel && !session) throw new HttpError(409, 'This parcel is already closed');
     let opened = false;
     if (!session) {
       const sid = crypto.randomUUID();
@@ -36,7 +44,7 @@ export async function placeOrder(tableNo, { items, note } = {}, by = null) {
       await q.query(`DELETE FROM bills WHERE table_session_id = $1 AND status = 'ISSUED'`, [session.id]);
       await q.query(`UPDATE table_sessions SET status = 'ACTIVE', bill_requested_at = NULL WHERE id = $1`, [session.id]);
     } else if (by && session.status !== 'ACTIVE' && session.status !== 'OPENED') {
-      throw new HttpError(409, `Table ${tableNo} has already paid. Close it first, then start a new order.`);
+      throw new HttpError(409, parcel ? `Parcel #${session.parcel_no} has already paid. Start a new parcel.` : `Table ${tableNo} has already paid. Close it first, then start a new order.`);
     } else if (!['OPENED', 'ACTIVE'].includes(session.status)) {
       throw new HttpError(409, 'The bill for this table is already requested. Please ask your waiter to add items.');
     }

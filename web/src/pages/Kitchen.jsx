@@ -30,9 +30,11 @@ function OrderCard({ o, col, now, station, onMove, onTick, onReject }) {
   const doneQty = o.items.reduce((n, i) => n + (i.isDone ? Number(i.qty) || 0 : 0), 0);
   const pct = count ? Math.round((doneQty / count) * 100) : 0;
   return (
-    <article className={`kds-card ${late ? 'late' : ''} ${o.status === 'PENDING' ? 'waiting' : ''}`} aria-label={`Table ${o.table_no}, order ${o.order_no}`}>
+    <article className={`kds-card ${late ? 'late' : ''} ${o.status === 'PENDING' ? 'waiting' : ''}`} aria-label={`${o.session_kind === 'parcel' ? `Parcel ${o.parcel_no}` : `Table ${o.table_no}`}, order ${o.order_no}`}>
       <div className="kds-card-top">
-        <span className="kds-table"><small>Table</small>T{pad2(o.table_no)}</span>
+        {o.session_kind === 'parcel'
+          ? <span className="kds-table kds-parcel"><small>Parcel</small>P{pad2(o.parcel_no)}</span>
+          : <span className="kds-table"><small>Table</small>T{pad2(o.table_no)}</span>}
         <span className="kds-timer" title={late ? 'Running late' : 'Time in this step'}>
           <Icon name="timer" size={20} /><span><b>{elapsed(since, now)}</b><small>{late ? 'Late' : 'Elapsed'}</small></span>
         </span>
@@ -40,7 +42,9 @@ function OrderCard({ o, col, now, station, onMove, onTick, onReject }) {
       <div className="kds-meta">
         <span>Order #{o.order_no}</span>
         <span>{count} item{count === 1 ? '' : 's'}</span>
-        <span className="kds-waiter" title="Waiter"><Icon name="person" size={14} />{o.waiter_name || 'Unassigned'}</span>
+        {o.session_kind === 'parcel'
+          ? <span className="kds-waiter" title="Parcel for"><Icon name="bag" size={14} />{o.customer_name || 'Takeaway'}</span>
+          : <span className="kds-waiter" title="Waiter"><Icon name="person" size={14} />{o.waiter_name || 'Unassigned'}</span>}
         {o.confirmed_by_name && o.status !== 'PENDING' && o.confirmed_by_name !== o.waiter_name ? <span>Confirmed by {o.confirmed_by_name}</span> : null}
       </div>
       {o.status === 'PREPARING' && (
@@ -184,7 +188,7 @@ export default function Kitchen({ auth, logout }) {
   const shown = orders.filter((o) => {
     if (station !== 'all' && !o.items.some((i) => stationOf(i) === station)) return false;
     if (!needle) return true;
-    const hay = `#${o.order_no} t${o.table_no} t${pad2(o.table_no)} table ${o.table_no} ${o.waiter_name || ''} ${o.items.map((i) => i.name).join(' ')}`;
+    const hay = `#${o.order_no} ${o.session_kind === 'parcel' ? `parcel p${o.parcel_no} ${o.customer_name || ''}` : ''} t${o.table_no} t${pad2(o.table_no)} table ${o.table_no} ${o.waiter_name || ''} ${o.items.map((i) => i.name).join(' ')}`;
     return hay.toLowerCase().includes(needle);
   });
   if (sort === 'new') shown.reverse(); // the server sends oldest first

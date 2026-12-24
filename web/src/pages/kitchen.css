@@ -76,3 +76,5 @@
   .kds .kds-card, .kds .kds-card.late { animation: none; transition: none; }
   .kds .kds-card:hover { transform: none; }
 }
+/* parcel (takeaway) tickets stand out from table tickets */
+.kds .kds-parcel { color: #b4540a; }

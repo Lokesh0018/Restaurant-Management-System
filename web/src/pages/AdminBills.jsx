@@ -18,7 +18,7 @@ export function BillCard({ r, cur }) {
   const m = (n) => money(n, cur);
   const paid = r.status === 'PAID';
   return (
-    <article className="adm-st-bill adm-billcard" aria-label={`Bill ${r.billNo}, Table ${r.tableNo}`}>
+    <article className="adm-st-bill adm-billcard" aria-label={`Bill ${r.billNo}, ${r.place || `Table ${r.tableNo}`}`}>
       <div className="adm-st-bill-top">
         <Brand name={R.name} />
         {R.tagline && <p className="adm-st-tag">{R.tagline}</p>}
@@ -29,7 +29,8 @@ export function BillCard({ r, cur }) {
         {R.phone && <p>Phone {R.phone}</p>}
         {(R.gstin || R.fssai) && <p className="adm-st-ids">{R.gstin && <span>GSTIN {R.gstin}</span>}{R.fssai && <span>FSSAI {R.fssai}</span>}</p>}
         <div className="adm-billcard-meta">
-          <div><b>Bill #{r.billNo}</b><b>Table {r.tableNo}</b></div>
+          <div><b>Bill #{r.billNo}</b><b>{r.place || `Table ${r.tableNo}`}</b></div>
+          {r.isParcel && (r.customerName || r.customerPhone) && <div><span>For {[r.customerName, r.customerPhone].filter(Boolean).join(' · ')}</span></div>}
           <div><span>{r.issuedAt}</span><span>{r.issuedBy ? `By ${r.issuedBy}` : ''}</span></div>
         </div>
         <ul className="adm-billcard-lines" aria-label="Dishes">
@@ -137,14 +138,14 @@ export function BillDialog({ sessionId, token, cur, printer, onClose, onChanged,
             )}
             {r.status === 'PAID' && open && (
               <button type="button" className="btn btn-primary adm-billdlg-main" disabled={busy === 'close'} onClick={() => setAsk({
-                title: `Close Table ${r.tableNo}?`,
-                text: 'The table becomes free for the next guests. The bill stays here and in the reports.',
+                title: r.isParcel ? `Close ${r.place}?` : `Close Table ${r.tableNo}?`,
+                text: r.isParcel ? 'The parcel is handed over and moves to done. The bill stays here and in the reports.' : 'The table becomes free for the next guests. The bill stays here and in the reports.',
                 keepLabel: 'Not yet',
-                confirmLabel: 'Yes, close table',
-                onConfirm: () => act('close', `/sessions/${sessionId}/close`, null, `Table ${r.tableNo} is free again`),
-              })}><Icon name="check" size={18} />Close table</button>
+                confirmLabel: r.isParcel ? 'Yes, close parcel' : 'Yes, close table',
+                onConfirm: () => act('close', `/sessions/${sessionId}/close`, null, r.isParcel ? `${r.place} closed` : `Table ${r.tableNo} is free again`),
+              })}><Icon name="check" size={18} />{r.isParcel ? 'Close parcel' : 'Close table'}</button>
             )}
-            {!open && <p className="muted small adm-billdlg-note"><Icon name="info" size={15} />Table closed: this bill can be viewed and printed only.</p>}
+            {!open && <p className="muted small adm-billdlg-note"><Icon name="info" size={15} />{r.isParcel ? 'Parcel closed' : 'Table closed'}: this bill can be viewed and printed only.</p>}
           </div>
         )}
       </div>
@@ -181,7 +182,7 @@ export function BillsTab({ token, cur, push, setAsk, refreshKey }) {
   const bills = res?.bills || [];
   const q = query.trim().toLowerCase().replace(/^#/, '');
   const shown = bills.filter((b) => (status === 'all' || (status === 'paid' ? b.status === 'PAID' : b.status !== 'PAID'))
-    && (!q || String(b.bill_no).includes(q) || `table ${b.table_no}`.includes(q) || String(b.table_no) === q || (b.issued_by || '').toLowerCase().includes(q)));
+    && (!q || String(b.bill_no).includes(q) || (b.kind === 'parcel' ? `parcel ${b.parcel_no} ${(b.customer_name || '').toLowerCase()} ${b.customer_phone || ''}`.includes(q) : (`table ${b.table_no}`.includes(q) || String(b.table_no) === q)) || (b.issued_by || '').toLowerCase().includes(q)));
   const sum = useMemo(() => {
     const paid = bills.filter((b) => b.status === 'PAID');
     const due = bills.filter((b) => b.status !== 'PAID');
@@ -212,7 +213,7 @@ export function BillsTab({ token, cur, push, setAsk, refreshKey }) {
           ))}
         </div>
         <label className="adm-bills-search"><Icon name="search" size={18} /><span className="sr-only">Search bills</span>
-          <input type="search" placeholder="Bill no., table or staff" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <input type="search" placeholder="Bill no., table, parcel or staff" value={query} onChange={(e) => setQuery(e.target.value)} />
         </label>
       </div>
 
@@ -233,7 +234,7 @@ export function BillsTab({ token, cur, push, setAsk, refreshKey }) {
                   {shown.map((b) => (
                     <tr key={b.id} onClick={() => setOpen(b.session_id)}>
                       <td><b>#{b.bill_no}</b>{b.issued_by && <small>by {b.issued_by}</small>}</td>
-                      <td>Table {b.table_no}</td>
+                      <td>{b.kind === 'parcel' ? <>Parcel #{b.parcel_no}{b.customer_name && <small>{b.customer_name}</small>}</> : `Table ${b.table_no}`}</td>
                       <td>{when(b.issued_at)}</td>
                       <td className="num">{Number(b.items)}</td>
                       <td className="num"><b>{m(Math.round(Number(b.total)))}</b>{Number(b.discount) > 0 && <small>−{m(b.discount)} offer</small>}</td>
@@ -245,7 +246,7 @@ export function BillsTab({ token, cur, push, setAsk, refreshKey }) {
                       </td>
                       <td className="adm-bills-go">
                         <button type="button" className="btn btn-sm btn-ghost adm-outline" onClick={(e) => { e.stopPropagation(); setOpen(b.session_id); }}
-                          aria-label={`Open bill ${b.bill_no}, Table ${b.table_no}`}>View<Icon name="chevron" size={16} /></button>
+                          aria-label={`Open bill ${b.bill_no}, ${b.kind === 'parcel' ? `Parcel ${b.parcel_no}` : `Table ${b.table_no}`}`}>View<Icon name="chevron" size={16} /></button>
                       </td>
                     </tr>
                   ))}

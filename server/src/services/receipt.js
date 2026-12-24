@@ -50,7 +50,8 @@ export function receiptRows(r, cols = 42) {
   pair(`Order By: ${ascii(r.issuedBy || '-')}`.slice(0, cols - 21), r.issuedAt);
   text(`BILL # ${r.billNo}`, { size: 'big', bold: true, center: true });
   rule();
-  pair(`Invoice No # ${r.invoiceNo}`, `Table${r.tableNo}`);
+  pair(`Invoice No # ${r.invoiceNo}`, r.isParcel ? `Parcel ${r.parcelNo}` : `Table${r.tableNo}`);
+  if (r.isParcel && (r.customerName || r.customerPhone)) text(ascii(`Customer: ${[r.customerName, r.customerPhone].filter(Boolean).join(' ')}`).slice(0, cols));
   rule();
   text(pad('Item', nameW) + pad('Qty', 4, true) + pad('Rate', 9, true) + pad('Amount', 9, true), { bold: true });
   rule();

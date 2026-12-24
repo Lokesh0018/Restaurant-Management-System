@@ -1,0 +1,67 @@
+/* Parcels page: cards on the left, the selected parcel on the right (stacked on narrow screens) */
+.admin .adm-parcels { display: grid; gap: 18px; }
+.admin .adm-parcel-new { min-height: 46px; }
+.admin .adm-bills-kpis .good b { color: #13723f; }
+.admin .adm-parcels-body { display: grid; gap: 18px; align-items: start; }
+.admin .adm-parcels-body.has-detail { grid-template-columns: minmax(0, 1fr) minmax(340px, 420px); }
+.admin .adm-parcel-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.admin .adm-parcel-card { display: grid; gap: 8px; width: 100%; min-height: 150px; padding: 16px; font: inherit; text-align: left; color: var(--ink); background: #fff;
+  border: 0; border-radius: 20px; box-shadow: inset 0 0 0 1.5px #e3e5e6; cursor: pointer; transition: box-shadow .18s, background-color .18s; }
+.admin .adm-parcel-card:hover { box-shadow: inset 0 0 0 1.5px #b9bec0; }
+.admin .adm-parcel-card:focus-visible { outline: 2.5px solid #141516; outline-offset: 2px; }
+.admin .adm-parcel-card.on { box-shadow: inset 0 0 0 2.5px #141516; }
+.admin .adm-parcel-card.t-ready { background: #f0faf3; }
+.admin .adm-parcel-card.t-bill { background: #fff8ec; }
+.admin .adm-parcel-no { font-size: 28px; font-weight: 800; letter-spacing: -.02em; line-height: 1; }
+.admin .adm-parcel-no small { display: block; margin-bottom: 4px; font-size: 11.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); }
+.admin .adm-parcel-who { font-weight: 700; overflow-wrap: anywhere; }
+.admin .adm-parcel-who small { display: block; font-weight: 500; color: var(--ink-2); }
+.admin .adm-parcel-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; margin-top: auto; font-size: 13px; color: var(--ink-2); }
+.admin .adm-parcel-foot span { display: inline-flex; align-items: center; gap: 5px; }
+.admin .adm-parcel-foot b { color: var(--ink); }
+.admin .adm-parcel-stage { display: inline-flex; align-items: center; justify-self: start; gap: 7px; padding: 4px 11px; font-size: 13px; font-weight: 700; border-radius: 999px; white-space: nowrap; }
+.admin .adm-parcel-stage i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.admin .adm-parcel-stage.empty, .admin .adm-parcel-stage.done { color: #4f5558; background: #eef0f0; }
+.admin .adm-parcel-stage.cook { color: #8a5a00; background: #fff3cc; }
+.admin .adm-parcel-stage.ready { color: #13723f; background: #dff3e6; }
+.admin .adm-parcel-stage.bill { color: #9a4a08; background: #ffe9d1; }
+.admin .adm-parcel-stage.paid { color: #1d4f91; background: #e2ecfa; }
+
+.admin .adm-parcel-detail { position: sticky; top: 84px; display: grid; gap: 14px; padding: 20px; }
+.admin .adm-parcel-dhead { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.admin .adm-parcel-dhead h2 { margin: 0; font-size: 24px; }
+.admin .adm-parcel-dhead p { margin: 2px 0 0; }
+.admin .adm-parcel-edit { justify-self: start; }
+.admin .adm-parcel-none { margin: 0; padding: 18px; text-align: center; background: #f6f7f6; border-radius: 16px; }
+.admin .adm-parcel-orders { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.admin .adm-parcel-orders > li { display: grid; gap: 8px; padding: 12px 14px; background: #f6f7f6; border-radius: 16px; }
+.admin .adm-parcel-ohead { display: flex; align-items: center; gap: 8px; }
+.admin .adm-parcel-ohead .muted { margin-left: auto; }
+.admin .adm-parcel-step { padding: 2px 9px; font-size: 12.5px; font-weight: 700; color: #4f5558; background: #fff; border-radius: 999px; }
+.admin .adm-parcel-step.s-ready { color: #13723f; background: #dff3e6; }
+.admin .adm-parcel-step.s-preparing, .admin .adm-parcel-step.s-prepared { color: #8a5a00; background: #fff3cc; }
+.admin .adm-parcel-orders ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.admin .adm-parcel-orders ul li { display: flex; align-items: center; gap: 8px; font-size: 14.5px; }
+.admin .adm-parcel-orders ul li > span:first-child { flex: 1; min-width: 0; }
+.admin .adm-parcel-orders ul small { display: block; font-style: italic; color: var(--ink-2); }
+.admin .adm-parcel-amt { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.admin .adm-parcel-rm { width: 36px; height: 36px; color: #a33a2a; }
+.admin .adm-parcel-serve { justify-self: start; min-height: 40px; }
+.admin .adm-parcel-total { display: flex; justify-content: space-between; align-items: baseline; padding-top: 12px; border-top: 1.5px dashed #d6d9db; }
+.admin .adm-parcel-total b { font-size: 22px; font-variant-numeric: tabular-nums; }
+.admin .adm-parcel-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.admin .adm-parcel-actions .btn { flex: 1 1 auto; min-height: 46px; }
+.admin .adm-parcel-hint { display: flex; align-items: flex-start; gap: 6px; flex: 1 0 100%; margin: 0; }
+.admin .adm-parcel-drop { color: #a33a2a; }
+
+.admin .adm-parcel-form { display: grid; gap: 14px; width: min(460px, 96vw); }
+.admin .adm-parcel-field { display: grid; gap: 6px; font-weight: 600; }
+.admin .adm-parcel-input { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 14px; color: var(--ink-2); background: #f1f2f1; border-radius: 14px; }
+.admin .adm-parcel-input:focus-within { background: #fff; box-shadow: inset 0 0 0 2px #141516; }
+.admin .adm-parcel-input input { flex: 1; min-width: 0; font: inherit; font-size: 16px; font-weight: 500; color: var(--ink); background: none; border: 0; outline: 0; }
+
+@media (max-width: 1100px) {
+  .admin .adm-parcels-body.has-detail { grid-template-columns: 1fr; }
+  .admin .adm-parcel-detail { position: static; order: -1; }
+}
+@media (prefers-reduced-motion: reduce) { .admin .adm-parcel-card { transition: none; } }

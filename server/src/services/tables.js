@@ -150,13 +150,13 @@ export async function autoCloseIfNothingLeft(sessionId, actorId = null) {
        WHERE ts.id = $1 AND ts.closed_at IS NULL AND ${NOTHING_LEFT}`, [sessionId, actorId]);
     if (!r.rowCount) return null;
     const s = (await q.query(
-      `SELECT ts.waiter_id,
+      `SELECT ts.waiter_id, ts.kind, ts.parcel_no,
          EXISTS (SELECT 1 FROM orders o WHERE o.table_session_id = ts.id AND o.status = 'REJECTED') AS rejected
        FROM table_sessions ts WHERE ts.id = $1`, [sessionId])).rows[0];
-    return { tableNo: t.table_no, waiterId: s.waiter_id, rejected: !!s.rejected };
+    return { tableNo: t.table_no, waiterId: s.waiter_id, rejected: !!s.rejected, parcelNo: s.kind === 'parcel' ? s.parcel_no : null };
   });
   if (!closed) return false;
-  const text = `Table ${closed.tableNo} closed automatically: all its orders were rejected or cancelled`;
+  const text = `${closed.parcelNo ? `Parcel #${closed.parcelNo}` : `Table ${closed.tableNo}`} closed automatically: all its orders were rejected or cancelled`;
   broadcastTable(closed.tableNo, closed.waiterId, 'table.closed', { auto: true, rejected: closed.rejected });
   broadcastTable(closed.tableNo, closed.waiterId);
   emit('alert', { level: 'info', text }, ['admin', closed.waiterId && `waiter:${closed.waiterId}`]);
@@ -212,8 +212,13 @@ export async function billReceipt(sessionId) {
     taxPercent: Number(st.tax_percent),
     tax,
     billNo: s.bill.bill_no,
-    invoiceNo: `${parts.day}${parts.month}${parts.year.slice(2)}-${s.table_no}-${s.bill.bill_no}`,
+    invoiceNo: `${parts.day}${parts.month}${parts.year.slice(2)}-${s.kind === 'parcel' ? `P${s.parcel_no}` : s.table_no}-${s.bill.bill_no}`,
     tableNo: s.table_no,
+    isParcel: s.kind === 'parcel',
+    parcelNo: s.parcel_no,
+    customerName: s.customer_name,
+    customerPhone: s.customer_phone,
+    place: s.kind === 'parcel' ? `Parcel #${s.parcel_no}` : `Table ${s.table_no}`,
     issuedBy: by?.name || s.waiter_name || null,
     issuedAt: `${parts.day}-${parts.month}-${parts.year} ${parts.hour}:${parts.minute}:${parts.second}`,
     status: s.bill.status,

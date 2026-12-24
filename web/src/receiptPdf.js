@@ -101,7 +101,9 @@ export async function receiptPdf(r) {
 
   // bill details
   dash(8, 3);
-  row(`Bill #${r.billNo}`, `Table ${r.tableNo}`, { lfont: 'F2', lcolor: INK, size: 8.5 });
+  const place = r.place || `Table ${r.tableNo}`;
+  row(`Bill #${r.billNo}`, place, { lfont: 'F2', lcolor: INK, size: 8.5 });
+  if (r.isParcel && (r.customerName || r.customerPhone)) row(`For ${[r.customerName, r.customerPhone].filter(Boolean).join(' - ')}`, '', { size: 7.6, lcolor: INK });
   row(r.issuedAt, r.issuedBy ? `By ${r.issuedBy}` : '', { size: 7.2, rfont: 'F1' });
   row(`Invoice ${r.invoiceNo}`, '', { size: 7.2 });
 
@@ -168,7 +170,7 @@ export async function receiptPdf(r) {
     `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>',
-    `<< /Title (${pdfStr(`Bill ${r.billNo} - Table ${r.tableNo}`)}) /Producer (${pdfStr(R.name)}) >>`,
+    `<< /Title (${pdfStr(`Bill ${r.billNo} - ${r.place || `Table ${r.tableNo}`}`)}) /Producer (${pdfStr(R.name)}) >>`,
   ];
   if (logo) objs.push(`<< /Type /XObject /Subtype /Image /Width ${logo.w} /Height ${logo.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${logo.bin.length} >>\nstream\n${logo.bin}\nendstream`);
   let out = '%PDF-1.4\n%' + String.fromCharCode(226, 227, 207, 211) + '\n';
@@ -188,7 +190,7 @@ export async function downloadReceiptPdf(r) {
   const url = URL.createObjectURL(await receiptPdf(r));
   const a = document.createElement('a');
   a.href = url;
-  a.download = `Bill-${r.billNo}-Table-${r.tableNo}.pdf`;
+  a.download = `Bill-${r.billNo}-${(r.place || `Table ${r.tableNo}`).replace(/[^A-Za-z0-9]+/g, '-').replace(/-$/, '')}.pdf`;
   document.body.appendChild(a);
   a.click();
   a.remove();
@@ -227,7 +229,8 @@ export function printReceiptHere(r, cur = '₹') {
       ${R.address ? `<p>${esc(R.address)}</p>` : ''}${R.phone ? `<p>Phone ${esc(R.phone)}</p>` : ''}
       ${R.gstin || R.fssai ? `<p class="ids">${R.gstin ? `GSTIN ${esc(R.gstin)}` : ''}&nbsp;&nbsp;&nbsp;${R.fssai ? `FSSAI ${esc(R.fssai)}` : ''}</p>` : ''}
       <hr>
-      <div class="row"><b>Bill #${r.billNo}</b><b>Table ${r.tableNo}</b></div>
+      <div class="row"><b>Bill #${r.billNo}</b><b>${esc(r.place || `Table ${r.tableNo}`)}</b></div>
+      ${r.isParcel && (r.customerName || r.customerPhone) ? `<div class="row meta"><span>For ${esc([r.customerName, r.customerPhone].filter(Boolean).join(' · '))}</span></div>` : ''}
       <div class="row meta"><span>${esc(r.issuedAt)}</span><span>${r.issuedBy ? `By ${esc(r.issuedBy)}` : ''}</span></div>
       <hr>${lines}<hr>
       <div class="row"><span>Food</span><b>${m(r.subtotal)}</b></div>

@@ -1,6 +1,7 @@
 /* The admin "Are you sure?" pop-up (ConfirmDialog): centred card, icon badge, side-by-side buttons. */
 
-.admin .modal-bg:has(> .modal.confirm) { background: rgb(14 15 16 / .5); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+/* above any other pop-up (e.g. the bill), so "Close table?" asked from the bill is the one in front */
+.admin .modal-bg:has(> .modal.confirm) { z-index: 45; background: rgb(14 15 16 / .5); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
 .admin .modal.confirm {
   width: min(440px, calc(100vw - 32px)); display: grid; gap: 10px; padding: 28px 26px 24px; text-align: center;
   background: #fff; border: 0; border-radius: 28px; box-shadow: 0 24px 60px rgb(14 15 16 / .28);

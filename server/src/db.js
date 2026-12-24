@@ -125,6 +125,19 @@ export async function initDb() {
   if (reasonCol[0] && !String(reasonCol[0].t).includes("'claim'")) {
     await pool.query("ALTER TABLE waiter_assignments MODIFY reason enum('claim','auto','manual','reassign_timeout','reassign_clockout','clock_in') NOT NULL");
   }
+  // parcels (takeaway): one hidden "parcel" table holds any number of open parcel visits, each with a parcel no. and the
+  // customer's name / phone. open_flag ignores parcels, so many can be open at once.
+  const { rows: hasParcel } = await db.query(
+    "SELECT COUNT(*) AS n FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'table_sessions' AND column_name = 'kind'");
+  if (!hasParcel[0].n) {
+    console.log('[db] adding parcels (takeaway orders)');
+    await pool.query("ALTER TABLE restaurant_tables ADD COLUMN kind enum('dine','parcel') NOT NULL DEFAULT 'dine'");
+    await pool.query(`ALTER TABLE table_sessions ADD COLUMN kind enum('dine','parcel') NOT NULL DEFAULT 'dine' AFTER table_id,
+      ADD COLUMN parcel_no int NULL AFTER kind, ADD COLUMN customer_name varchar(80) NULL AFTER parcel_no,
+      ADD COLUMN customer_phone varchar(20) NULL AFTER customer_name`);
+    await pool.query(`ALTER TABLE table_sessions MODIFY COLUMN open_flag tinyint
+      GENERATED ALWAYS AS (IF(closed_at IS NULL AND kind = 'dine', 1, NULL)) STORED`);
+  }
   // once per database: take the demo options (spice level, half / full, extras) off every dish; the admin adds
   // back any a dish needs from Menu. Past orders keep what guests picked (order_items.options is not touched).
   const { rows: hasOptReset } = await db.query(

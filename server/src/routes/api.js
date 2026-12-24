@@ -2,7 +2,7 @@ import express from 'express';
 import { config } from '../config.js';
 import bcrypt from 'bcryptjs';
 import QRCode from 'qrcode';
-import { db } from '../db.js';
+import { db, txAs } from '../db.js';
 import { emit } from '../realtime.js';
 import { requireRole, requireTable, signStaff, tableUrl, ROLES } from '../auth.js';
 import {
@@ -184,10 +184,10 @@ api.post('/order-items/:id/done', requireRole(ROLES.kitchen), wrap((req) =>
 api.get('/waiter/board', requireRole(ROLES.waiter), wrap(async (req) => {
   const mine = req.user.role === 'WAITER';
   const sessions = mine
-    ? await sessionsWhere('ts.closed_at IS NULL AND ts.waiter_id = $1', [req.user.id])
-    : await sessionsWhere('ts.closed_at IS NULL', []);
+    ? await sessionsWhere("ts.closed_at IS NULL AND ts.waiter_id = $1 AND ts.kind = 'dine'", [req.user.id])
+    : await sessionsWhere("ts.closed_at IS NULL AND ts.kind = 'dine'", []);
   // tables nobody has accepted yet: any waiter may take one
-  const waiting = mine ? await sessionsWhere('ts.closed_at IS NULL AND ts.waiter_id IS NULL', []) : [];
+  const waiting = mine ? await sessionsWhere("ts.closed_at IS NULL AND ts.waiter_id IS NULL AND ts.kind = 'dine'", []) : [];
   const shift = await db.one('SELECT * FROM shifts WHERE staff_id = $1 AND clock_out_at IS NULL', [req.user.id]);
   const st = await getSettings();
   return { onShift: !!shift, shiftSince: shift ? shift.clock_in_at : null, sessions, waiting, currency: st.currency, taxPercent: Number(st.tax_percent), restaurantName: st.restaurant_name,
@@ -232,6 +232,7 @@ api.get('/admin/bills', requireRole(ROLES.manager), wrap(async (req) => {
   const bills = await db.many(
     `SELECT b.id, b.bill_no, b.table_session_id AS session_id, b.status, b.subtotal, b.discount, b.offer_text, b.tax, b.total,
             b.issued_at, b.paid_at, b.payment_method, b.payment_ref, t.table_no, ts.status AS session_status,
+            ts.kind, ts.parcel_no, ts.customer_name, ts.customer_phone,
             ts.closed_at IS NULL AS table_open, ib.name AS issued_by, pb.name AS paid_by,
             (SELECT COALESCE(SUM(oi.qty), 0) FROM order_items oi JOIN orders o ON o.id = oi.order_id
               WHERE o.table_session_id = b.table_session_id AND o.status = 'SERVED') AS items
@@ -303,7 +304,7 @@ api.get('/admin/overview', requireRole(ROLES.manager), wrap(async () => {
   const tz = tzOffsetMinutes(st.timezone);
   const tables = await db.many(
     'SELECT t.table_no, t.seats FROM restaurant_tables t WHERE t.is_active ORDER BY t.table_no');
-  const sessions = await sessionsWhere('ts.closed_at IS NULL', []);
+  const sessions = await sessionsWhere("ts.closed_at IS NULL AND ts.kind = 'dine'", []);
   const waiters = await db.many(
     `SELECT s.id, s.name, s.email, s.phone,
             EXISTS (SELECT 1 FROM shifts sh WHERE sh.staff_id = s.id AND sh.clock_out_at IS NULL) AS on_shift,
@@ -356,7 +357,8 @@ const hasGuests = async (id) => !!(await db.one('SELECT id FROM table_sessions W
 
 api.post('/admin/tables', requireRole(ROLES.manager), wrap(async (req) => {
   const t = tableInput(req.body);
-  const old = await db.one('SELECT id, is_active FROM restaurant_tables WHERE table_no = $1', [t.table_no]);
+  const old = await db.one('SELECT id, is_active, kind FROM restaurant_tables WHERE table_no = $1', [t.table_no]);
+  if (old?.kind === 'parcel') throw new HttpError(409, `Number ${t.table_no} is kept for parcels. Pick another table number.`);
   if (old?.is_active) throw new HttpError(409, `Table ${t.table_no} already exists`);
   if (old) await db.query('UPDATE restaurant_tables SET seats = $2, is_active = true WHERE id = $1', [old.id, t.seats]);
   else await db.query('INSERT INTO restaurant_tables(table_no, seats) VALUES ($1, $2)', [t.table_no, t.seats]);
@@ -385,6 +387,80 @@ api.delete('/admin/tables/:no', requireRole(ROLES.manager), wrap(async (req) => 
   await db.query('UPDATE restaurant_tables SET is_active = false WHERE id = $1', [cur.id]);
   tablesChanged();
   return { tableNo: cur.table_no };
+}));
+
+// ---------- parcels (takeaway): the admin takes the order, the kitchen cooks it, the admin bills it ----------
+/** The hidden table that holds every parcel visit (made on first use, with a number no real table has). */
+async function parcelTable() {
+  const t = await db.one("SELECT id, table_no FROM restaurant_tables WHERE kind = 'parcel' LIMIT 1");
+  if (t) return t;
+  const used = new Set((await db.many('SELECT table_no FROM restaurant_tables')).map((r) => r.table_no));
+  let no = 999;
+  while (used.has(no) && no > 1) no--;
+  await db.query("INSERT INTO restaurant_tables(table_no, seats, is_active, kind) VALUES ($1, 1, false, 'parcel')", [no]);
+  return db.one("SELECT id, table_no FROM restaurant_tables WHERE kind = 'parcel' LIMIT 1");
+}
+const parcelInput = (b = {}) => {
+  const name = String(b.name ?? '').trim().slice(0, 80);
+  const phone = String(b.phone ?? '').replace(/[^\d+ -]/g, '').trim().slice(0, 20);
+  if (phone && phone.replace(/\D/g, '').length < 6) throw new HttpError(400, 'Enter a full phone number, or leave it empty');
+  return { name: name || null, phone: phone || null };
+};
+async function parcelById(id) {
+  const s = await sessionById(id);
+  if (!s || s.kind !== 'parcel') throw new HttpError(404, 'Parcel not found');
+  return s;
+}
+const parcelsChanged = () => emit('admin.changed', {}, ['admin']);
+
+// open parcels plus the ones closed on the chosen day (restaurant's local date; today by default)
+api.get('/admin/parcels', requireRole(ROLES.manager), wrap(async (req) => {
+  const st = await getSettings();
+  const tz = tzOffsetMinutes(st.timezone);
+  const today = new Date(Date.now() + tz * 60000).toISOString().slice(0, 10);
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.day || '')) ? String(req.query.day) : today;
+  const list = await sessionsWhere(
+    `ts.kind = 'parcel' AND ((ts.closed_at IS NULL AND $3 = $2) OR DATE(ts.opened_at + INTERVAL $1 MINUTE) = $2)`, [tz, day, today]);
+  list.sort((a, b) => new Date(b.opened_at) - new Date(a.opened_at));
+  return { day, today, currency: st.currency, printer: !!st.printer_host, parcels: list };
+}));
+api.post('/admin/parcels', requireRole(ROLES.manager), wrap(async (req) => {
+  const p = parcelInput(req.body);
+  const t = await parcelTable();
+  const id = crypto.randomUUID();
+  await txAs(req.user.id, async (q) => {
+    await q.query('SELECT id FROM restaurant_tables WHERE id = $1 FOR UPDATE', [t.id]); // one number per parcel
+    const { rows } = await q.query("SELECT COALESCE(MAX(parcel_no), 0) + 1 AS n FROM table_sessions WHERE kind = 'parcel'");
+    await q.query(
+      `INSERT INTO table_sessions(id, table_id, kind, parcel_no, customer_name, customer_phone) VALUES ($1, $2, 'parcel', $3, $4, $5)`,
+      [id, t.id, rows[0].n, p.name, p.phone]);
+  });
+  parcelsChanged();
+  return sessionById(id);
+}));
+api.patch('/admin/parcels/:id', requireRole(ROLES.manager), wrap(async (req) => {
+  const s = await parcelById(req.params.id);
+  const p = parcelInput({ name: s.customer_name, phone: s.customer_phone, ...req.body });
+  await db.query('UPDATE table_sessions SET customer_name = $2, customer_phone = $3 WHERE id = $1', [s.id, p.name, p.phone]);
+  parcelsChanged();
+  return sessionById(s.id);
+}));
+api.post('/admin/parcels/:id/orders', requireRole(ROLES.manager), wrap(async (req) => {
+  const s = await parcelById(req.params.id);
+  const o = await placeOrder(s.table_no, req.body || {}, req.user, { sessionId: s.id });
+  parcelsChanged();
+  return o;
+}));
+// a parcel with nothing ordered (or only cancelled dishes) can be dropped
+api.delete('/admin/parcels/:id', requireRole(ROLES.manager), wrap(async (req) => {
+  const s = await parcelById(req.params.id);
+  if (s.closed_at) return { ok: true };
+  if (s.orders.some((o) => !['REJECTED', 'CANCELLED'].includes(o.status))) {
+    throw new HttpError(409, `Parcel #${s.parcel_no} has dishes on it. Remove them first, or bill it.`);
+  }
+  await db.query(`UPDATE table_sessions SET status = 'CLOSED', closed_at = now(), closed_by = $2 WHERE id = $1`, [s.id, req.user.id]);
+  parcelsChanged();
+  return { ok: true };
 }));
 
 // manager/admin adds dishes to a table from the Tables page; the order goes straight to the kitchen
