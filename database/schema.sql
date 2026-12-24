@@ -228,6 +228,11 @@ CREATE TABLE bills (
   total            decimal(10,2) NOT NULL,
   discount         decimal(10,2) NOT NULL DEFAULT 0,
   offer_text       varchar(100),
+  offer_discount   decimal(10,2) NOT NULL DEFAULT 0, -- the running offer's part of discount
+  extra_discount   decimal(10,2) NOT NULL DEFAULT 0, -- the manager's own discount (part of discount)
+  extra_kind       varchar(10),                -- percent / amount
+  extra_value      decimal(10,2),
+  extra_note       varchar(60),
   issued_by        int,
   issued_at        datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
   payment_method   varchar(20),                -- cash / upi / card

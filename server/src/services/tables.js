@@ -24,9 +24,47 @@ export async function requestBill(tableNo) {
   return sessionById(s.id);
 }
 
-/** Waiter generates the bill. Every order must be served (or rejected/cancelled) first. */
-export async function issueBill(sessionId, user) {
-  const s = await sessionById(sessionId);
+/**
+ * A discount the manager gives by hand on top of any running offer: a percent of the food after the offer,
+ * or a rupee amount (never more than that food). { kind: 'percent' | 'amount', value, note } or null.
+ */
+export function discountInput(d) {
+  if (d == null || d === '' || d.kind === 'none' || !Number(d.value)) return null;
+  const kind = d.kind === 'amount' ? 'amount' : d.kind === 'percent' ? 'percent' : null;
+  if (!kind) throw new HttpError(400, 'Discount must be a percent or an amount');
+  const value = round2(Number(d.value));
+  if (!Number.isFinite(value) || value < 0) throw new HttpError(400, 'Enter a discount of 0 or more');
+  if (kind === 'percent' && value > 100) throw new HttpError(400, 'A percent discount can be at most 100%');
+  if (kind === 'amount' && value > 1000000) throw new HttpError(400, 'That discount is too large');
+  const note = String(d.note ?? '').trim().slice(0, 60) || null;
+  return { kind, value, note };
+}
+export function extraDiscountOf(extra, base) {
+  if (!extra || base <= 0) return 0;
+  return round2(extra.kind === 'percent' ? (base * extra.value) / 100 : Math.min(extra.value, base));
+}
+const storedExtra = (b) => (b && b.extra_kind ? { kind: b.extra_kind, value: Number(b.extra_value), note: b.extra_note } : null);
+
+/** What the bill comes to: food, the best running offer, the manager's discount, GST. Nothing is saved. */
+async function computeBill(s, extra) {
+  const served = s.orders.filter((o) => o.status === 'SERVED');
+  const st = await getSettings();
+  const subtotal = round2(served.reduce((sum, o) => sum + Number(o.subtotal), 0));
+  // the best offer running right now (category of each line decides category offers)
+  const lines = await db.many(
+    `SELECT m.category_id AS categoryId, (oi.unit_price * oi.qty) AS amount
+     FROM order_items oi JOIN orders o ON o.id = oi.order_id JOIN menu_items m ON m.id = oi.menu_item_id
+     WHERE o.table_session_id = $1 AND o.status = 'SERVED'`, [s.id]);
+  const { discount: offerDiscount, offer } = bestDiscount(await runningOffers(st), lines.map((l) => ({ ...l, amount: Number(l.amount) })));
+  const afterOffer = round2(subtotal - offerDiscount);
+  const extraDiscount = extraDiscountOf(extra, afterOffer);
+  const discount = round2(offerDiscount + extraDiscount);
+  const taxPercent = Number(st.tax_percent);
+  const tax = round2(((subtotal - discount) * taxPercent) / 100);
+  return { subtotal, offerDiscount, offerText: offer ? offer.title : null, afterOffer, extra, extraDiscount, discount, taxPercent, tax, total: round2(subtotal - discount + tax) };
+}
+
+function assertBillable(s, user) {
   if (!s || s.closed_at) throw new HttpError(404, 'Table session not found');
   assertOwner(s, user);
   if (!['ACTIVE', 'BILL_REQUESTED'].includes(s.status)) throw new HttpError(409, `Table is ${s.status}`);
@@ -34,26 +72,44 @@ export async function issueBill(sessionId, user) {
   if (open.length) {
     throw new HttpError(409, `Serve or cancel these orders first: ${open.map((o) => `#${o.order_no} (${o.status})`).join(', ')}`);
   }
-  const served = s.orders.filter((o) => o.status === 'SERVED');
-  if (!served.length) throw new HttpError(409, 'No served orders to bill');
+  if (!s.orders.some((o) => o.status === 'SERVED')) throw new HttpError(409, 'No served orders to bill');
+}
 
-  const st = await getSettings();
-  const subtotal = round2(served.reduce((sum, o) => sum + Number(o.subtotal), 0));
-  // the best offer running right now (category of each line decides category offers)
-  const lines = await db.many(
-    `SELECT m.category_id AS categoryId, (oi.unit_price * oi.qty) AS amount
-     FROM order_items oi JOIN orders o ON o.id = oi.order_id JOIN menu_items m ON m.id = oi.menu_item_id
-     WHERE o.table_session_id = $1 AND o.status = 'SERVED'`, [sessionId]);
-  const { discount, offer } = bestDiscount(await runningOffers(st), lines);
-  const tax = round2(((subtotal - discount) * Number(st.tax_percent)) / 100);
+/** The numbers the "Generate bill" dialog starts from (and the discount already on the bill, if any). */
+export async function billPreview(sessionId, user) {
+  const s = await sessionById(sessionId);
+  if (s?.bill?.status === 'PAID') throw new HttpError(409, 'This bill is already paid');
+  assertBillable(s, user);
+  const c = await computeBill(s, storedExtra(s.bill));
+  return { ...c, place: s.kind === 'parcel' ? `Parcel #${s.parcel_no}` : `Table ${s.table_no}`, billNo: s.bill?.bill_no ?? null };
+}
+
+/**
+ * Generates (or recalculates) the bill. Every order must be served (or rejected/cancelled) first.
+ * opts.discount: the manager's own discount; leave it out to keep the one already on the bill.
+ */
+export async function issueBill(sessionId, user, opts = {}) {
+  const s = await sessionById(sessionId);
+  assertBillable(s, user);
+  let extra = storedExtra(s.bill);
+  if (opts.discount !== undefined) {
+    if (user.role !== 'MANAGER' && user.role !== 'ADMIN') throw new HttpError(403, 'Only a manager can give a discount');
+    extra = discountInput(opts.discount);
+  }
+  const c = await computeBill(s, extra);
   await db.tx(async (q) => {
     await q.query(
-      `INSERT INTO bills(table_session_id, subtotal, tax, total, issued_by, discount, offer_text) VALUES ($1,$2,$3,$4,$5,$6,$7)
+      `INSERT INTO bills(table_session_id, subtotal, tax, total, issued_by, discount, offer_text, offer_discount, extra_discount, extra_kind, extra_value, extra_note)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
        ON DUPLICATE KEY UPDATE subtotal = IF(status = 'ISSUED', $2, subtotal), tax = IF(status = 'ISSUED', $3, tax),
          total = IF(status = 'ISSUED', $4, total), issued_by = IF(status = 'ISSUED', $5, issued_by),
          issued_at = IF(status = 'ISSUED', CURRENT_TIMESTAMP(6), issued_at),
-         discount = IF(status = 'ISSUED', $6, discount), offer_text = IF(status = 'ISSUED', $7, offer_text)`,
-      [sessionId, subtotal, tax, round2(subtotal - discount + tax), user.id, discount, offer ? offer.title : null]);
+         discount = IF(status = 'ISSUED', $6, discount), offer_text = IF(status = 'ISSUED', $7, offer_text),
+         offer_discount = IF(status = 'ISSUED', $8, offer_discount), extra_discount = IF(status = 'ISSUED', $9, extra_discount),
+         extra_kind = IF(status = 'ISSUED', $10, extra_kind), extra_value = IF(status = 'ISSUED', $11, extra_value),
+         extra_note = IF(status = 'ISSUED', $12, extra_note)`,
+      [sessionId, c.subtotal, c.tax, c.total, user.id, c.discount, c.offerText, c.offerDiscount, c.extraDiscount,
+        extra?.kind ?? null, extra?.value ?? null, extra?.note ?? null]);
     await q.query(
       `UPDATE table_sessions SET status = 'BILL_REQUESTED', bill_requested_at = COALESCE(bill_requested_at, now())
        WHERE id = $1 AND status = 'ACTIVE'`, [sessionId]);
@@ -228,6 +284,12 @@ export async function billReceipt(sessionId) {
     qtyCount: lines.reduce((n, l) => n + l.qty, 0),
     subtotal: Number(s.bill.subtotal),
     discount: Number(s.bill.discount),
+    offerDiscount: Number(s.bill.offer_discount ?? s.bill.discount),
+    extraDiscount: Number(s.bill.extra_discount || 0),
+    extraKind: s.bill.extra_kind || null,
+    extraValue: s.bill.extra_value == null ? null : Number(s.bill.extra_value),
+    extraNote: s.bill.extra_note || null,
+    extraLabel: s.bill.extra_kind ? `Discount${s.bill.extra_kind === 'percent' ? ` ${+Number(s.bill.extra_value)}%` : ''}${s.bill.extra_note ? ` (${s.bill.extra_note})` : ''}` : null,
     offerText: s.bill.offer_text,
     halfRate: round2(Number(st.tax_percent) / 2),
     cgst,

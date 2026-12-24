@@ -845,6 +845,8 @@ export function BillView({ bill, orders, cur, taxPercent, details = {}, restaura
   // In India restaurant GST is split half central (CGST), half state (SGST).
   const tax = Number(bill.tax);
   const discount = Number(bill.discount || 0);
+  const extraOff = Number(bill.extra_discount || 0);
+  const offerOff = Math.round((discount - extraOff) * 100) / 100;
   const gst = cur === '₹';
   const half = Math.round((tax / 2) * 100) / 100;
   const paid = bill.status === 'PAID';
@@ -888,7 +890,8 @@ export function BillView({ bill, orders, cur, taxPercent, details = {}, restaura
       </ul>
       <div className="bill-sums">
         <div><span>Subtotal <small>({qtyTotal} item{qtyTotal === 1 ? '' : 's'})</small></span><span>{money(bill.subtotal, cur)}</span></div>
-        {discount > 0 && <div className="bill-disc"><span>{bill.offer_text || 'Offer'}</span><span>−{money(discount, cur)}</span></div>}
+        {offerOff > 0 && <div className="bill-disc"><span>{bill.offer_text || 'Offer'}</span><span>−{money(offerOff, cur)}</span></div>}
+        {extraOff > 0 && <div className="bill-disc"><span>Discount{bill.extra_kind === 'percent' ? ` ${+Number(bill.extra_value)}%` : ''}{bill.extra_note ? ` (${bill.extra_note})` : ''}</span><span>−{money(extraOff, cur)}</span></div>}
         {gst && tax > 0 ? (
           <>
             <div><span>CGST ({taxPercent / 2}%)</span><span>{money(half, cur)}</span></div>
@@ -897,7 +900,7 @@ export function BillView({ bill, orders, cur, taxPercent, details = {}, restaura
         ) : <div><span>Tax{taxPercent ? ` (${taxPercent}%)` : ''}</span><span>{money(tax, cur)}</span></div>}
       </div>
       <div className="bill-total"><span>Total</span><strong>{total}</strong></div>
-      {discount > 0 && <p className="bill-saved">You saved {money(discount, cur)} with “{bill.offer_text}”</p>}
+      {discount > 0 && <p className="bill-saved">You saved {money(discount, cur)}{bill.offer_text && offerOff > 0 ? ` with “${bill.offer_text}”` : ''}</p>}
       <footer className="bill-foot">
         <p className="bill-kind">Tax invoice{heading !== name && name ? ` · ${name}` : ''}</p>
         {details.address && <p>{details.address}</p>}

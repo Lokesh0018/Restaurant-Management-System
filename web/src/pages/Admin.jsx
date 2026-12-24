@@ -6,6 +6,7 @@ import { Brand, Logo, TableIcon, Sprig } from '../icons.jsx';
 import { Toasts, StatusPill, ConfirmDialog, Switch } from '../components.jsx';
 import { SettingsTab, OffersTab, ReportsTab, OptionsEditor } from './AdminExtras.jsx';
 import { BillsTab } from './AdminBills.jsx'; // every bill made: view, PDF, print, record payment
+import { BillDiscountDialog } from './AdminBillDiscount.jsx';
 import { ParcelsTab } from './AdminParcels.jsx'; // takeaway orders: add dishes, hand over, bill
 import { Icon, PageHead, Panel, Empty, plural, initials, pad2 } from './AdminCharts.jsx';
 import { OverviewTab, FLOOR_STATES, tableState, durText, orderValue } from './AdminOverview.jsx';
@@ -420,6 +421,7 @@ function FloorTab({ data, now, cur, selected, setSelected, call, setAsk, token }
 function TableDetail({ t, data, now, cur, call, setAsk, token, onPay }) {
   const s = t.session;
   const [adding, setAdding] = useState(false);
+  const [disc, setDisc] = useState(null); // 'new' | 'edit': the Generate-bill / discount dialog
   const canAdd = !s || ['OPENED', 'ACTIVE', 'BILL_REQUESTED'].includes(s.status);
   const addBtn = canAdd && (
     <button type="button" className="btn btn-primary adm-add-items" onClick={() => setAdding(true)}>
@@ -587,8 +589,12 @@ function TableDetail({ t, data, now, cur, call, setAsk, token, onPay }) {
           {s.upi_claimed_at && s.bill?.status !== 'PAID' && <div className="banner banner-info"><Icon name="mobile" size={18} />Guests say they paid by UPI. Check the money arrived before marking it paid.</div>}
 
           <div className="adm-detail-actions">
+            {disc && s && (
+              <BillDiscountDialog sessionId={s.id} token={token} cur={cur} editing={disc === 'edit'} onClose={() => setDisc(null)}
+                onSubmit={(body) => call(`/sessions/${s.id}/bill`, body, disc === 'edit' ? 'Bill updated' : `Bill ready for Table ${t.table_no}`)} />
+            )}
             {!s.bill && ['ACTIVE', 'BILL_REQUESTED'].includes(s.status) && (
-              <button type="button" className="btn btn-primary" onClick={() => call(`/sessions/${s.id}/bill`, null, `Bill ready for Table ${t.table_no}`)}>
+              <button type="button" className="btn btn-primary" onClick={() => setDisc('new')}>
                 <Icon name="file" size={19} />Generate bill
               </button>
             )}
@@ -596,6 +602,9 @@ function TableDetail({ t, data, now, cur, call, setAsk, token, onPay }) {
               <>
                 <button type="button" className="btn btn-ghost adm-outline" onClick={() => call(`/sessions/${s.id}/bill`, null, 'Bill updated')} title="Recalculate the bill (for example after an order was served)">
                   <Icon name="refresh" size={18} />Update bill
+                </button>
+                <button type="button" className="btn btn-ghost adm-outline" onClick={() => setDisc('edit')} title="Give or change a discount on this bill">
+                  <Icon name="tag" size={18} />{Number(s.bill.extra_discount) > 0 ? 'Change discount' : 'Discount'}
                 </button>
                 <button type="button" className="btn btn-primary" onClick={onPay}><Icon name="tick" size={19} />Mark as paid</button>
               </>

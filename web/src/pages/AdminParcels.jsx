@@ -6,6 +6,7 @@ import { api, money } from '../lib.js';
 import { Icon, PageHead, Empty, ymd } from './AdminCharts.jsx';
 import { AddItemsDialog } from './AdminTableOrder.jsx';
 import { BillDialog } from './AdminBills.jsx';
+import { BillDiscountDialog } from './AdminBillDiscount.jsx';
 import './admin-bills.css';
 import './admin-parcels.css';
 
@@ -70,7 +71,8 @@ function ParcelForm({ initial, onClose, onSave, title, saveLabel }) {
   );
 }
 
-function ParcelDetail({ p, cur, now, run, setAsk, onAdd, onBill, onEdit }) {
+function ParcelDetail({ p, cur, now, run, setAsk, onAdd, onBill, onEdit, token }) {
+  const [disc, setDisc] = useState(false);
   const m = (n) => money(n, cur);
   const live = p.orders.filter((o) => !DEAD.includes(o.status));
   const open = live.filter((o) => ACTIVE.includes(o.status));
@@ -134,9 +136,13 @@ function ParcelDetail({ p, cur, now, run, setAsk, onAdd, onBill, onEdit }) {
       <div className="adm-parcel-total"><span>{p.bill ? 'Bill total' : 'So far'}</span><b>{m(amountOf(p))}</b></div>
 
       <div className="adm-parcel-actions">
+        {disc && (
+          <BillDiscountDialog sessionId={p.id} token={token} cur={cur} onClose={() => setDisc(false)}
+            onSubmit={(body) => run(`/sessions/${p.id}/bill`, body, 'Bill made', 'POST').then((r) => { if (r) onBill(); return r; })} />
+        )}
         {canAdd && <button type="button" className="btn btn-ghost adm-outline" onClick={onAdd}><Icon name="plus" size={18} />Add items</button>}
         {!p.closed_at && !p.bill && live.length > 0 && !open.length && (
-          <button type="button" className="btn btn-primary" onClick={() => run(`/sessions/${p.id}/bill`, null, 'Bill made', 'POST').then((r) => r && onBill())}>
+          <button type="button" className="btn btn-primary" onClick={() => setDisc(true)}>
             <Icon name="receipt" size={18} />Generate bill
           </button>
         )}
@@ -264,7 +270,7 @@ export function ParcelsTab({ token, cur, push, setAsk, refreshKey }) {
         </section>
         {current && (
           <ParcelDetail p={current} cur={cur} now={now} run={run} setAsk={setAsk}
-            onAdd={() => setAdding(current)} onBill={() => setBillFor(current.id)} onEdit={() => setForm('edit')} />
+            onAdd={() => setAdding(current)} onBill={() => setBillFor(current.id)} onEdit={() => setForm('edit')} token={token} />
         )}
       </div>
 

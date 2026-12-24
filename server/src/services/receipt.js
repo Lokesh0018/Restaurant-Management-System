@@ -64,9 +64,13 @@ export function receiptRows(r, cols = 42) {
   pair(`Items:${r.itemCount}`, `Qty:${r.qtyCount}`);
   rule();
   pair('SUBTOTAL', money(r.subtotal));
-  if (r.discount > 0) {
+  if (r.offerDiscount > 0) {
     for (const l of wrap(ascii(r.offerText || ''), cols)) text(l);
-    pair('Discount', '-' + money(r.discount));
+    pair('Offer', '-' + money(r.offerDiscount));
+  }
+  if (r.extraDiscount > 0) {
+    if (r.extraNote) for (const l of wrap(ascii(r.extraNote), cols)) text(l);
+    pair(`Discount${r.extraKind === 'percent' ? ` ${r.extraValue}%` : ''}`, '-' + money(r.extraDiscount));
   }
   pair(`CGST @${r.halfRate}%`, money(r.cgst));
   pair(`SGST @${r.halfRate}%`, money(r.sgst));

@@ -6,6 +6,7 @@ import { api, money } from '../lib.js';
 import { Brand } from '../icons.jsx';
 import { Icon, PageHead, Empty, ymd, daysAgo } from './AdminCharts.jsx';
 import { downloadReceiptPdf, printReceiptHere } from '../receiptPdf.js';
+import { BillDiscountDialog } from './AdminBillDiscount.jsx';
 import './admin-settings.css';
 import './admin-bills.css';
 
@@ -40,7 +41,8 @@ export function BillCard({ r, cur }) {
         </ul>
         <dl>
           <div><dt>Food</dt><dd>{m(r.subtotal)}</dd></div>
-          {r.discount > 0 && <div><dt>{r.offerText || 'Offer'}</dt><dd>−{m(r.discount)}</dd></div>}
+          {r.offerDiscount > 0 && <div><dt>{r.offerText || 'Offer'}</dt><dd>−{m(r.offerDiscount)}</dd></div>}
+          {r.extraDiscount > 0 && <div><dt>{r.extraLabel || 'Discount'}</dt><dd>−{m(r.extraDiscount)}</dd></div>}
           <div><dt>GST {r.taxPercent}%</dt><dd>{m(r.tax)}</dd></div>
           <div className="adm-billcard-split"><dt>CGST {r.halfRate}% {m(r.cgst)} + SGST {r.halfRate}% {m(r.sgst)}</dt></div>
           {r.rounding !== 0 && <div><dt>Rounding</dt><dd>{r.rounding > 0 ? '+' : '−'}{m(Math.abs(r.rounding))}</dd></div>}
@@ -62,6 +64,7 @@ export function BillDialog({ sessionId, token, cur, printer, onClose, onChanged,
   const [error, setError] = useState('');
   const [busy, setBusy] = useState('');
   const [paying, setPaying] = useState(false);
+  const [disc, setDisc] = useState(false);
   const [method, setMethod] = useState('cash');
   const [ref, setRef] = useState('');
   const load = useCallback(() => api(`/sessions/${sessionId}/receipt`, { token }).then(setR).catch((e) => setError(e.message)), [sessionId, token]);
@@ -114,6 +117,15 @@ export function BillDialog({ sessionId, token, cur, printer, onClose, onChanged,
               {r.status === 'ISSUED' && open && (
                 <button type="button" className="btn btn-ghost adm-outline" disabled={busy === 'upd'} title="Recalculate after more food was served"
                   onClick={() => act('upd', `/sessions/${sessionId}/bill`, null, 'Bill updated')}><Icon name="refresh" size={17} />Update</button>
+              )}
+              {r.status === 'ISSUED' && open && (
+                <button type="button" className="btn btn-ghost adm-outline" onClick={() => setDisc(true)} title="Give or change a discount on this bill">
+                  <Icon name="tag" size={17} />{r.extraDiscount > 0 ? 'Change discount' : 'Discount'}
+                </button>
+              )}
+              {disc && (
+                <BillDiscountDialog sessionId={sessionId} token={token} cur={cur} editing onClose={() => setDisc(false)}
+                  onSubmit={(body) => act('disc', `/sessions/${sessionId}/bill`, body, 'Bill updated')} />
               )}
             </div>
             {r.status === 'ISSUED' && open && !paying && (
@@ -237,7 +249,7 @@ export function BillsTab({ token, cur, push, setAsk, refreshKey }) {
                       <td>{b.kind === 'parcel' ? <>Parcel #{b.parcel_no}{b.customer_name && <small>{b.customer_name}</small>}</> : `Table ${b.table_no}`}</td>
                       <td>{when(b.issued_at)}</td>
                       <td className="num">{Number(b.items)}</td>
-                      <td className="num"><b>{m(Math.round(Number(b.total)))}</b>{Number(b.discount) > 0 && <small>−{m(b.discount)} offer</small>}</td>
+                      <td className="num"><b>{m(Math.round(Number(b.total)))}</b>{Number(b.discount) > 0 && <small>−{m(b.discount)} {Number(b.extra_discount) > 0 ? 'discount' : 'offer'}</small>}</td>
                       <td>
                         <span className={`adm-bill-status ${b.status === 'PAID' ? 'paid' : 'due'}`}>
                           <i />{b.status === 'PAID' ? `Paid${b.payment_method ? ` · ${String(b.payment_method).toUpperCase()}` : ''}` : 'Unpaid'}

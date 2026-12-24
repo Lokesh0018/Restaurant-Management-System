@@ -8,7 +8,7 @@ import { requireRole, requireTable, signStaff, tableUrl, ROLES } from '../auth.j
 import {
   HttpError, getSettings, ordersWhere, orderById, sessionsWhere, sessionById, openSessionForTable, ACTIVE_STATUSES, tzOffsetMinutes, isLocalToday,
 } from '../services/common.js';import { placeOrder, changeStatus, tickItem, cancelByCustomer, editOrderItem } from '../services/orders.js';
-import { requestBill, issueBill, recordPayment, closeTable, reassignManually, unlockOrdering, claimUpiPaid, billReceipt } from '../services/tables.js';
+import { requestBill, issueBill, billPreview, recordPayment, closeTable, reassignManually, unlockOrdering, claimUpiPaid, billReceipt } from '../services/tables.js';
 import { cleanOptions } from '../services/menu-rules.js';
 import { receiptRows, escpos, paperCols, sendToPrinter, isLanAddress, testSlip } from '../services/receipt.js';
 import { runningOffers, offerInput, describeOffer } from '../services/offers.js';
@@ -231,7 +231,7 @@ api.get('/admin/bills', requireRole(ROLES.manager), wrap(async (req) => {
   const from = day(req.query.from, today);
   const to = day(req.query.to, from);
   const bills = await db.many(
-    `SELECT b.id, b.bill_no, b.table_session_id AS session_id, b.status, b.subtotal, b.discount, b.offer_text, b.tax, b.total,
+    `SELECT b.id, b.bill_no, b.table_session_id AS session_id, b.status, b.subtotal, b.discount, b.offer_text, b.extra_discount, b.tax, b.total,
             b.issued_at, b.paid_at, b.payment_method, b.payment_ref, t.table_no, ts.status AS session_status,
             ts.kind, ts.parcel_no, ts.customer_name, ts.customer_phone,
             ts.closed_at IS NULL AS table_open, ib.name AS issued_by, pb.name AS paid_by,
@@ -271,8 +271,10 @@ async function autoPrintBill(sessionId) {
 }
 // First waiter to accept a waiting table serves it for the whole visit.
 api.post('/sessions/:id/claim', requireRole(['WAITER']), wrap((req) => claimTable(req.params.id, req.user)));
+// the numbers the Generate-bill dialog starts from (managers add their own discount there)
+api.get('/sessions/:id/bill-preview', requireRole(ROLES.manager), wrap((req) => billPreview(req.params.id, req.user)));
 api.post('/sessions/:id/bill', requireRole(ROLES.waiter), wrap(async (req) => {
-  const s = await issueBill(req.params.id, req.user);
+  const s = await issueBill(req.params.id, req.user, req.body && 'discount' in req.body ? { discount: req.body.discount } : {});
   return { ...s, printed: await autoPrintBill(s.id) };
 }));
 api.post('/sessions/:id/payment', requireRole(ROLES.waiter), wrap((req) => recordPayment(req.params.id, req.body || {}, req.user)));

@@ -138,6 +138,18 @@ export async function initDb() {
     await pool.query(`ALTER TABLE table_sessions MODIFY COLUMN open_flag tinyint
       GENERATED ALWAYS AS (IF(closed_at IS NULL AND kind = 'dine', 1, NULL)) STORED`);
   }
+  // bills: the manager's own discount (percent or amount) next to the running offer
+  const { rows: hasExtra } = await db.query(
+    "SELECT COUNT(*) AS n FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'bills' AND column_name = 'extra_discount'");
+  if (!hasExtra[0].n) {
+    console.log('[db] adding manual bill discounts');
+    await pool.query(`ALTER TABLE bills ADD COLUMN offer_discount decimal(10,2) NOT NULL DEFAULT 0 AFTER offer_text,
+      ADD COLUMN extra_discount decimal(10,2) NOT NULL DEFAULT 0 AFTER offer_discount,
+      ADD COLUMN extra_kind varchar(10) NULL AFTER extra_discount,
+      ADD COLUMN extra_value decimal(10,2) NULL AFTER extra_kind,
+      ADD COLUMN extra_note varchar(60) NULL AFTER extra_value`);
+    await pool.query('UPDATE bills SET offer_discount = discount');
+  }
   // once per database: take the demo options (spice level, half / full, extras) off every dish; the admin adds
   // back any a dish needs from Menu. Past orders keep what guests picked (order_items.options is not touched).
   const { rows: hasOptReset } = await db.query(
