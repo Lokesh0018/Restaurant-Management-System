@@ -4,8 +4,12 @@
 /* one scroll area: the dish grid; header, filters, options and cart stay put */
 .admin .adm-addo { height: min(92vh, 880px); max-height: none; overflow: hidden; display: flex; flex-direction: column; }
 .admin .adm-addo > * { flex: none; }
-.admin .adm-addo > .adm-addo-list { flex: 1 1 auto; min-height: 240px; max-height: none; }
-.admin .adm-addo-cart { max-height: 30vh; overflow: auto; }
+/* the dish grid gives up height first, then the cart scrolls: the total and Send to kitchen always stay in view */
+.admin .adm-addo > .adm-addo-list { flex: 1 1 0; min-height: 130px; max-height: none; }
+.admin .adm-addo > .adm-addo-cart { flex: 0 1 auto; min-height: 96px; max-height: 34vh; overflow: auto; overscroll-behavior: contain; }
+.admin .adm-addo > .adm-addo-pick { flex: 0 1 auto; min-height: 0; max-height: 34vh; overflow: auto; }
+.admin .adm-addo > .adm-addo-foot { flex: none; position: relative; z-index: 1; padding-top: 12px; margin-top: -2px; border-top: 1px solid var(--line); background: inherit; }
+@media (max-height: 640px) { .admin .adm-addo { height: 96vh; } .admin .adm-addo > .adm-addo-cart { max-height: 28vh; } }
 .admin .adm-addo .adm-modal-head p { margin: 4px 0 0; }
 .admin .adm-addo-filters { display: grid; gap: 10px; }
 .admin .adm-addo-search { display: flex; align-items: center; gap: 8px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; }

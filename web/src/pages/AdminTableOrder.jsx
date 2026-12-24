@@ -21,6 +21,13 @@ export function AddItemsDialog({ tableNo, title, token, cur, onClose, onSend }) 
   const [picking, setPicking] = useState(null); // { item, chosen: { [group]: label[] } }
   const [busy, setBusy] = useState(false);
   const pickRef = useRef(null);
+  const cartRef = useRef(null);
+  const lineCount = useRef(0);
+  // a new line in the order: scroll the cart to it, so it shows right above Send to kitchen
+  useEffect(() => {
+    if (lines.length > lineCount.current && cartRef.current) cartRef.current.scrollTo({ top: cartRef.current.scrollHeight, behavior: 'smooth' });
+    lineCount.current = lines.length;
+  }, [lines.length]);
   const m = (n) => money(n, cur);
   // the options panel opens under the grid: bring it into view once per dish
   useEffect(() => {
@@ -171,7 +178,7 @@ export function AddItemsDialog({ tableNo, title, token, cur, onClose, onSend }) 
         )}
 
         {lines.length > 0 && (
-          <div className="adm-addo-cart">
+          <div className="adm-addo-cart" ref={cartRef}>
             <h3>This order <span className="muted small">{count} {count === 1 ? 'item' : 'items'}</span></h3>
             <ul>
               {lines.map((l) => (
