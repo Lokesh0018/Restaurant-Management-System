@@ -5,7 +5,7 @@
    Loaded last from main.jsx, on top of the older .toast rules in legacy.css and styles.css.
    ============================================================================ */
 .toasts {
-  position: fixed; right: 20px; bottom: 20px; z-index: 80; display: grid; gap: 10px; width: min(400px, calc(100vw - 24px));
+  position: fixed; top: calc(16px + env(safe-area-inset-top)); right: 20px; bottom: auto; z-index: 80; display: grid; gap: 10px; width: min(400px, calc(100vw - 24px));
   max-width: none; pointer-events: none;
 }
 .toast {
@@ -33,14 +33,17 @@
 .toast:hover .toast-time, .toast:focus-within .toast-time { animation-play-state: paused; }
 .toast.leaving { animation: toast-out .22s ease-in forwards; pointer-events: none; }
 
-@keyframes toast-pop { from { opacity: 0; transform: translateY(14px) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes toast-pop { from { opacity: 0; transform: translateY(-14px) scale(.96); } to { opacity: 1; transform: none; } }
 @keyframes toast-out { to { opacity: 0; transform: translateX(24px) scale(.98); } }
 @keyframes toast-time { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 
-/* phones: full width along the bottom, clear of the home bar */
+/* admin: just under the 64px top bar, so the bell and date stay usable */
+@media (min-width: 601px) { .admin .toasts { top: calc(76px + env(safe-area-inset-top)); } }
+
+/* phones: full width along the top, clear of the notch */
 @media (max-width: 600px) {
-  .toasts { left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); width: auto; }
-  @keyframes toast-out { to { opacity: 0; transform: translateY(16px) scale(.98); } }
+  .toasts { top: calc(12px + env(safe-area-inset-top)); left: 12px; right: 12px; bottom: auto; width: auto; }
+  @keyframes toast-out { to { opacity: 0; transform: translateY(-16px) scale(.98); } }
 }
 
 /* "Tap to turn on sound": a gentle pulse until the first tap unlocks audio */

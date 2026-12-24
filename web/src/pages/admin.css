@@ -1394,7 +1394,7 @@
 
   /* room for the bar, and toasts above it */
   .admin .adm-main { margin-left: 0; padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
-  .admin .toasts { bottom: calc(92px + env(safe-area-inset-bottom)); }
+  .admin .toasts { bottom: auto; }
   .admin .adm-topbar { position: static; height: 64px; }
 }
 @media (prefers-reduced-motion: reduce) { .admin .adm-more-sheet { animation: none; } }
