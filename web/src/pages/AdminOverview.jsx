@@ -11,6 +11,7 @@ import {
   hourLabel, initials, plural, pad2, pctText,
 } from './AdminCharts.jsx';
 import { downloadExcel } from './AdminExtras.jsx';
+import { SalesTrends } from './AdminSales.jsx'; // daily / weekly / monthly / yearly sales
 
 /**
  * Table states, in the order the floor lists them. The three busy colours are the validated set
@@ -235,6 +236,8 @@ export function OverviewTab({ data, token, push, cur, now, onTab, onOpenTable })
               <button type="button" onClick={() => onTab('waiters')} aria-label="Open waiters" title="Waiters"><Icon name="users" size={19} /></button>
             </div>
           </section>
+
+          <SalesTrends token={token} cur={cur} push={push} compact onMore={() => onTab('reports')} />
 
           <div className="ov-row">
             <section className="ov-tile ov-dishes" aria-labelledby="ov-dishes-h">

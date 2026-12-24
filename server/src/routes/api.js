@@ -13,6 +13,7 @@ import { cleanOptions } from '../services/menu-rules.js';
 import { receiptRows, escpos, paperCols, sendToPrinter, isLanAddress, testSlip } from '../services/receipt.js';
 import { runningOffers, offerInput, describeOffer } from '../services/offers.js';
 import { buildReport } from '../services/reports.js';
+import { salesTrends } from '../services/sales.js';
 import { waiterPerformance } from '../services/waiter-performance.js';
 import { claimTable, releaseTablesOf } from '../services/assignment.js';
 import { saveMenuImage, deleteMenuImage, readMenuImage, MAX_IMAGE_BYTES } from '../services/menu-images.js';
@@ -656,6 +657,8 @@ api.delete('/admin/offers/:id', requireRole(ROLES.manager), wrap(async (req) => 
 // ---- reports ----
 api.get('/admin/waiters/performance', requireRole(ROLES.manager), wrap((req) => waiterPerformance(Number(req.query.days || 7))));
 api.get('/admin/reports', requireRole(ROLES.manager), wrap((req) => buildReport({ from: String(req.query.from || ''), to: String(req.query.to || '') })));
+// daily / weekly / monthly / yearly sales with the period before each
+api.get('/admin/sales', requireRole(ROLES.manager), wrap((req) => salesTrends(String(req.query.by || 'day'))));
 
 // ---- menu management (manager adds / edits / removes; chef can mark sold out) ----
 const STATIONS = ['kitchen', 'bar'];

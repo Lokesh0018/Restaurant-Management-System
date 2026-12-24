@@ -6,6 +6,7 @@ import { Brand, Sprig } from '../icons.jsx';
 import { Switch } from '../components.jsx';
 import './admin-settings.css';
 import './admin-offers.css';
+import { SalesTrends } from './AdminSales.jsx'; // daily / weekly / monthly / yearly sales
 import {
   Icon, PageHead, Panel, StatTile, AreaChart, ColumnChart, PairColumns, PaymentBreakdown, TableView, CellBar, Empty, Delta, Legend,
   change, fillDays, fillHours, ymd, addDays, daysBetween, shortDay, longDay, fullDate, hourLabel, tickMoney, plural, pctText, initials,
@@ -539,6 +540,8 @@ export function ReportsTab({ token, push, cur, tableCount }) {
             <StatTile icon="tables" label="Table turnover" value={turn != null ? `${turn.toFixed(1)}x` : '–'}
               delta={turn != null && pturn > 0 && <Delta value={change(turn, pturn)} vs={vs} />} sub="bills per table per day" />
           </div>
+
+          <SalesTrends token={token} cur={cur} push={push} />
 
           <div className="adm-rep-grid a">
             <Panel title="Revenue by day" sub={`Daily sales revenue, ${rangeText}.`}
