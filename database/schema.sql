@@ -26,6 +26,11 @@ CREATE TABLE settings (
   upi_id                  varchar(256),
   upi_name                varchar(100),
   google_review_url       varchar(300),            -- link to the restaurant's Google review form, shown after a guest rates
+  -- network bill / KOT printer on the restaurant's LAN (ESC/POS over TCP); printer_auto prints each new bill
+  printer_host            varchar(40),
+  printer_port            int NOT NULL DEFAULT 9100,
+  printer_paper           int NOT NULL DEFAULT 80,     -- paper width in mm: 58 or 80
+  printer_auto            boolean NOT NULL DEFAULT false,
   timezone                varchar(64) NOT NULL DEFAULT 'Asia/Kolkata'
 );
 INSERT INTO settings () VALUES ();

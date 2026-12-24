@@ -110,7 +110,8 @@ export async function placeOrder(tableNo, { items, note } = {}, by = null) {
     emit('order.created', created, ['kitchen', ...rooms]);
   }
   if (by) broadcastTable(tableNo, waiterId);
-  if (!waiterId) {
+  // a manager's own order needs no waiter: they serve and bill it themselves from the Tables page
+  if (!waiterId && !by) {
     announceWaiting(tableNo, result.session.id);
     const { rows } = await db.query('SELECT COUNT(*) AS n FROM waiter_load');
     if (!Number(rows[0].n)) emit('alert', { level: 'warn', text: `Table ${tableNo} is waiting for a waiter, but no waiter is on shift` }, ['admin']);

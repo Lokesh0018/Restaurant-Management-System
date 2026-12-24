@@ -6,10 +6,11 @@ import { db } from '../db.js';
 import { emit } from '../realtime.js';
 import { requireRole, requireTable, signStaff, tableUrl, ROLES } from '../auth.js';
 import {
-  HttpError, getSettings, ordersWhere, sessionsWhere, openSessionForTable, ACTIVE_STATUSES, tzOffsetMinutes, isLocalToday,
+  HttpError, getSettings, ordersWhere, orderById, sessionsWhere, sessionById, openSessionForTable, ACTIVE_STATUSES, tzOffsetMinutes, isLocalToday,
 } from '../services/common.js';import { placeOrder, changeStatus, tickItem, cancelByCustomer, editOrderItem } from '../services/orders.js';
-import { requestBill, issueBill, recordPayment, closeTable, reassignManually, unlockOrdering, claimUpiPaid } from '../services/tables.js';
+import { requestBill, issueBill, recordPayment, closeTable, reassignManually, unlockOrdering, claimUpiPaid, billReceipt } from '../services/tables.js';
 import { cleanOptions } from '../services/menu-rules.js';
+import { receiptRows, escpos, paperCols, sendToPrinter, isLanAddress, testSlip } from '../services/receipt.js';
 import { runningOffers, offerInput, describeOffer } from '../services/offers.js';
 import { buildReport } from '../services/reports.js';
 import { waiterPerformance } from '../services/waiter-performance.js';
@@ -195,11 +196,59 @@ api.get('/waiter/board', requireRole(ROLES.waiter), wrap(async (req) => {
 
 api.post('/orders/:id/confirm', requireRole(ROLES.waiter), wrap((req) =>
   changeStatus(req.params.id, 'ACCEPTED', req.user, { expectedFrom: 'PENDING' })));
-api.post('/orders/:id/serve', requireRole(ROLES.waiter), wrap((req) =>
-  changeStatus(req.params.id, 'SERVED', req.user, { expectedFrom: 'READY' })));
+api.post('/orders/:id/serve', requireRole(ROLES.waiter), wrap(async (req) => {
+  const boss = ROLES.manager.includes(req.user.role);
+  let o = await orderById(req.params.id);
+  if (!o) throw new HttpError(404, 'Order not found');
+  // a manager can serve food the kitchen has not marked ready yet: walk it through the kitchen steps
+  if (boss) {
+    for (const [from, to] of [['PENDING', 'ACCEPTED'], ['ACCEPTED', 'PREPARING'], ['PREPARING', 'PREPARED'], ['PREPARED', 'READY']]) {
+      if (o.status === from) o = await changeStatus(o.id, to, req.user, { expectedFrom: from });
+    }
+  }
+  o = await changeStatus(o.id, 'SERVED', req.user, { expectedFrom: 'READY' });
+  if (!boss) return o;
+  // a manager serving the table's last open order gets the bill made straight away
+  const s = await sessionById(o.table_session_id);
+  const waiting = s.orders.some((x) => ACTIVE_STATUSES.includes(x.status));
+  if (waiting || !['ACTIVE', 'BILL_REQUESTED'].includes(s.status) || s.bill?.status === 'PAID') return { ...o, billed: false };
+  const after = await issueBill(s.id, req.user);
+  const printed = await autoPrintBill(s.id);
+  return { ...o, billed: true, billNo: after.bill?.bill_no, printed };
+}));
+// the bill laid out for the PDF / printed receipt (42 columns, like an 80 mm slip)
+api.get('/sessions/:id/receipt', requireRole(ROLES.waiter), wrap(async (req) => {
+  const r = await billReceipt(req.params.id);
+  return { ...r, rows: receiptRows(r, 42) };
+}));
+// send the bill to the network KOT / bill printer set in Settings
+api.post('/sessions/:id/print-bill', requireRole(ROLES.waiter), wrap(async (req) => {
+  const st = await getSettings();
+  if (!st.printer_host) throw new HttpError(409, 'No bill printer is set. Add its IP address in Settings → Bill printer.');
+  const cols = paperCols(st.printer_paper);
+  const r = await billReceipt(req.params.id);
+  await sendToPrinter(st.printer_host, st.printer_port, escpos(receiptRows(r, cols), cols));
+  return { ok: true, billNo: r.billNo };
+}));
+/** When "print every new bill" is on: print it, but never fail the request because the printer is off. */
+async function autoPrintBill(sessionId) {
+  const st = await getSettings();
+  if (!st.printer_host || !st.printer_auto) return null;
+  try {
+    const cols = paperCols(st.printer_paper);
+    await sendToPrinter(st.printer_host, st.printer_port, escpos(receiptRows(await billReceipt(sessionId), cols), cols));
+    return true;
+  } catch (e) {
+    emit('alert', { level: 'warn', text: `Bill not printed: ${e.message}` }, ['admin']);
+    return false;
+  }
+}
 // First waiter to accept a waiting table serves it for the whole visit.
 api.post('/sessions/:id/claim', requireRole(['WAITER']), wrap((req) => claimTable(req.params.id, req.user)));
-api.post('/sessions/:id/bill', requireRole(ROLES.waiter), wrap((req) => issueBill(req.params.id, req.user)));
+api.post('/sessions/:id/bill', requireRole(ROLES.waiter), wrap(async (req) => {
+  const s = await issueBill(req.params.id, req.user);
+  return { ...s, printed: await autoPrintBill(s.id) };
+}));
 api.post('/sessions/:id/payment', requireRole(ROLES.waiter), wrap((req) => recordPayment(req.params.id, req.body || {}, req.user)));
 api.post('/sessions/:id/close', requireRole(ROLES.waiter), wrap((req) => closeTable(req.params.id, req.user)));
 api.post('/sessions/:id/unlock', requireRole(ROLES.waiter), wrap((req) => unlockOrdering(req.params.id, req.user)));
@@ -248,7 +297,7 @@ api.get('/admin/overview', requireRole(ROLES.manager), wrap(async () => {
      FROM orders WHERE ${isLocalToday('created_at', 1)}`, [tz]);
   return {
     tables: tables.map((t) => ({ ...t, session: sessions.find((s) => s.table_no === t.table_no) || null })),
-    waiters, today, currency: st.currency,
+    waiters, today, currency: st.currency, printer: !!st.printer_host,
   };
 }));
 
@@ -403,10 +452,13 @@ api.delete('/admin/waiters/:id', requireRole(ROLES.manager), wrap(async (req) =>
 
 // ---- restaurant settings (details on the bill, UPI, tax) ----
 const SETTING_FIELDS = { restaurantName: 'restaurant_name', tagline: 'tagline', address: 'address', phone: 'phone', gstin: 'gstin', fssai: 'fssai',
-  upiId: 'upi_id', upiName: 'upi_name', googleReviewUrl: 'google_review_url', taxPercent: 'tax_percent' };
+  upiId: 'upi_id', upiName: 'upi_name', googleReviewUrl: 'google_review_url', taxPercent: 'tax_percent',
+  printerHost: 'printer_host', printerPort: 'printer_port', printerPaper: 'printer_paper', printerAuto: 'printer_auto' };
 api.get('/admin/settings', requireRole(ROLES.manager), wrap(async () => {
   const s = await getSettings();
-  return Object.fromEntries(Object.entries(SETTING_FIELDS).map(([k, col]) => [k, s[col] ?? '']));
+  const out = Object.fromEntries(Object.entries(SETTING_FIELDS).map(([k, col]) => [k, s[col] ?? '']));
+  out.printerAuto = !!s.printer_auto;
+  return out;
 }));
 api.put('/admin/settings', requireRole(ROLES.manager), wrap(async (req) => {
   const b = req.body || {};
@@ -432,6 +484,22 @@ api.put('/admin/settings', requireRole(ROLES.manager), wrap(async (req) => {
     }
     v.google_review_url = u.toString();
   }
+  // bill printer: a private (LAN) IPv4 address only, so the server is never pointed at outside hosts
+  if (b.printerHost !== undefined) {
+    const h = String(b.printerHost || '').trim();
+    if (h && !isLanAddress(h)) throw new HttpError(400, 'Printer IP must be a local network address, e.g. 192.168.1.50');
+    v.printer_host = h || null;
+  }
+  if (b.printerPort !== undefined) {
+    const p = Number(b.printerPort || 9100);
+    if (!Number.isInteger(p) || p < 1 || p > 65535) throw new HttpError(400, 'Printer port is a number from 1 to 65535 (usually 9100)');
+    v.printer_port = p;
+  }
+  if (b.printerPaper !== undefined) {
+    if (![58, 80].includes(Number(b.printerPaper))) throw new HttpError(400, 'Paper width is 58 or 80 mm');
+    v.printer_paper = Number(b.printerPaper);
+  }
+  if (b.printerAuto !== undefined) v.printer_auto = !!b.printerAuto;
   if (b.taxPercent !== undefined) {
     const t = Number(b.taxPercent);
     if (!Number.isFinite(t) || t < 0 || t > 40) throw new HttpError(400, 'Tax must be between 0 and 40%');
@@ -440,6 +508,16 @@ api.put('/admin/settings', requireRole(ROLES.manager), wrap(async (req) => {
   const cols = Object.keys(v);
   if (cols.length) await db.query(`UPDATE settings SET ${cols.map((c, i) => `${c} = $${i + 1}`).join(', ')} WHERE id = 1`, cols.map((c) => v[c]));
   emit('menu.changed', {}, ['admin', 'kitchen', 'customers']);
+  return { ok: true };
+}));
+
+// print a test slip with the printer details typed in Settings (saved or not)
+api.post('/admin/printer/test', requireRole(ROLES.manager), wrap(async (req) => {
+  const st = await getSettings();
+  const host = String(req.body?.host ?? st.printer_host ?? '').trim();
+  const port = Number(req.body?.port || st.printer_port || 9100);
+  const cols = paperCols(req.body?.paper ?? st.printer_paper);
+  await sendToPrinter(host, port, testSlip(st.restaurant_name, cols));
   return { ok: true };
 }));
 

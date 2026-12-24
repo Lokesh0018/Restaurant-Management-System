@@ -101,3 +101,9 @@
 @media (prefers-reduced-motion: reduce) {
   .admin .adm-st-nav a, .admin .adm-st-input, .admin .adm-st-bar { transition: none; }
 }
+
+/* Bill printer section */
+.admin .adm-st-switch { display: flex; align-items: center; min-height: 48px; }
+.admin .adm-st-printer-test { display: flex; gap: 10px; margin-top: 4px; }
+.admin .adm-st-printer-test .btn { display: inline-flex; align-items: center; gap: 6px; }
+.admin .adm-st-input select { flex: 1; border: 0; background: none; font: inherit; color: inherit; padding: 10px 0; outline: none; }

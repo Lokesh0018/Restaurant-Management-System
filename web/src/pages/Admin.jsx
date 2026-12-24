@@ -13,6 +13,7 @@ import './admin-frame.css'; // reference frame: grey canvas, bare rail, white st
 import './admin-tables.css';
 import { ManageTablesButton } from './AdminTablesManage.jsx'; // add, edit and remove tables
 import { AddItemsDialog } from './AdminTableOrder.jsx'; // manager adds dishes to a table, straight to the kitchen
+import { downloadReceiptPdf, printReceiptHere } from '../receiptPdf.js'; // the bill as a PDF / printed slip
 import { WaiterDialog, askRemoveWaiter, waiterCode } from './AdminWaitersManage.jsx'; // add, edit and remove waiters
 import { WaiterPerformance } from './AdminWaiterPerformance.jsx'; // per-waiter time worked, orders served, ratings
 import './admin-menu.css'; // Menu tab: quick filters, grouped dish list
@@ -99,12 +100,14 @@ export default function Admin({ auth, logout }) {
     load();
   });
 
+  // okText may be a function of the response; resolves the response (or true), false on an error
   async function call(path, body, okText, method = 'POST') {
     try {
-      await api(path, { method, token: auth.token, body });
-      if (okText) push(okText, 'ok');
-      load();
-      return true;
+      const r = await api(path, { method, token: auth.token, body });
+      const text = typeof okText === 'function' ? okText(r) : okText;
+      if (text) push(text, 'ok');
+      if (method !== 'GET') load();
+      return r ?? true;
     } catch (e) {
       push(e.message, 'error', 8000);
       return false;
@@ -515,6 +518,22 @@ function TableDetail({ t, data, now, cur, call, setAsk, token, onPay }) {
                     );
                   })}
                 </ul>
+                {['PENDING', 'ACCEPTED', 'PREPARING', 'PREPARED', 'READY'].includes(o.status) && (
+                  <button type="button" className={`btn btn-sm adm-serve${o.status === 'READY' ? ' ready' : ''}`} onClick={() => {
+                    const serve = () => call(`/orders/${o.id}/serve`, null, (r) => (r.billed
+                      ? `Order #${o.order_no} served. Bill #${r.billNo} is ready${r.printed ? ' and printed' : r.printed === false ? ' (printer did not answer)' : ''}`
+                      : `Order #${o.order_no} served`));
+                    if (o.status === 'READY') return serve();
+                    return setAsk({
+                      icon: 'check',
+                      title: `Mark order #${o.order_no} as served?`,
+                      text: 'The kitchen has not marked this food ready yet. It leaves the kitchen screen as served.',
+                      keepLabel: 'Not yet',
+                      confirmLabel: 'Yes, served',
+                      onConfirm: serve,
+                    });
+                  }}><Icon name="check" size={16} />Mark served</button>
+                )}
                 {['PENDING', 'ACCEPTED'].includes(o.status) && (
                   <button type="button" className="link danger small" onClick={() => setAsk({
                     title: `Cancel Table ${t.table_no} order #${o.order_no}?`,
@@ -543,6 +562,22 @@ function TableDetail({ t, data, now, cur, call, setAsk, token, onPay }) {
                 <div><dt>Tax</dt><dd>{m(s.bill.tax)}</dd></div>
                 <div className="tot"><dt>Total</dt><dd>{m(s.bill.total)}</dd></div>
               </dl>
+              <div className="adm-bill-print" role="group" aria-label={`Bill #${s.bill.bill_no}`}>
+                <button type="button" className="btn btn-sm btn-ghost adm-outline" onClick={async () => {
+                  const r = await call(`/sessions/${s.id}/receipt`, null, null, 'GET');
+                  if (r) downloadReceiptPdf(r);
+                }}><Icon name="download" size={16} />PDF</button>
+                <button type="button" className="btn btn-sm btn-ghost adm-outline" title="Print on a printer installed on this device" onClick={async () => {
+                  const r = await call(`/sessions/${s.id}/receipt`, null, null, 'GET');
+                  if (r) printReceiptHere(r);
+                }}><Icon name="printer" size={16} />Print here</button>
+                {data.printer && (
+                  <button type="button" className="btn btn-sm btn-primary" title="Send to the bill / KOT printer set in Settings"
+                    onClick={() => call(`/sessions/${s.id}/print-bill`, null, `Bill #${s.bill.bill_no} sent to the printer`)}>
+                    <Icon name="printer" size={16} />KOT printer
+                  </button>
+                )}
+              </div>
             </div>
           )}
           {s.upi_claimed_at && s.bill?.status !== 'PAID' && <div className="banner banner-info"><Icon name="mobile" size={18} />Guests say they paid by UPI. Check the money arrived before marking it paid.</div>}

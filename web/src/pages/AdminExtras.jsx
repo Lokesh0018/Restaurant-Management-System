@@ -22,6 +22,8 @@ const F = {
   upiId: ['UPI ID', 'e.g. euphoria@okhdfcbank', 80],
   upiName: ['Name shown in the UPI app', 'e.g. Euphoria Fine Dine', 60],
   googleReviewUrl: ['Google review link', 'e.g. https://g.page/r/CbXXXXXXXXXX/review', 300],
+  printerHost: ['Printer IP address', 'e.g. 192.168.1.50', 15],
+  printerPort: ['Port', '9100', 5],
 };
 
 // Settings sections: id, icon, title, subtitle
@@ -30,6 +32,7 @@ const SETTINGS_SECTIONS = [
   ['billing', 'receipt', 'Contact & tax', 'Phone, GST and licence numbers printed on every bill.'],
   ['upi', 'qr', 'UPI payments', 'Guests pay the exact amount straight to your UPI ID.'],
   ['reviews', 'star', 'Google reviews', 'Invite guests to review you on Google after they rate their visit.'],
+  ['printer', 'printer', 'Bill printer', 'The KOT / bill thermal printer on your restaurant network.'],
 ];
 function Sec({ id, children }) {
   const [, icon, title, sub] = SETTINGS_SECTIONS.find((s) => s[0] === id);
@@ -48,6 +51,18 @@ export function SettingsTab({ token, push }) {
   const [f, setF] = useState(null);
   const [saved, setSaved] = useState(null); // what the server has, for Discard and the unsaved-changes check
   const [busy, setBusy] = useState(false);
+  const [testing, setTesting] = useState(false);
+  async function testPrinter() {
+    setTesting(true);
+    try {
+      await api('/admin/printer/test', { method: 'POST', token, body: { host: f.printerHost, port: f.printerPort, paper: f.printerPaper } });
+      push('Test slip sent. Check the printer.', 'ok');
+    } catch (err) {
+      push(err.message, 'error', 10000);
+    } finally {
+      setTesting(false);
+    }
+  }
   useEffect(() => {
     api('/admin/settings', { token }).then((s) => { setF(s); setSaved(s); }).catch((e) => push(e.message, 'error'));
   }, [token, push]);
@@ -137,6 +152,37 @@ export function SettingsTab({ token, push }) {
               In your Google Business Profile choose Ask for reviews and copy the link. Guests see a Review us on Google button
               after every rating, good or bad, as Google&apos;s rules require. Leave it empty to hide the button.
             </p>
+          </Sec>
+
+          <Sec id="printer">
+            <div className="adm-st-fields two">
+              {field('printerHost', { icon: 'printer' })}
+              {field('printerPort', { icon: 'link' })}
+              <label className="adm-st-field"><span>Paper width</span>
+                <span className="adm-st-input"><Icon name="receipt" size={18} />
+                  <select value={String(f.printerPaper || 80)} onChange={set('printerPaper')}>
+                    <option value="80">80 mm (48 characters)</option>
+                    <option value="58">58 mm (32 characters)</option>
+                  </select>
+                </span>
+              </label>
+              <div className="adm-st-field"><span>Print every new bill</span>
+                <span className="adm-st-switch">
+                  <Switch on={!!f.printerAuto} onChange={() => setF((x) => ({ ...x, printerAuto: !x.printerAuto }))}
+                    label={f.printerAuto ? 'On: prints when a bill is made' : 'Off: print from the table'} ariaLabel="Print every new bill automatically" />
+                </span>
+              </div>
+            </div>
+            <div className="adm-st-printer-test">
+              <button type="button" className="btn btn-ghost adm-outline" onClick={testPrinter} disabled={testing || !f.printerHost}>
+                <Icon name="printer" size={17} />{testing ? 'Sending…' : 'Print test slip'}
+              </button>
+            </div>
+            <p className="adm-st-note"><Icon name="info" size={17} /><span>
+              Most KOT printers take ESC/POS on port 9100: print the printer&apos;s self-test page (hold FEED while switching on) to see its IP address.
+              The server sends the bill to it, so the server must be on the same network as the printer (for example a PC in the restaurant running this app).
+              With the online site, use <b>Print here</b> on the table instead: it prints on the printer added to that computer or tablet.
+            </span></p>
           </Sec>
         </div>
 

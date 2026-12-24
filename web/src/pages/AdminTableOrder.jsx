@@ -1,6 +1,7 @@
 // Tables page: a manager adds dishes to a table. The order skips waiter confirmation and goes straight to the kitchen.
-import { useEffect, useMemo, useState } from 'react';
-import { api, money } from '../lib.js';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { api, money, menuImageUrl } from '../lib.js';
 import { Icon } from './AdminCharts.jsx';
 import './admin-table-order.css';
 
@@ -20,7 +21,12 @@ export function AddItemsDialog({ tableNo, token, cur, onClose, onSend }) {
   const [picking, setPicking] = useState(null); // { item, chosen: { [group]: label[] } }
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
+  const pickRef = useRef(null);
   const m = (n) => money(n, cur);
+  // the options panel opens under the grid: bring it into view once per dish
+  useEffect(() => {
+    if (picking) pickRef.current?.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }, [picking?.item.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     let live = true;
@@ -79,7 +85,8 @@ export function AddItemsDialog({ tableNo, token, cur, onClose, onSend }) {
     if (ok) onClose();
   }
 
-  return (
+  // rendered at the admin root: the table panel it opens from would otherwise trap a fixed pop-up inside it
+  return createPortal(
     <div className="modal-bg" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <form className="modal adm-modal wide adm-addo" onSubmit={send} aria-labelledby="adm-addo-h">
         <div className="adm-modal-head">
@@ -97,28 +104,54 @@ export function AddItemsDialog({ tableNo, token, cur, onClose, onSend }) {
           </div>
         </div>
 
-        <div className="adm-addo-list" aria-busy={!menu && !error}>
-          {error && <p className="banner banner-error">{error}</p>}
-          {!menu && !error && <p className="muted small">Loading the menu…</p>}
-          {menu && !shown.length && <p className="muted small">No dishes match.</p>}
+        <ul className="adm-addo-list" aria-busy={!menu && !error} aria-label="Dishes">
+          {error && <li className="adm-addo-msg"><p className="banner banner-error">{error}</p></li>}
+          {!menu && !error && Array.from({ length: 6 }, (_, k) => <li key={k} className="adm-addo-card skel" aria-hidden="true" />)}
+          {menu && !shown.length && <li className="adm-addo-msg"><p className="muted small">No dishes match.</p></li>}
           {shown.map((i) => {
             const n = inCart(i.id);
             const off = !i.is_available || i.stock_left === 0;
+            const img = menuImageUrl(i);
+            const hasOpts = groupsOf(i).length > 0;
+            const sub = off ? 'Sold out' : i.stock_left != null ? `${i.stock_left} left` : hasOpts ? 'Choose options' : i.category;
             return (
-              <button key={i.id} type="button" className={`adm-addo-dish ${n ? 'on' : ''}`} disabled={off} onClick={() => tapDish(i)}
-                aria-label={`Add ${i.name}${off ? ' (sold out)' : ''}`}>
-                <span className="adm-addo-name">{i.name}
-                  <small>{off ? 'Sold out' : i.stock_left != null ? `${i.stock_left} left` : groupsOf(i).length ? 'Has options' : i.category}</small>
+              <li key={i.id} className={`adm-addo-card${n ? ' on' : ''}${off ? ' off' : ''}`}>
+                <button type="button" className="adm-addo-pickbtn" disabled={off} onClick={() => tapDish(i)}
+                  aria-label={`${n ? 'Add another' : 'Add'} ${i.name}, ${m(i.price)}${off ? ', sold out' : ''}${n ? `, ${n} in this order` : ''}`}>
+                  <span className="adm-addo-img">
+                    {img ? <img src={img} alt="" loading="lazy" decoding="async" width="240" height="160" /> : <Icon name="utensils" size={30} strokeWidth={1.4} />}
+                    {n > 0 && <b className="adm-addo-count" aria-hidden="true">{n}</b>}
+                    {off && <span className="adm-addo-soldout" aria-hidden="true">Sold out</span>}
+                  </span>
+                  <span className="adm-addo-info">
+                    <span className="adm-addo-title">
+                      <i className={`adm-veg ${i.is_veg ? 'veg' : 'nonveg'}`} title={i.is_veg ? 'Veg' : 'Non-veg'} aria-hidden="true" />
+                      {i.name}
+                    </span>
+                    <small>{sub}</small>
+                  </span>
+                </button>
+                <span className="adm-addo-act">
+                  <span className="num">{m(i.price)}</span>
+                  {n > 0 && !hasOpts ? (
+                    <span className="adm-addo-step" role="group" aria-label={`Quantity of ${i.name}`}>
+                      <button type="button" aria-label={`One less ${i.name}`} onClick={() => bump(`${i.id}#`, -1)}><Icon name="minus" size={16} /></button>
+                      <b aria-live="polite">{n}</b>
+                      <button type="button" aria-label={`One more ${i.name}`} onClick={() => addLine(i)}><Icon name="plus" size={16} /></button>
+                    </span>
+                  ) : (
+                    <button type="button" className="adm-addo-add" disabled={off} onClick={() => tapDish(i)} aria-label={`Add ${i.name}`}>
+                      <Icon name="plus" size={16} />{n ? 'More' : 'Add'}
+                    </button>
+                  )}
                 </span>
-                <span className="num">{m(i.price)}</span>
-                <span className="adm-addo-plus" aria-hidden="true">{n ? <b>{n}</b> : <Icon name="plus" size={18} />}</span>
-              </button>
+              </li>
             );
           })}
-        </div>
+        </ul>
 
         {picking && (
-          <div className="adm-addo-pick" role="group" aria-label={`Options for ${picking.item.name}`}>
+          <div className="adm-addo-pick" role="group" aria-label={`Options for ${picking.item.name}`} ref={pickRef}>
             <div className="row between"><b>{picking.item.name}</b><button type="button" className="link small" onClick={() => setPicking(null)}>Cancel</button></div>
             {groupsOf(picking.item).map((g) => (
               <div key={g.name} className="adm-addo-group">
@@ -165,6 +198,7 @@ export function AddItemsDialog({ tableNo, token, cur, onClose, onSend }) {
           <button className="btn btn-primary" disabled={!lines.length || busy}><Icon name="chef" size={19} />{busy ? 'Sending…' : 'Send to kitchen'}</button>
         </div>
       </form>
-    </div>
+    </div>,
+    document.querySelector('.admin') || document.body,
   );
 }

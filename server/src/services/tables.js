@@ -170,3 +170,59 @@ export async function sweepEmptyTables() {
   for (const s of open) if (await autoCloseIfNothingLeft(s.id)) n++;
   if (n) console.log(`[tables] closed ${n} table(s) that only had rejected / cancelled orders`);
 }
+
+/**
+ * Everything the printed bill needs, laid out like a thermal-printer receipt: restaurant header, who issued it and
+ * when (restaurant time zone), served dishes merged by name/options/price, CGST + SGST halves of the tax and the
+ * cash rounding to the nearest rupee.
+ */
+export async function billReceipt(sessionId) {
+  const s = await sessionById(sessionId);
+  if (!s) throw new HttpError(404, 'Table session not found');
+  if (!s.bill) throw new HttpError(409, 'Generate the bill first');
+  const st = await getSettings();
+  const by = s.bill.issued_by ? await db.one('SELECT name FROM staff WHERE id = $1', [s.bill.issued_by]) : null;
+
+  const merged = new Map();
+  for (const o of s.orders.filter((x) => x.status === 'SERVED')) {
+    for (const i of o.items) {
+      const opts = (i.options || []).map((x) => x.label || x).join(', ');
+      const key = `${i.name}|${opts}|${Number(i.unitPrice)}`;
+      const m = merged.get(key) || { name: opts ? `${i.name} (${opts})` : i.name, qty: 0, rate: Number(i.unitPrice) };
+      m.qty += Number(i.qty);
+      merged.set(key, m);
+    }
+  }
+  const lines = [...merged.values()].map((l) => ({ ...l, amount: round2(l.qty * l.rate) }));
+
+  const issued = new Date(s.bill.issued_at);
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {
+    timeZone: st.timezone || 'Asia/Kolkata', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false,
+  }).formatToParts(issued).map((p) => [p.type, p.value]));
+  const tax = Number(s.bill.tax);
+  const cgst = round2(tax / 2);
+  const total = Number(s.bill.total);
+  const rounded = Math.round(total);
+  return {
+    restaurant: { name: st.restaurant_name, address: st.address, phone: st.phone, gstin: st.gstin, fssai: st.fssai },
+    billNo: s.bill.bill_no,
+    invoiceNo: `${parts.day}${parts.month}${parts.year.slice(2)}-${s.table_no}-${s.bill.bill_no}`,
+    tableNo: s.table_no,
+    issuedBy: by?.name || s.waiter_name || null,
+    issuedAt: `${parts.day}-${parts.month}-${parts.year} ${parts.hour}:${parts.minute}:${parts.second}`,
+    status: s.bill.status,
+    paymentMethod: s.bill.payment_method,
+    lines,
+    itemCount: lines.length,
+    qtyCount: lines.reduce((n, l) => n + l.qty, 0),
+    subtotal: Number(s.bill.subtotal),
+    discount: Number(s.bill.discount),
+    offerText: s.bill.offer_text,
+    halfRate: round2(Number(st.tax_percent) / 2),
+    cgst,
+    sgst: round2(tax - cgst),
+    amount: total,
+    rounding: round2(rounded - total),
+    total: rounded,
+  };
+}

@@ -110,6 +110,15 @@ export async function initDb() {
   const { rows: hasGoogle } = await db.query(
     "SELECT COUNT(*) AS n FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'settings' AND column_name = 'google_review_url'");
   if (!hasGoogle[0].n) await pool.query('ALTER TABLE settings ADD COLUMN google_review_url varchar(300) AFTER upi_name');
+  // databases made before the bill printer setting (network KOT printer on the restaurant's LAN)
+  const { rows: hasPrinter } = await db.query(
+    "SELECT COUNT(*) AS n FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'settings' AND column_name = 'printer_host'");
+  if (!hasPrinter[0].n) {
+    await pool.query(`ALTER TABLE settings ADD COLUMN printer_host varchar(40) AFTER google_review_url,
+      ADD COLUMN printer_port int NOT NULL DEFAULT 9100 AFTER printer_host,
+      ADD COLUMN printer_paper int NOT NULL DEFAULT 80 AFTER printer_port,
+      ADD COLUMN printer_auto boolean NOT NULL DEFAULT false AFTER printer_paper`);
+  }
   // databases made before waiters accepted tables themselves: allow the 'claim' assignment reason
   const { rows: reasonCol } = await db.query(
     "SELECT COLUMN_TYPE AS t FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'waiter_assignments' AND column_name = 'reason'");
