@@ -172,25 +172,22 @@ export async function initDb() {
     await pool.query('UPDATE settings SET options_reset_at = UTC_TIMESTAMP() WHERE id = 1');
     console.log(`[db] removed dish options from ${cleared?.affectedRows ?? 'all'} dishes`);
   }
-  // once per database (24 Dec 2026, asked by the owner): start the books fresh. Orders, bills, table and parcel
-  // sessions, feedback and waiter shift history are wiped and bill numbers restart at 1. The menu, settings, staff,
-  // tables (and their QR codes) and offers stay.
-  const { rows: hasFresh } = await db.query(
-    "SELECT COUNT(*) AS n FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'settings' AND column_name = 'fresh_start_at'");
-  if (!hasFresh[0].n) {
+  // once per database (24 Dec 2026, asked by the owner): clear the bills only, so sales amounts start from zero and
+  // bill numbers restart at 1. Orders, sessions, feedback, the menu and everything else stay.
+  const { rows: hasBillsReset } = await db.query(
+    "SELECT COUNT(*) AS n FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'settings' AND column_name = 'bills_reset_at'");
+  if (!hasBillsReset[0].n) {
     const conn = await pool.getConnection();
     try {
       await conn.query('SET FOREIGN_KEY_CHECKS = 0');
-      for (const t of ['order_status_history', 'order_items', 'orders', 'bills', 'feedback', 'waiter_assignments', 'shifts', 'table_sessions']) {
-        await conn.query(`TRUNCATE TABLE ${t}`); // TRUNCATE also resets the AUTO_INCREMENT counters (bill_no)
-      }
+      await conn.query('TRUNCATE TABLE bills'); // also resets bill_no to 1
     } finally {
       await conn.query('SET FOREIGN_KEY_CHECKS = 1').catch(() => {});
       conn.release();
     }
-    await pool.query('ALTER TABLE settings ADD COLUMN fresh_start_at datetime NULL');
-    await pool.query('UPDATE settings SET fresh_start_at = UTC_TIMESTAMP() WHERE id = 1');
-    console.log('[db] fresh start: orders, bills and sessions cleared; bill numbers restart at 1');
+    await pool.query('ALTER TABLE settings ADD COLUMN bills_reset_at datetime NULL');
+    await pool.query('UPDATE settings SET bills_reset_at = UTC_TIMESTAMP() WHERE id = 1');
+    console.log('[db] bills cleared: sales start from zero; bill numbers restart at 1');
   }
   console.log(`[db] connected (mysql ${url.hostname}:${base.port}/${database})`);
 }
