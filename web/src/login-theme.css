@@ -97,3 +97,8 @@ body:has(.signin) { background: #e6e7e8; }
   .signin .signin-card h1 { font-size: 2.2em; }
   .signin .signin-options .signin-remember, .signin .signin-options .signin-link { min-height: 40px; }
 }
+/* sideways phones, and short screens while a sign-in message shows: the form comes first */
+@media (max-height: 520px) and (min-width: 560px) { .signin .app-dl { display: none; } }
+@media (max-height: 760px) {
+  .signin-card:has(.signin-fieldmsg, .signin-error, .signin-note) .app-dl { display: none; }
+}
