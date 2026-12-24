@@ -909,7 +909,7 @@ export function BillView({ bill, orders, cur, taxPercent, details = {}, restaura
           <p>{[details.fssai && `FSSAI: ${details.fssai}`, details.gstin && `GSTIN: ${details.gstin}`].filter(Boolean).join(' · ')}</p>
         )}
         {waiterName && <p>Served by {waiterName}</p>}
-        <p className="bill-thanks">Thank you, visit again</p>
+        <p className="bill-thanks"><span aria-hidden="true">😊</span> Thank you, visit again!</p>
       </footer>
     </article>
   );

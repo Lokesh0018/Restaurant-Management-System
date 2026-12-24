@@ -48,13 +48,20 @@ export function BillCard({ r, cur }) {
           {r.rounding !== 0 && <div><dt>Rounding</dt><dd>{r.rounding > 0 ? '+' : '−'}{m(Math.abs(r.rounding))}</dd></div>}
           <div className="tot"><dt>Total</dt><dd>{m(r.total)}</dd></div>
         </dl>
-        {paid
-          ? <span className="adm-st-pay"><Icon name="tick" size={17} />Paid{r.paymentMethod ? ` · ${String(r.paymentMethod).toUpperCase()}` : ''}</span>
-          : R.upi
-            ? <span className="adm-st-pay"><Icon name="qr" size={17} />Pay with UPI · {R.upiName}</span>
-            : <span className="adm-st-pay off"><Icon name="clock" size={17} />Payment due</span>}
+        <ThanksNote />
       </div>
     </article>
+  );
+}
+
+/** The thank-you note at the foot of every bill. */
+export function ThanksNote() {
+  return (
+    <p className="adm-bill-thanks">
+      <span className="smile" aria-hidden="true">😊</span>
+      <b>Thank You!</b>
+      <span>Visit Again</span>
+    </p>
   );
 }
 

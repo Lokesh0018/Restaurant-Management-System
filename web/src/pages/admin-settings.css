@@ -72,6 +72,11 @@
 }
 .admin .adm-st-pay { color: #fff; background: #141516; }
 .admin .adm-st-pay.off { color: #000; background: #e9eae9; }
+/* bill foot: smiley + big thank-you */
+.admin .adm-bill-thanks { display: grid; justify-items: center; gap: 2px; margin: 14px 0 0; padding-top: 14px; border-top: 1.5px dashed #8a8d90; color: #000; text-align: center; }
+.admin .adm-bill-thanks .smile { font-size: 34px; line-height: 1; margin-bottom: 4px; }
+.admin .adm-bill-thanks b { font-size: 22px; font-weight: 800; letter-spacing: .01em; }
+.admin .adm-bill-thanks span:last-child { font-size: 15px; font-weight: 700; }
 .admin .adm-st-review { margin-top: 6px; color: var(--ink); background: #fff; box-shadow: inset 0 0 0 1.5px #d6d9db; }
 .admin .adm-st-review .ico { color: #e8a317; }
 

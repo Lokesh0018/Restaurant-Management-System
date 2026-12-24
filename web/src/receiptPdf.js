@@ -130,16 +130,14 @@ export async function receiptPdf(r) {
   dash(4, 4);
   row('Total', rs(r.total), { size: 12, lfont: 'F2', lcolor: INK });
 
-  // payment pill
-  y += 9;
-  const paid = r.status === 'PAID';
-  const pill = paid ? `Paid${r.paymentMethod ? ` - ${String(r.paymentMethod).toUpperCase()}` : ''}`
-    : R.upi ? `Pay with UPI - ${R.upiName || ''}` : 'Payment due';
-  items.push({ t: 'pill', y0: y, y1: y + 22, dark: paid || R.upi, s: pill });
-  y += 22;
-  y += 10;
-  put('Thank you. Visit again!', { size: 8, color: MUTED, align: 'center' });
-  y += PAD;
+  // thank-you note: a drawn smiley (the built-in PDF fonts have no emoji), then big bold text
+  dash(7, 10);
+  items.push({ t: 'smile', cx: W / 2, cy: y + 12, r: 12 });
+  y += 26;
+  put('Thank You!', { size: 17, align: 'center' });
+  y += 1;
+  put('Visit Again', { size: 12, align: 'center' });
+  y += PAD + 2;
 
   const H = Math.ceil(y);
   const fy = (v) => (H - v).toFixed(2);
@@ -156,7 +154,14 @@ export async function receiptPdf(r) {
     if (it.t === 'head') ops.push('0.078 0.082 0.086 rg', `0 ${fy(it.y1)} ${W.toFixed(2)} ${(it.y1 - it.y0).toFixed(2)} re f`);
     else if (it.t === 'logo') ops.push(`q ${it.w.toFixed(2)} 0 0 ${it.h.toFixed(2)} ${it.x.toFixed(2)} ${fy(it.y)} cm /Im1 Do Q`);
     else if (it.t === 'dash') ops.push(`${RULE} RG [2.2 2.2] 0 d 0.9 w ${PAD.toFixed(2)} ${fy(it.y)} m ${(W - PAD).toFixed(2)} ${fy(it.y)} l S [] 0 d`);
-    else if (it.t === 'pill') {
+    else if (it.t === 'smile') {
+      const cx = it.cx, cy = H - it.cy, rr = it.r, k = rr * 0.5523;
+      const circle = (x, yy, q) => { const c = q * 0.5523; return `${(x + q).toFixed(2)} ${yy.toFixed(2)} m ${(x + q).toFixed(2)} ${(yy + c).toFixed(2)} ${(x + c).toFixed(2)} ${(yy + q).toFixed(2)} ${x.toFixed(2)} ${(yy + q).toFixed(2)} c ${(x - c).toFixed(2)} ${(yy + q).toFixed(2)} ${(x - q).toFixed(2)} ${(yy + c).toFixed(2)} ${(x - q).toFixed(2)} ${yy.toFixed(2)} c ${(x - q).toFixed(2)} ${(yy - c).toFixed(2)} ${(x - c).toFixed(2)} ${(yy - q).toFixed(2)} ${x.toFixed(2)} ${(yy - q).toFixed(2)} c ${(x + c).toFixed(2)} ${(yy - q).toFixed(2)} ${(x + q).toFixed(2)} ${(yy - c).toFixed(2)} ${(x + q).toFixed(2)} ${yy.toFixed(2)} c h`; };
+      void k;
+      ops.push('1 0.8 0.18 rg', `${INK} RG 1.1 w`, circle(cx, cy, rr) + ' B');
+      ops.push(`${INK} rg`, circle(cx - rr * 0.36, cy + rr * 0.24, rr * 0.13) + ' f', circle(cx + rr * 0.36, cy + rr * 0.24, rr * 0.13) + ' f');
+      ops.push('1 J 1.5 w', `${(cx - rr * 0.5).toFixed(2)} ${(cy - rr * 0.12).toFixed(2)} m ${(cx - rr * 0.3).toFixed(2)} ${(cy - rr * 0.58).toFixed(2)} ${(cx + rr * 0.3).toFixed(2)} ${(cy - rr * 0.58).toFixed(2)} ${(cx + rr * 0.5).toFixed(2)} ${(cy - rr * 0.12).toFixed(2)} c S 0 J`);
+    } else if (it.t === 'pill') {
       ops.push(it.dark ? '0.078 0.082 0.086 rg' : '0.945 0.949 0.945 rg', roundRect(PAD, H - it.y1, inner, it.y1 - it.y0, 11) + ' f');
       const size = 8.4; const w = textW(it.s, 'F2', size);
       ops.push(`${it.dark ? '1 1 1' : MUTED} rg BT /F2 ${size} Tf ${((W - w) / 2).toFixed(2)} ${(H - it.y1 + (it.y1 - it.y0) / 2 - size * 0.35).toFixed(2)} Td (${pdfStr(it.s)}) Tj ET`);
@@ -207,8 +212,6 @@ export function printReceiptHere(r, cur = '₹') {
   const R = r.restaurant || {};
   const m = (n) => inr(n, cur);
   const lines = r.lines.map((l) => `<div class="ln"><span>${esc(l.name)}<small>${l.qty} × ${m(l.rate)}</small></span><b>${m(l.amount)}</b></div>`).join('');
-  const paid = r.status === 'PAID';
-  const pill = paid ? `Paid${r.paymentMethod ? ` · ${esc(String(r.paymentMethod).toUpperCase())}` : ''}` : R.upi ? `Pay with UPI · ${esc(R.upiName || '')}` : 'Payment due';
   const html = `<!doctype html><html><head><meta charset="utf-8"><title>Bill ${r.billNo}</title><style>
     @page { size: 80mm auto; margin: 0; }
     * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -222,8 +225,10 @@ export function printReceiptHere(r, cur = '₹') {
     .row b, .ln b { color: #000; font-weight: 800; white-space: nowrap; } .ln { margin: 4px 0; color: #000; }
     .ln small { display: block; color: #000; font-size: 12px; font-weight: 600; } .meta { font-size: 12px; }
     .tot { font-size: 16px; font-weight: 800; color: #141516; } .sub { font-size: 12px; text-align: left; }
-    .pill { margin-top: 12px; padding: 9px; border-radius: 999px; font-weight: 700; background: ${paid || R.upi ? '#141516' : '#f1f2f1'}; color: ${paid || R.upi ? '#fff' : '#000'}; }
-    .thanks { margin-top: 10px; font-size: 11px; }
+    .thanks { margin-top: 12px; padding-top: 12px; border-top: 1.5px dashed #555; color: #000; }
+    .thanks .smile { display: block; font-size: 34px; line-height: 1; margin-bottom: 4px; }
+    .thanks b { display: block; font-size: 22px; font-weight: 800; letter-spacing: .01em; }
+    .thanks span:last-child { display: block; font-size: 15px; font-weight: 700; }
   </style></head><body>
     <div class="top"><img src="${new URL(logoUrl, location.href).href}" alt="">${R.tagline ? esc(R.tagline) : ''}</div>
     <div class="body">
@@ -242,8 +247,7 @@ export function printReceiptHere(r, cur = '₹') {
       <div class="sub">CGST ${r.halfRate}% ${m(r.cgst)} + SGST ${r.halfRate}% ${m(r.sgst)}</div>
       ${r.rounding ? `<div class="row"><span>Rounding</span><b>${r.rounding > 0 ? '+' : '−'}${m(Math.abs(r.rounding))}</b></div>` : ''}
       <hr><div class="row tot"><span>Total</span><span>${m(r.total)}</span></div>
-      <div class="pill">${pill}</div>
-      <div class="thanks">Thank you. Visit again!</div>
+      <div class="thanks"><span class="smile">😊</span><b>Thank You!</b><span>Visit Again</span></div>
     </div>
   </body></html>`;
   const frame = document.createElement('iframe');

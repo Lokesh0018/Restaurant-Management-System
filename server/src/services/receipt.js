@@ -81,8 +81,9 @@ export function receiptRows(r, cols = 42) {
   rows.push({ kind: 'total', l: 'TOTAL', r: money(r.total) });
   gap();
   rule();
-  if (r.status === 'PAID') text(`PAID${r.paymentMethod ? ` - ${String(r.paymentMethod).toUpperCase()}` : ''}`, { bold: true, center: true });
-  text('Thank You....Visit Again!!!!', { bold: true, center: true });
+  gap();
+  text('Thank You!', { bold: true, center: true, size: 'big' });
+  text('Visit Again :)', { bold: true, center: true, size: 'big' });
   return rows;
 }
 
