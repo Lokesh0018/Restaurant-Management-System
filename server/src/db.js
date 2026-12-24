@@ -125,6 +125,16 @@ export async function initDb() {
   if (reasonCol[0] && !String(reasonCol[0].t).includes("'claim'")) {
     await pool.query("ALTER TABLE waiter_assignments MODIFY reason enum('claim','auto','manual','reassign_timeout','reassign_clockout','clock_in') NOT NULL");
   }
+  // once per database: take the demo options (spice level, half / full, extras) off every dish; the admin adds
+  // back any a dish needs from Menu. Past orders keep what guests picked (order_items.options is not touched).
+  const { rows: hasOptReset } = await db.query(
+    "SELECT COUNT(*) AS n FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'settings' AND column_name = 'options_reset_at'");
+  if (!hasOptReset[0].n) {
+    await pool.query('ALTER TABLE settings ADD COLUMN options_reset_at datetime NULL');
+    const { rows: cleared } = await db.query("UPDATE menu_items SET options = JSON_ARRAY() WHERE JSON_LENGTH(options) > 0");
+    await pool.query('UPDATE settings SET options_reset_at = UTC_TIMESTAMP() WHERE id = 1');
+    console.log(`[db] removed dish options from ${cleared?.affectedRows ?? 'all'} dishes`);
+  }
   console.log(`[db] connected (mysql ${url.hostname}:${base.port}/${database})`);
 }
 

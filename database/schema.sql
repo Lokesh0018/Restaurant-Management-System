@@ -31,6 +31,7 @@ CREATE TABLE settings (
   printer_port            int NOT NULL DEFAULT 9100,
   printer_paper           int NOT NULL DEFAULT 80,     -- paper width in mm: 58 or 80
   printer_auto            boolean NOT NULL DEFAULT false,
+  options_reset_at        datetime NULL, -- when the demo dish options were removed (once per database)
   timezone                varchar(64) NOT NULL DEFAULT 'Asia/Kolkata'
 );
 INSERT INTO settings () VALUES ();

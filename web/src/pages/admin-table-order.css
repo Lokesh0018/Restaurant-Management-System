@@ -5,7 +5,7 @@
 .admin .adm-addo { height: min(92vh, 880px); max-height: none; overflow: hidden; display: flex; flex-direction: column; }
 .admin .adm-addo > * { flex: none; }
 .admin .adm-addo > .adm-addo-list { flex: 1 1 auto; min-height: 240px; max-height: none; }
-.admin .adm-addo-cart { max-height: 22vh; overflow: auto; }
+.admin .adm-addo-cart { max-height: 30vh; overflow: auto; }
 .admin .adm-addo .adm-modal-head p { margin: 4px 0 0; }
 .admin .adm-addo-filters { display: grid; gap: 10px; }
 .admin .adm-addo-search { display: flex; align-items: center; gap: 8px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; }
@@ -74,7 +74,12 @@
 .admin .adm-addo-pick .btn { justify-self: start; }
 .admin .adm-addo-cart h3 { margin: 0 0 6px; font-size: 17px; display: flex; gap: 8px; align-items: baseline; }
 .admin .adm-addo-cart ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
-.admin .adm-addo-cart li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 4px 0; border-bottom: 1px dashed var(--line); }
+.admin .adm-addo-cart li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 10px; padding: 6px 0 8px; border-bottom: 1px dashed var(--line); }
+.admin .adm-addo-lname { flex: 1 1 auto; min-width: 0; }
+.admin .adm-addo-lnote { display: flex; flex: 1 0 100%; align-items: center; gap: 8px; height: 38px; padding: 0 12px; color: var(--ink-2); background: #f4f5f4; border-radius: 12px; cursor: text; }
+.admin .adm-addo-lnote input { flex: 1; min-width: 0; font: inherit; font-size: 14.5px; color: var(--ink); background: none; border: 0; outline: 0; }
+.admin .adm-addo-lnote:focus-within { box-shadow: inset 0 0 0 2px #141516; background: #fff; }
+.admin .adm-line-note { display: block; font-style: italic; color: var(--ink-2); }
 .admin .adm-addo-cart li small { opacity: .65; }
 .admin .adm-addo-step { display: inline-flex; align-items: center; gap: 8px; }
 .admin .adm-addo-step button { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--line); background: none; color: inherit; cursor: pointer; }

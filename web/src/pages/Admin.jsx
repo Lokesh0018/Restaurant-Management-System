@@ -502,7 +502,7 @@ function TableDetail({ t, data, now, cur, call, setAsk, token, onPay }) {
                     };
                     return (
                       <li key={i.id} className={editable ? 'adm-line-edit' : ''}>
-                        <span>{i.name}{i.options?.length ? <small> · {i.options.map((x) => x.label || x).join(', ')}</small> : null}{i.isDone ? <small className="adm-line-done"> · cooked</small> : null}</span>
+                        <span>{i.name}{i.options?.length ? <small> · {i.options.map((x) => x.label || x).join(', ')}</small> : null}{i.isDone ? <small className="adm-line-done"> · cooked</small> : null}{i.note ? <small className="adm-line-note">“{i.note}”</small> : null}</span>
                         {editable ? (
                           <span className="adm-line-step" role="group" aria-label={`Quantity of ${label}`}>
                             <button type="button" aria-label={i.qty > 1 ? `One less ${label}` : `Remove ${label}`} title={i.qty > 1 ? 'One less' : 'Remove'} onClick={() => setQty(Number(i.qty) - 1)}>

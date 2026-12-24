@@ -4,11 +4,13 @@
 import { db } from './db.js';
 
 
-// Demo dish options, added to demo dishes that have none yet.
+// Demo dishes come with no options (spice level, half / full, extras): the admin adds any a dish needs
+// from Menu. demoOptions() is kept so older callers still work; it returns none.
 const SPICE = { name: 'Spice level', required: true, multi: false, choices: [{ label: 'Mild', price: 0 }, { label: 'Medium', price: 0 }, { label: 'Hot', price: 0 }] };
 const portion = (price) => ({ name: 'Portion', required: true, multi: false,
   choices: [{ label: 'Full', price: 0 }, { label: 'Half', price: -Math.round((price * 0.4) / 10) * 10 }] });
 export function demoOptions(category, name, price) {
+  if (!WITH_OPTIONS) return [];
   if (category === 'Rice & Biryani' && /biryani|pulao|fried rice/i.test(name)) return [portion(price), SPICE];
   if (category === 'Main Course') {
     const extras = /paneer/i.test(name) ? [{ label: 'Extra paneer', price: 60 }] : /chicken|mutton|fish/i.test(name) ? [{ label: 'Extra piece', price: 80 }] : [];
@@ -19,6 +21,8 @@ export function demoOptions(category, name, price) {
   if (/gulab jamun|gajar halwa|brownie/i.test(name)) return [{ name: 'Add on', required: false, multi: true, choices: [{ label: 'Scoop of vanilla ice cream', price: 50 }] }];
   return [];
 }
+
+const WITH_OPTIONS = false;
 
 export const DEMO_MENU = [
   ['Starters', [

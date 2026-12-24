@@ -17,9 +17,8 @@ export function AddItemsDialog({ tableNo, token, cur, onClose, onSend }) {
   const [error, setError] = useState('');
   const [query, setQuery] = useState('');
   const [cat, setCat] = useState('all');
-  const [lines, setLines] = useState([]); // [{ key, item, qty, options: [{group,label,price}] }]
+  const [lines, setLines] = useState([]); // [{ key, item, qty, options: [{group,label,price}], note }]
   const [picking, setPicking] = useState(null); // { item, chosen: { [group]: label[] } }
-  const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const pickRef = useRef(null);
   const m = (n) => money(n, cur);
@@ -55,8 +54,9 @@ export function AddItemsDialog({ tableNo, token, cur, onClose, onSend }) {
     const key = `${item.id}#${optKey(options)}`;
     setLines((ls) => (ls.some((l) => l.key === key)
       ? ls.map((l) => (l.key === key ? { ...l, qty: Math.min(50, l.qty + 1) } : l))
-      : [...ls, { key, item, qty: 1, options }]));
+      : [...ls, { key, item, qty: 1, options, note: '' }]));
   }
+  const setLineNote = (key, note) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, note } : l)));
   const bump = (key, d) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, qty: Math.min(50, l.qty + d) } : l)).filter((l) => l.qty > 0));
   function tapDish(item) {
     if (groupsOf(item).length) setPicking({ item, chosen: {} });
@@ -78,8 +78,7 @@ export function AddItemsDialog({ tableNo, token, cur, onClose, onSend }) {
     if (!lines.length || busy) return;
     setBusy(true);
     const ok = await onSend({
-      items: lines.map((l) => ({ menuItemId: l.item.id, qty: l.qty, options: l.options.map(({ group, label }) => ({ group, label })) })),
-      note: note.trim() || undefined,
+      items: lines.map((l) => ({ menuItemId: l.item.id, qty: l.qty, options: l.options.map(({ group, label }) => ({ group, label })), note: l.note.trim() || undefined })),
     });
     setBusy(false);
     if (ok) onClose();
@@ -177,18 +176,20 @@ export function AddItemsDialog({ tableNo, token, cur, onClose, onSend }) {
             <ul>
               {lines.map((l) => (
                 <li key={l.key}>
-                  <span>{l.item.name}{l.options.length ? <small> · {l.options.map((o) => o.label).join(', ')}</small> : null}</span>
+                  <span className="adm-addo-lname">{l.item.name}{l.options.length ? <small> · {l.options.map((o) => o.label).join(', ')}</small> : null}</span>
                   <span className="adm-addo-step">
                     <button type="button" aria-label={`One less ${l.item.name}`} onClick={() => bump(l.key, -1)}><Icon name="minus" size={16} /></button>
                     <b>{l.qty}</b>
                     <button type="button" aria-label={`One more ${l.item.name}`} onClick={() => bump(l.key, 1)}><Icon name="plus" size={16} /></button>
                   </span>
+                  <label className="adm-addo-lnote">
+                    <Icon name="edit" size={15} /><span className="sr-only">Note for {l.item.name}</span>
+                    <input value={l.note} maxLength={200} onChange={(e) => setLineNote(l.key, e.target.value)}
+                      placeholder={`Note for ${l.item.name} (optional), e.g. less spicy`} />
+                  </label>
                 </li>
               ))}
             </ul>
-            <label className="adm-addo-note"><span className="small">Note for the kitchen <span className="muted">(optional)</span></span>
-              <input value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} placeholder="e.g. less spicy" />
-            </label>
           </div>
         )}
 
