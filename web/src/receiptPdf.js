@@ -7,8 +7,8 @@ const PT = 72 / 25.4; // points per mm
 const W = 80 * PT; // 80 mm wide: fits phones, A4 and thermal paper alike
 const PAD = 6 * PT;
 const INK = '0.078 0.082 0.086';
-const MUTED = '0.36 0.38 0.39';
-const RULE = '0.84 0.85 0.86';
+const MUTED = '0.078 0.082 0.086'; // was grey: every line prints near-black so the bill reads clearly
+const RULE = '0.35 0.36 0.37'; // dashed dividers: dark enough to show on paper
 
 // Helvetica / Helvetica-Bold advance widths for ASCII 32-126 (1/1000 em), for centring and right-aligning text
 const WIDTHS = {
@@ -60,7 +60,7 @@ export async function receiptPdf(r) {
   // layout pass collects draw calls with y measured from the top; flipped once the page height is known
   const items = [];
   let y = 0;
-  const put = (s, { font = 'F1', size = 8, color = INK, align = 'left', x } = {}) => {
+  const put = (s, { font = 'F2', size = 8, color = INK, align = 'left', x } = {}) => {
     y += size * 1.18;
     const w = textW(s, font, size);
     const at = x ?? (align === 'center' ? (W - w) / 2 : align === 'right' ? W - PAD - w : PAD);
@@ -70,7 +70,7 @@ export async function receiptPdf(r) {
   const row = (l, rgt, o = {}) => {
     const size = o.size || 8;
     y += size * 1.18;
-    items.push({ t: 'text', s: l, font: o.lfont || 'F1', size, color: o.lcolor || MUTED, x: PAD, y });
+    items.push({ t: 'text', s: l, font: o.lfont || 'F2', size, color: o.lcolor || MUTED, x: PAD, y });
     items.push({ t: 'text', s: rgt, font: o.rfont || 'F2', size, color: INK, x: W - PAD - textW(rgt, o.rfont || 'F2', size), y });
     y += size * 0.32 + (o.after || 0);
   };
@@ -86,7 +86,7 @@ export async function receiptPdf(r) {
   } else {
     put(R.name, { font: 'F2', size: 15, color: '1 1 1', align: 'center' });
   }
-  for (const l of wrapW(R.tagline, 'F1', 7.6, inner)) put(l, { size: 7.6, color: '0.79 0.8 0.8', align: 'center' });
+  for (const l of wrapW(R.tagline, 'F2', 7.6, inner)) put(l, { size: 7.6, color: '1 1 1', align: 'center' });
   y += 11;
   items.unshift({ t: 'head', y0: headTop, y1: y });
 
@@ -94,27 +94,27 @@ export async function receiptPdf(r) {
   y += 10;
   put(R.name, { font: 'F2', size: 10.5, align: 'center' });
   y += 2;
-  for (const l of wrapW(R.address, 'F1', 7.8, inner)) put(l, { size: 7.8, color: MUTED, align: 'center' });
-  if (R.phone) put(`Phone ${R.phone}`, { size: 7.8, color: MUTED, align: 'center' });
+  for (const l of wrapW(R.address, 'F2', 8.4, inner)) put(l, { size: 8.4, color: MUTED, align: 'center' });
+  if (R.phone) put(`Phone ${R.phone}`, { size: 8.4, color: MUTED, align: 'center' });
   const ids = [R.gstin && `GSTIN ${R.gstin}`, R.fssai && `FSSAI ${R.fssai}`].filter(Boolean).join('     ');
-  if (ids) put(ids, { size: 7, color: MUTED, align: 'center' });
+  if (ids) put(ids, { size: 7.6, color: MUTED, align: 'center' });
 
   // bill details
   dash(8, 3);
   const place = r.place || `Table ${r.tableNo}`;
   row(`Bill #${r.billNo}`, place, { lfont: 'F2', lcolor: INK, size: 8.5 });
   if (r.isParcel && (r.customerName || r.customerPhone)) row(`For ${[r.customerName, r.customerPhone].filter(Boolean).join(' - ')}`, '', { size: 7.6, lcolor: INK });
-  row(r.issuedAt, r.issuedBy ? `By ${r.issuedBy}` : '', { size: 7.2, rfont: 'F1' });
+  row(r.issuedAt, r.issuedBy ? `By ${r.issuedBy}` : '', { size: 7.8 });
   row(`Invoice ${r.invoiceNo}`, '', { size: 7.2 });
 
   // dishes
   dash(5, 3);
   for (const l of r.lines) {
     const amount = rs(l.amount);
-    const name = wrapW(l.name, 'F1', 8.2, inner - textW(amount, 'F2', 8.2) - 8);
-    row(name[0] || '', amount, { size: 8.2, lcolor: INK });
-    for (const more of name.slice(1)) put(more, { size: 8.2 });
-    put(`${l.qty} x ${rs(l.rate)}`, { size: 6.8, color: MUTED });
+    const name = wrapW(l.name, 'F2', 8.6, inner - textW(amount, 'F2', 8.2) - 8);
+    row(name[0] || '', amount, { size: 8.6, lcolor: INK });
+    for (const more of name.slice(1)) put(more, { size: 8.6 });
+    put(`${l.qty} x ${rs(l.rate)}`, { size: 7.8, color: MUTED });
     y += 1.5;
   }
 
@@ -124,7 +124,7 @@ export async function receiptPdf(r) {
   if (r.offerDiscount > 0) row(r.offerText ? `Offer: ${r.offerText}`.slice(0, 40) : 'Offer', '-' + rs(r.offerDiscount), { size: 8.4 });
   if (r.extraDiscount > 0) row(String(r.extraLabel || 'Discount').slice(0, 40), '-' + rs(r.extraDiscount), { size: 8.4 });
   row(`GST ${r.taxPercent}%`, rs(r.tax), { size: 8.4 });
-  put(`CGST ${r.halfRate}% ${rs(r.cgst)}  +  SGST ${r.halfRate}% ${rs(r.sgst)}`, { size: 6.6, color: MUTED });
+  put(`CGST ${r.halfRate}% ${rs(r.cgst)}  +  SGST ${r.halfRate}% ${rs(r.sgst)}`, { size: 7.4, color: MUTED });
   if (r.rounding) row('Rounding', (r.rounding > 0 ? '+' : '-') + rs(Math.abs(r.rounding)), { size: 8.4 });
   dash(4, 4);
   row('Total', rs(r.total), { size: 12, lfont: 'F2', lcolor: INK });
@@ -137,7 +137,7 @@ export async function receiptPdf(r) {
   items.push({ t: 'pill', y0: y, y1: y + 22, dark: paid || R.upi, s: pill });
   y += 22;
   y += 10;
-  put('Thank you. Visit again!', { size: 7.4, color: MUTED, align: 'center' });
+  put('Thank you. Visit again!', { size: 8, color: MUTED, align: 'center' });
   y += PAD;
 
   const H = Math.ceil(y);
@@ -211,17 +211,17 @@ export function printReceiptHere(r, cur = '₹') {
   const html = `<!doctype html><html><head><meta charset="utf-8"><title>Bill ${r.billNo}</title><style>
     @page { size: 80mm auto; margin: 0; }
     * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    body { margin: 0; width: 80mm; font: 12px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: #141516; }
-    .top { background: #141516; color: #c9cccd; text-align: center; padding: 16px 14px 13px; }
+    body { margin: 0; width: 80mm; font: 12px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: #000; font-weight: 600; }
+    .top { background: #141516; color: #fff; text-align: center; padding: 16px 14px 13px; }
     .top img { width: 58mm; height: auto; display: block; margin: 0 auto 6px; }
-    .body { padding: 12px 16px 16px; text-align: center; color: #5b6164; }
+    .body { padding: 12px 16px 16px; text-align: center; color: #000; font-size: 13px; }
     .name { color: #141516; font-weight: 700; font-size: 15px; } p { margin: 2px 0; }
-    .ids { font-size: 11px; } hr { border: 0; border-top: 1.5px dashed #d6d9db; margin: 9px 0; }
+    .ids { font-size: 12px; } hr { border: 0; border-top: 1.5px dashed #555; margin: 9px 0; }
     .row, .ln { display: flex; justify-content: space-between; gap: 8px; text-align: left; }
-    .row b, .ln b { color: #141516; white-space: nowrap; } .ln { margin: 4px 0; color: #141516; }
-    .ln small { display: block; color: #5b6164; font-size: 10.5px; } .meta { font-size: 11px; }
-    .tot { font-size: 16px; font-weight: 800; color: #141516; } .sub { font-size: 10.5px; text-align: left; }
-    .pill { margin-top: 12px; padding: 9px; border-radius: 999px; font-weight: 700; background: ${paid || R.upi ? '#141516' : '#f1f2f1'}; color: ${paid || R.upi ? '#fff' : '#5b6164'}; }
+    .row b, .ln b { color: #000; font-weight: 800; white-space: nowrap; } .ln { margin: 4px 0; color: #000; }
+    .ln small { display: block; color: #000; font-size: 12px; font-weight: 600; } .meta { font-size: 12px; }
+    .tot { font-size: 16px; font-weight: 800; color: #141516; } .sub { font-size: 12px; text-align: left; }
+    .pill { margin-top: 12px; padding: 9px; border-radius: 999px; font-weight: 700; background: ${paid || R.upi ? '#141516' : '#f1f2f1'}; color: ${paid || R.upi ? '#fff' : '#000'}; }
     .thanks { margin-top: 10px; font-size: 11px; }
   </style></head><body>
     <div class="top"><img src="${new URL(logoUrl, location.href).href}" alt="">${R.tagline ? esc(R.tagline) : ''}</div>

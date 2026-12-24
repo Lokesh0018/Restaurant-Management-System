@@ -94,7 +94,7 @@ export function escpos(rows, cols) {
   const push = (s) => { for (const ch of ascii(s)) out.push(ch.charCodeAt(0)); };
   const style = ({ center, bold, size }) => {
     out.push(0x1b, 0x61, center ? 1 : 0); // align
-    out.push(0x1b, 0x45, bold ? 1 : 0); // bold
+    out.push(0x1b, 0x45, 1); // bold on every line: darker, clearer print
     out.push(0x1d, 0x21, size ? 0x11 : 0x00); // double width + height for title / big
   };
   for (const row of rows) {
