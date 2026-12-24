@@ -96,8 +96,9 @@ export async function receiptPdf(r) {
   y += 2;
   for (const l of wrapW(R.address, 'F2', 8.4, inner)) put(l, { size: 8.4, color: MUTED, align: 'center' });
   if (R.phone) put(`Phone ${R.phone}`, { size: 8.4, color: MUTED, align: 'center' });
-  const ids = [R.gstin && `GSTIN ${R.gstin}`, R.fssai && `FSSAI ${R.fssai}`].filter(Boolean).join('     ');
-  if (ids) put(ids, { size: 7.6, color: MUTED, align: 'center' });
+  // GSTIN and FSSAI each on their own line
+  if (R.gstin) put(`GSTIN ${R.gstin}`, { size: 7.8, color: MUTED, align: 'center' });
+  if (R.fssai) put(`FSSAI ${R.fssai}`, { size: 7.8, color: MUTED, align: 'center' });
 
   // bill details
   dash(8, 3);
@@ -228,7 +229,7 @@ export function printReceiptHere(r, cur = '₹') {
     <div class="body">
       <p class="name">${esc(R.name)}</p>
       ${R.address ? `<p>${esc(R.address)}</p>` : ''}${R.phone ? `<p>Phone ${esc(R.phone)}</p>` : ''}
-      ${R.gstin || R.fssai ? `<p class="ids">${R.gstin ? `GSTIN ${esc(R.gstin)}` : ''}&nbsp;&nbsp;&nbsp;${R.fssai ? `FSSAI ${esc(R.fssai)}` : ''}</p>` : ''}
+      ${R.gstin ? `<p class="ids">GSTIN ${esc(R.gstin)}</p>` : ''}${R.fssai ? `<p class="ids">FSSAI ${esc(R.fssai)}</p>` : ''}
       <hr>
       <div class="row"><b>Bill #${r.billNo}</b><b>${esc(r.place || `Table ${r.tableNo}`)}</b></div>
       ${r.isParcel && (r.customerName || r.customerPhone) ? `<div class="row meta"><span>For ${esc([r.customerName, r.customerPhone].filter(Boolean).join(' · '))}</span></div>` : ''}

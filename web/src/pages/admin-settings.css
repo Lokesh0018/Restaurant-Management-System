@@ -60,7 +60,7 @@
 .admin .adm-st-bill-body p { margin: 0; overflow-wrap: anywhere; }
 .admin .adm-st-bill-body .ghost { color: #a3a8aa; font-style: italic; }
 .admin .adm-st-bill-name { font-size: 17px; font-weight: 800; color: #000; }
-.admin .adm-st-ids { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 10px; font-size: 13px; }
+.admin .adm-st-ids { display: grid; justify-items: center; gap: 2px; font-size: 13px; } /* GSTIN, then FSSAI below it */
 .admin .adm-st-bill dl { display: grid; gap: 2px; margin: 12px 0 0; padding: 12px 0 0; text-align: left; border-top: 1.5px dashed #555; }
 .admin .adm-st-bill dl > div { display: flex; justify-content: space-between; font-size: 14.5px; }
 .admin .adm-st-bill dt { color: #000; font-weight: 600; }
