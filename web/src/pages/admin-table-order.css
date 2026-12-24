@@ -122,3 +122,37 @@
 .admin .adm-serve.ready:hover { background: #17672f; }
 .admin .adm-bill-print { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .admin .adm-bill-print .btn { display: inline-flex; align-items: center; gap: 6px; }
+
+/* Add items, compact order list: the dish grid always keeps one full row of cards (photo, price, Add),
+   the order list scrolls under a pinned heading, and the total + Send to kitchen never leave the screen. */
+.admin .adm-addo > .adm-addo-list { min-height: min(252px, 36vh); }
+.admin .adm-addo > .adm-addo-cart { min-height: 0; max-height: 30vh; }
+.admin .adm-addo-cart h3 { position: sticky; top: 0; z-index: 1; margin: 0; padding: 2px 0 6px; background: var(--surface, #fffdf8); }
+.admin .adm-addo-cart li { padding: 6px 0; }
+.admin .adm-addo-lnote { height: 36px; }
+@media (min-width: 641px) {
+  /* one row per dish: name, note, quantity */
+  .admin .adm-addo-cart li { display: grid; grid-template-columns: minmax(120px, .8fr) minmax(0, 1.5fr) auto; gap: 12px; }
+  .admin .adm-addo-cart li .adm-addo-lnote { order: 2; flex: none; }
+  .admin .adm-addo-cart li .adm-addo-step { order: 3; }
+  .admin .adm-addo-lname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+@media (max-width: 640px) {
+  .admin .adm-addo-foot { flex-wrap: nowrap; gap: 10px; }
+  .admin .adm-addo-foot .adm-addo-cancel { display: none; }   /* the ✕ in the corner closes it */
+  .admin .adm-addo-foot .btn-primary { flex: none; white-space: nowrap; }
+  .admin .adm-addo-total { font-size: 18px; }
+}
+@media (max-height: 760px) {
+  .admin .adm-addo .adm-modal-head p { display: none; }
+  .admin .adm-addo { gap: 10px; }
+}
+@media (max-width: 640px) {
+  .admin .adm-addo .adm-modal-head h2 { font-size: 22px; line-height: 1.2; }
+  .admin .adm-addo > .adm-addo-cart { min-height: min(104px, 17vh); }
+  .admin .adm-addo > .adm-addo-list { min-height: min(240px, 33vh); }
+}
+@media (max-width: 640px) and (max-height: 600px) {
+  .admin .adm-addo { padding: 16px; }
+  .admin .adm-addo > .adm-addo-cart { min-height: 72px; }
+}

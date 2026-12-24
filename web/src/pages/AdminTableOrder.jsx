@@ -192,7 +192,7 @@ export function AddItemsDialog({ tableNo, title, token, cur, onClose, onSend }) 
                   <label className="adm-addo-lnote">
                     <Icon name="edit" size={15} /><span className="sr-only">Note for {l.item.name}</span>
                     <input value={l.note} maxLength={200} onChange={(e) => setLineNote(l.key, e.target.value)}
-                      placeholder={`Note for ${l.item.name} (optional), e.g. less spicy`} />
+                      placeholder="Note (optional), e.g. less spicy" />
                   </label>
                 </li>
               ))}
@@ -202,7 +202,7 @@ export function AddItemsDialog({ tableNo, title, token, cur, onClose, onSend }) 
 
         <div className="row gap end adm-addo-foot">
           <span className="adm-addo-total">{m(total)}</span>
-          <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
+          <button type="button" className="btn btn-ghost adm-addo-cancel" onClick={onClose}>Cancel</button>
           <button className="btn btn-primary" disabled={!lines.length || busy}><Icon name="chef" size={19} />{busy ? 'Sending…' : 'Send to kitchen'}</button>
         </div>
       </form>
