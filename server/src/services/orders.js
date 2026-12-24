@@ -11,12 +11,16 @@ import { pickOptions, restoreStock } from './menu-rules.js';
 const WAITER_STEPS = ['ACCEPTED', 'SERVED'];
 const KITCHEN_STEPS = ['PREPARING', 'PREPARED', 'READY'];
 
-/** Customer places an order from the table QR. The first order opens the table; a waiter then accepts it. */
-export async function placeOrder(tableNo, { items, note }) {
+/**
+ * Customer places an order from the table QR. The first order opens the table; a waiter then accepts it.
+ * by: a manager/admin adding items from the Tables page. Their order skips waiter confirmation and goes
+ * straight to the kitchen (ACCEPTED); it may also re-open a table whose bill was asked for but not paid.
+ */
+export async function placeOrder(tableNo, { items, note } = {}, by = null) {
   if (!Array.isArray(items) || !items.length) throw new HttpError(400, 'Your cart is empty');
   if (items.length > 40) throw new HttpError(400, 'Too many items in one order');
 
-  const result = await db.tx(async (q) => {
+  const result = await txAs(by?.id ?? null, async (q) => {
     const table = (await q.query('SELECT * FROM restaurant_tables WHERE table_no = $1 AND is_active FOR UPDATE', [tableNo])).rows[0];
     if (!table) throw new HttpError(404, 'Table not found');
 
@@ -27,6 +31,12 @@ export async function placeOrder(tableNo, { items, note }) {
       await q.query('INSERT INTO table_sessions(id, table_id) VALUES ($1, $2)', [sid, table.id]);
       session = (await q.query('SELECT * FROM table_sessions WHERE id = $1', [sid])).rows[0];
       opened = true;
+    } else if (by && session.status === 'BILL_REQUESTED') {
+      // staff adds food after the bill was asked for: the unpaid bill is dropped and rebuilt later
+      await q.query(`DELETE FROM bills WHERE table_session_id = $1 AND status = 'ISSUED'`, [session.id]);
+      await q.query(`UPDATE table_sessions SET status = 'ACTIVE', bill_requested_at = NULL WHERE id = $1`, [session.id]);
+    } else if (by && session.status !== 'ACTIVE' && session.status !== 'OPENED') {
+      throw new HttpError(409, `Table ${tableNo} has already paid. Close it first, then start a new order.`);
     } else if (!['OPENED', 'ACTIVE'].includes(session.status)) {
       throw new HttpError(409, 'The bill for this table is already requested. Please ask your waiter to add items.');
     }
@@ -75,6 +85,13 @@ export async function placeOrder(tableNo, { items, note }) {
         `INSERT INTO order_items(order_id, menu_item_id, name_snapshot, unit_price, qty, note, station, options)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`, [order.id, l.m.id, l.m.name, l.unit, l.qty, l.note, l.m.station, JSON.stringify(l.picked)]);
     }
+    if (by) {
+      // confirmed by the manager who took it: through the status trigger, so the history records them
+      await q.query(`UPDATE orders SET status = 'ACCEPTED', confirmed_by = $2 WHERE id = $1`, [order.id, by.id]);
+      await q.query(
+        `UPDATE table_sessions SET status = 'ACTIVE', activated_at = COALESCE(activated_at, now())
+         WHERE id = $1 AND status = 'OPENED'`, [session.id]);
+    }
     return { order, session, opened, stockChanged };
   });
   if (result.stockChanged) emit('menu.changed', {}, ['admin', 'kitchen', 'customers']);
@@ -82,14 +99,23 @@ export async function placeOrder(tableNo, { items, note }) {
   const s = await getSettings();
   // a table nobody has accepted yet is offered to every waiter; once accepted, only that waiter hears about it
   const waiterId = result.session.waiter_id;
-  emit('order.created', { orderId: result.order.id, orderNo: result.order.order_no, tableNo, opened: result.opened },
-    ['kitchen', 'admin', `table:${tableNo}`, waiterId && `waiter:${waiterId}`]);
+  const created = { orderId: result.order.id, orderNo: result.order.order_no, tableNo, opened: result.opened };
+  const rooms = ['admin', `table:${tableNo}`, waiterId && `waiter:${waiterId}`];
+  if (by) {
+    // the kitchen hears it as already confirmed (chime + auto-print), like a waiter's confirmation
+    emit('order.created', created, rooms);
+    emit('order.status_changed', { orderId: result.order.id, orderNo: result.order.order_no, tableNo, from: 'PENDING', to: 'ACCEPTED', byName: by.name || 'Manager' },
+      ['kitchen', ...rooms]);
+  } else {
+    emit('order.created', created, ['kitchen', ...rooms]);
+  }
+  if (by) broadcastTable(tableNo, waiterId);
   if (!waiterId) {
     announceWaiting(tableNo, result.session.id);
     const { rows } = await db.query('SELECT COUNT(*) AS n FROM waiter_load');
     if (!Number(rows[0].n)) emit('alert', { level: 'warn', text: `Table ${tableNo} is waiting for a waiter, but no waiter is on shift` }, ['admin']);
   }
-  await schedule('sla', { orderId: result.order.id, status: 'PENDING' }, s.sla_pending_min * 60000);
+  if (!by) await schedule('sla', { orderId: result.order.id, status: 'PENDING' }, s.sla_pending_min * 60000);
   return orderById(result.order.id);
 }
 
@@ -167,6 +193,55 @@ export async function changeStatus(orderId, to, user, { reason, expectedFrom } =
   if (after.status === 'PREPARING') await schedule('sla', { orderId, status: 'PREPARING' }, s.sla_preparing_min * 60000);
   if (after.status === 'READY') await schedule('sla', { orderId, status: 'READY' }, s.sla_ready_min * 60000);
   if (after.status === 'REJECTED' || after.status === 'CANCELLED') await autoCloseIfNothingLeft(before.table_session_id, user?.id ?? null);
+  return after;
+}
+
+const EDITABLE = ['PENDING', 'ACCEPTED', 'PREPARING']; // food not finished yet: lines can still change
+
+/**
+ * Manager changes one line of a table's order (qty 0 removes it). Portions left are adjusted, the order
+ * subtotal is recalculated and the kitchen is told. Removing the last line cancels the order.
+ */
+export async function editOrderItem(itemId, qty, user) {
+  const n = Number(qty);
+  if (!Number.isInteger(n) || n < 0 || n > 50) throw new HttpError(400, 'Quantity must be 0 to 50');
+  const row = await db.one('SELECT order_id FROM order_items WHERE id = $1', [itemId]);
+  if (!row) throw new HttpError(404, 'Item not found');
+
+  const out = await txAs(user.id, async (q) => {
+    const o = (await q.query(
+      `SELECT o.id, o.order_no, o.status, t.table_no FROM orders o JOIN restaurant_tables t ON t.id = o.table_id
+       WHERE o.id = $1 FOR UPDATE`, [row.order_id])).rows[0];
+    if (!EDITABLE.includes(o.status)) throw new HttpError(409, `Order #${o.order_no} is already ${o.status.toLowerCase()}; it can no longer be changed`);
+    const it = (await q.query('SELECT * FROM order_items WHERE id = $1 FOR UPDATE', [itemId])).rows[0];
+    const lines = (await q.query('SELECT COUNT(*) AS c FROM order_items WHERE order_id = $1', [o.id])).rows[0];
+    if (n === 0 && Number(lines.c) === 1) return { cancel: o };
+    const delta = n - Number(it.qty);
+    if (!delta) return { o, it, stock: false };
+
+    const m = (await q.query('SELECT id, name, stock_left FROM menu_items WHERE id = $1 FOR UPDATE', [it.menu_item_id])).rows[0];
+    let stock = false;
+    if (m && m.stock_left != null) {
+      if (delta > m.stock_left) throw new HttpError(409, m.stock_left ? `Only ${m.stock_left} more ${m.name} left` : `${m.name} is sold out`);
+      await q.query(
+        `UPDATE menu_items SET is_available = (stock_left - $2) > 0, stock_left = stock_left - $2 WHERE id = $1`, [m.id, delta]);
+      stock = true;
+    }
+    if (n === 0) await q.query('DELETE FROM order_items WHERE id = $1', [itemId]);
+    // more portions of a dish the chef already ticked: it needs cooking again
+    else await q.query(`UPDATE order_items SET qty = $2, is_done = IF($3, false, is_done), done_at = IF($3, NULL, done_at) WHERE id = $1`, [itemId, n, delta > 0]);
+    await q.query(
+      'UPDATE orders SET subtotal = (SELECT COALESCE(SUM(unit_price * qty), 0) FROM order_items WHERE order_id = $1) WHERE id = $1', [o.id]);
+    return { o, it, stock };
+  });
+
+  if (out.cancel) return changeStatus(out.cancel.id, 'CANCELLED', user, { reason: 'Last item removed by manager' });
+  if (out.stock) emit('menu.changed', {}, ['admin', 'kitchen', 'customers']);
+  let after = await orderById(row.order_id);
+  const text = n === 0 ? `removed ${out.it.name_snapshot}` : `${out.it.name_snapshot} now ×${n}`;
+  emit('order.changed', { orderId: after.id, orderNo: after.order_no, tableNo: after.table_no, text, byName: user.name || 'Manager' },
+    ['kitchen', 'admin', `table:${after.table_no}`, after.waiter_id && `waiter:${after.waiter_id}`]);
+  if (after.status === 'PREPARING' && after.items.length && after.items.every((i) => i.isDone)) after = await changeStatus(after.id, 'PREPARED', user);
   return after;
 }
 

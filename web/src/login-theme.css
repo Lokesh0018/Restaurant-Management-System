@@ -71,3 +71,29 @@ body:has(.signin) { background: #e6e7e8; }
 @media (max-width: 900px) {
   .signin .signin-panel::before { background: linear-gradient(120deg, rgb(20 21 22 / .92), rgb(20 21 22 / .72)); }
 }
+
+/* ---------------------------------------------------------------- one screen, no scrolling
+   The sign-in page always fits the window. Short windows give up the extras in this order:
+   the duplicate team chips, the subtitle, the greeting pill, then spacing; the app card goes slim. */
+@media (min-width: 901px) and (max-height: 860px) {
+  .signin:has(.app-dl) .signin-teams { display: none; }   /* the panel already lists Admin, Kitchen, Waiter */
+}
+@media (max-height: 700px) {
+  .signin:has(.app-dl) .signin-sub { display: none; }
+  .signin:has(.app-dl) .signin-head { margin-bottom: 1.2em; }
+}
+@media (max-width: 900px) and (max-height: 640px), (min-width: 901px) and (max-height: 600px) {
+  .signin .signin-kicker { display: none; }
+  .signin .signin-head { margin-bottom: 1em; }
+  .signin .signin-field { margin-bottom: .8em; }
+  .signin .signin-submit { margin-top: .6em; }
+  .signin .app-dl { margin-top: .7em; padding-block: .35em; min-height: 44px; }
+  .signin .app-dl-ico { width: 2.2em; height: 2.2em; border-radius: 10px; }
+}
+@media (max-width: 900px) and (max-height: 580px) {
+  .signin { gap: 8px; padding: 8px; }
+  .signin .signin-panel { padding-block: 10px; }
+  .signin .signin-card { padding-top: 1.1em; padding-bottom: 1.1em; }
+  .signin .signin-card h1 { font-size: 2.2em; }
+  .signin .signin-options .signin-remember, .signin .signin-options .signin-link { min-height: 40px; }
+}

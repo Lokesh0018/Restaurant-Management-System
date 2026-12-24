@@ -110,7 +110,7 @@ export default function Kitchen({ auth, logout }) {
     }
     if (name === 'order.status_changed' && p.to === 'ACCEPTED' && p.from === 'PENDING') {
       chime('confirm');
-      push(`Table ${p.tableNo} #${p.orderNo} confirmed by waiter → start cooking`, 'ok');
+      push(`Table ${p.tableNo} #${p.orderNo} confirmed by ${p.byName || 'waiter'} → start cooking`, 'ok');
       // print the kitchen ticket as soon as the waiter confirms (when auto-print is on)
       if (autoPrint) {
         api('/kitchen/orders', { token: auth.token }).then((list) => {
@@ -118,6 +118,10 @@ export default function Kitchen({ auth, logout }) {
           if (o) printTicket(o);
         }).catch(() => {});
       }
+    }
+    if (name === 'order.changed') {
+      chime('new');
+      push(`Table ${p.tableNo} #${p.orderNo} changed by ${p.byName}: ${p.text}`, 'warn', 8000);
     }
     if (name === 'alert') push(p.text, 'warn', 8000);
     load();

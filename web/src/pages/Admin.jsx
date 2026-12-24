@@ -12,6 +12,7 @@ import './admin-side.css';
 import './admin-frame.css'; // reference frame: grey canvas, bare rail, white stage (loaded last)
 import './admin-tables.css';
 import { ManageTablesButton } from './AdminTablesManage.jsx'; // add, edit and remove tables
+import { AddItemsDialog } from './AdminTableOrder.jsx'; // manager adds dishes to a table, straight to the kitchen
 import { WaiterDialog, askRemoveWaiter, waiterCode } from './AdminWaitersManage.jsx'; // add, edit and remove waiters
 import { WaiterPerformance } from './AdminWaiterPerformance.jsx'; // per-waiter time worked, orders served, ratings
 import './admin-menu.css'; // Menu tab: quick filters, grouped dish list
@@ -159,7 +160,7 @@ export default function Admin({ auth, logout }) {
             ? <OverviewTab data={data} token={auth.token} push={push} cur={cur} now={now} onTab={setTab} onOpenTable={openTable} userName={auth?.user?.name} />
             : <><PageHead title="Service overview" sub="Real-time restaurant performance at a glance." />{loading}</>)}
           {tab === 'floor' && (data
-            ? <FloorTab data={data} now={now} cur={cur} selected={selected} setSelected={setSelected} call={call} setAsk={setAsk} />
+            ? <FloorTab data={data} now={now} cur={cur} selected={selected} setSelected={setSelected} call={call} setAsk={setAsk} token={auth.token} />
             : <><PageHead title="Tables" sub="Manage tables, check status and take quick actions for a smooth service." />{loading}</>)}
           {tab === 'waiters' && (data
             ? <WaitersTab data={data} call={call} now={now} setAsk={setAsk} token={auth.token} cur={cur} />
@@ -327,7 +328,7 @@ function AlertsBell({ alerts, unread, onOpen, onOpenTable }) {
 }
 
 // ---------------------------------------------------------------- floor
-function FloorTab({ data, now, cur, selected, setSelected, call, setAsk }) {
+function FloorTab({ data, now, cur, selected, setSelected, call, setAsk, token }) {
   const [status, setStatus] = useState('all');
   const [waiter, setWaiter] = useState('all');
   const [paying, setPaying] = useState(null);
@@ -400,7 +401,7 @@ function FloorTab({ data, now, cur, selected, setSelected, call, setAsk }) {
         </section>
         <aside className="adm-card adm-detail" aria-live="polite">
           {!sel ? <Empty icon="tables" text="Select a table to see its orders, waiter and bill." />
-            : <TableDetail t={sel} data={data} now={now} cur={cur} call={call} setAsk={setAsk} onPay={() => setPaying(sel)} />}
+            : <TableDetail key={sel.table_no} t={sel} data={data} now={now} cur={cur} call={call} setAsk={setAsk} token={token} onPay={() => setPaying(sel)} />}
         </aside>
       </div>
       {paying?.session && <PayDialog t={paying} cur={cur} onClose={() => setPaying(null)}
@@ -409,8 +410,15 @@ function FloorTab({ data, now, cur, selected, setSelected, call, setAsk }) {
   );
 }
 
-function TableDetail({ t, data, now, cur, call, setAsk, onPay }) {
+function TableDetail({ t, data, now, cur, call, setAsk, token, onPay }) {
   const s = t.session;
+  const [adding, setAdding] = useState(false);
+  const canAdd = !s || ['OPENED', 'ACTIVE', 'BILL_REQUESTED'].includes(s.status);
+  const addBtn = canAdd && (
+    <button type="button" className="btn btn-primary adm-add-items" onClick={() => setAdding(true)}>
+      <Icon name="plus" size={19} />Add items
+    </button>
+  );
   const st = tableState(t);
   const meta = FLOOR_STATES.find((x) => x.key === st);
   const m = (n) => money(n, cur);
@@ -431,7 +439,8 @@ function TableDetail({ t, data, now, cur, call, setAsk, onPay }) {
       {!s && (
         <div className="adm-detail-free">
           <Icon name="qr" size={34} strokeWidth={1.5} />
-          <p>Free. The table opens when guests scan its QR code and send their first order.</p>
+          <p>Free. The table opens when guests scan its QR code and send their first order, or when you add items here.</p>
+          {addBtn}
         </div>
       )}
 
@@ -460,6 +469,7 @@ function TableDetail({ t, data, now, cur, call, setAsk, onPay }) {
 
           <div className="adm-detail-sec">
             <div className="row between"><h3>Order summary</h3><span className="muted">{plural(items, 'item')}</span></div>
+            {addBtn && <div className="adm-add-row">{addBtn}{s.status === 'BILL_REQUESTED' && <span className="muted small">Adding items drops the unpaid bill; update it after serving.</span>}</div>}
             {!s.orders.length && <p className="muted small">No orders yet.</p>}
             {s.orders.map((o) => (
               <div key={o.id} className={`adm-order ${['REJECTED', 'CANCELLED'].includes(o.status) ? 'void' : ''}`}>
@@ -468,9 +478,42 @@ function TableDetail({ t, data, now, cur, call, setAsk, onPay }) {
                   <StatusPill status={o.status} small />
                 </div>
                 <ul className="adm-lines">
-                  {o.items.map((i) => (
-                    <li key={i.id}><span>{i.name}{i.options?.length ? <small> · {i.options.map((x) => x.label || x).join(', ')}</small> : null}</span><span className="adm-x">×{i.qty}</span><span className="num">{m(Number(i.unitPrice) * Number(i.qty))}</span></li>
-                  ))}
+                  {o.items.map((i) => {
+                    const editable = LINE_EDITABLE.includes(o.status);
+                    const label = `${i.name}${i.options?.length ? ` (${i.options.map((x) => x.label || x).join(', ')})` : ''}`;
+                    const setQty = (qty) => {
+                      const last = qty === 0 && o.items.length === 1;
+                      const run = () => call(`/admin/order-items/${i.id}`, qty ? { qty } : null,
+                        qty ? `${i.name} ×${qty} · kitchen updated` : last ? `Order #${o.order_no} cancelled` : `${i.name} removed · kitchen updated`, qty ? 'PATCH' : 'DELETE');
+                      if (qty) return run();
+                      return setAsk({
+                        icon: 'trash',
+                        title: last ? `Remove ${i.name} and cancel order #${o.order_no}?` : `Remove ${i.name} from order #${o.order_no}?`,
+                        text: o.status === 'PREPARING' ? 'The kitchen is already cooking this order and will be told straight away.' : 'The kitchen screen updates straight away.',
+                        keepLabel: 'No, keep it',
+                        confirmLabel: last ? 'Yes, cancel order' : 'Yes, remove',
+                        onConfirm: run,
+                      });
+                    };
+                    return (
+                      <li key={i.id} className={editable ? 'adm-line-edit' : ''}>
+                        <span>{i.name}{i.options?.length ? <small> · {i.options.map((x) => x.label || x).join(', ')}</small> : null}{i.isDone ? <small className="adm-line-done"> · cooked</small> : null}</span>
+                        {editable ? (
+                          <span className="adm-line-step" role="group" aria-label={`Quantity of ${label}`}>
+                            <button type="button" aria-label={i.qty > 1 ? `One less ${label}` : `Remove ${label}`} title={i.qty > 1 ? 'One less' : 'Remove'} onClick={() => setQty(Number(i.qty) - 1)}>
+                              <Icon name={i.qty > 1 ? 'minus' : 'trash'} size={15} />
+                            </button>
+                            <b aria-live="polite">{i.qty}</b>
+                            <button type="button" aria-label={`One more ${label}`} title="One more" disabled={i.qty >= 50} onClick={() => setQty(Number(i.qty) + 1)}><Icon name="plus" size={15} /></button>
+                          </span>
+                        ) : <span className="adm-x">×{i.qty}</span>}
+                        <span className="num">{m(Number(i.unitPrice) * Number(i.qty))}</span>
+                        {editable && (i.qty > 1
+                          ? <button type="button" className="adm-line-del" aria-label={`Remove ${label}`} title="Remove" onClick={() => setQty(0)}><Icon name="trash" size={15} /></button>
+                          : <span aria-hidden="true" />)}
+                      </li>
+                    );
+                  })}
                 </ul>
                 {['PENDING', 'ACCEPTED'].includes(o.status) && (
                   <button type="button" className="link danger small" onClick={() => setAsk({
@@ -530,9 +573,13 @@ function TableDetail({ t, data, now, cur, call, setAsk, onPay }) {
           </div>
         </>
       )}
+      {adding && <AddItemsDialog tableNo={t.table_no} token={token} cur={cur} onClose={() => setAdding(false)}
+        onSend={(body) => call(`/admin/tables/${t.table_no}/orders`, body, `Table ${t.table_no}: order sent to the kitchen`)} />}
     </div>
   );
 }
+
+const LINE_EDITABLE = ['PENDING', 'ACCEPTED', 'PREPARING']; // dishes not finished yet can still be changed
 
 const PAY_METHODS = [['cash', 'Cash', 'cash'], ['upi', 'UPI', 'mobile'], ['card', 'Card', 'card']];
 

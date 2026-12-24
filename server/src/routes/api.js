@@ -7,7 +7,7 @@ import { emit } from '../realtime.js';
 import { requireRole, requireTable, signStaff, tableUrl, ROLES } from '../auth.js';
 import {
   HttpError, getSettings, ordersWhere, sessionsWhere, openSessionForTable, ACTIVE_STATUSES, tzOffsetMinutes, isLocalToday,
-} from '../services/common.js';import { placeOrder, changeStatus, tickItem, cancelByCustomer } from '../services/orders.js';
+} from '../services/common.js';import { placeOrder, changeStatus, tickItem, cancelByCustomer, editOrderItem } from '../services/orders.js';
 import { requestBill, issueBill, recordPayment, closeTable, reassignManually, unlockOrdering, claimUpiPaid } from '../services/tables.js';
 import { cleanOptions } from '../services/menu-rules.js';
 import { runningOffers, offerInput, describeOffer } from '../services/offers.js';
@@ -314,6 +314,15 @@ api.delete('/admin/tables/:no', requireRole(ROLES.manager), wrap(async (req) => 
   return { tableNo: cur.table_no };
 }));
 
+// manager/admin adds dishes to a table from the Tables page; the order goes straight to the kitchen
+api.post('/admin/tables/:no/orders', requireRole(ROLES.manager), wrap(async (req) => {
+  const no = Number(req.params.no);
+  if (!Number.isInteger(no) || no < 1) throw new HttpError(400, 'Choose a table');
+  return placeOrder(no, req.body || {}, req.user);
+}));
+// manager changes the quantity of one line (0 removes it); the kitchen board updates live
+api.patch('/admin/order-items/:id', requireRole(ROLES.manager), wrap((req) => editOrderItem(Number(req.params.id), req.body?.qty, req.user)));
+api.delete('/admin/order-items/:id', requireRole(ROLES.manager), wrap((req) => editOrderItem(Number(req.params.id), 0, req.user)));
 api.post('/admin/sessions/:id/reassign', requireRole(ROLES.manager), wrap((req) =>
   reassignManually(req.params.id, Number(req.body.waiterId), req.user)));
 api.post('/admin/staff/:id/clock-in', requireRole(ROLES.manager), wrap((req) => clockIn(Number(req.params.id))));
