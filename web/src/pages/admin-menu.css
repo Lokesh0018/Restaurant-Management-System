@@ -1,4 +1,6 @@
 /* Admin → Menu: quick-filter strip, category list and the grouped dish list. Loaded after admin.css. */
+.admin .adm-gst-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.admin .adm-dish-meta .adm-nogst { color: #7a3d00; background: #fff0dc; font-style: normal; font-weight: 700; }
 
 .admin .adm-menu-page { display: grid; gap: 18px; }
 .admin .adm-menu-page > * { margin: 0; }

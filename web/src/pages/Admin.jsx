@@ -938,6 +938,7 @@ function MenuTab({ token, cur, push, tick, setAsk }) {
                             {i.description && <span className="adm-dish-desc">{i.description}</span>}
                             <span className="adm-dish-meta">
                               <span className="cap">{i.station === 'bar' ? 'drinks' : i.station}</span> · {i.prep_minutes} min
+                              {!Number(i.gst_applicable ?? 1) && <em className="adm-nogst">No GST</em>}
                               {i.options?.map((g) => <em key={g.name}>{g.name}</em>)}
                             </span>
                           </div>
@@ -1048,6 +1049,7 @@ function ItemForm({ item, cats, cur, token, push, onClose, onSaved }) {
     newCategory: '',
     price: item.price != null ? String(item.price) : '',
     isVeg: item.is_veg ?? true,
+    gstApplicable: item.gst_applicable == null ? true : !!Number(item.gst_applicable),
     description: item.description || '',
     station: item.station || 'kitchen',
     prepMinutes: String(item.prep_minutes || 15),
@@ -1070,7 +1072,7 @@ function ItemForm({ item, cats, cur, token, push, onClose, onSaved }) {
         categoryId = c.id;
       }
       const body = {
-        name: f.name, categoryId, price: f.price, isVeg: f.isVeg, description: f.description,
+        name: f.name, categoryId, price: f.price, isVeg: f.isVeg, gstApplicable: f.gstApplicable, description: f.description,
         station: f.station, prepMinutes: Number(f.prepMinutes), isAvailable: f.isAvailable,
         options: f.options.map((g) => ({ ...g, choices: g.choices.map((c) => ({ ...c, price: Number(c.price) || 0 })) })),
         stockLeft: f.stockLeft === '' ? null : Number(f.stockLeft),
@@ -1122,6 +1124,10 @@ function ItemForm({ item, cats, cur, token, push, onClose, onSaved }) {
         <label>Portions left today <span className="muted small">(optional: empty = no limit; guests see "Only 3 left" and it sells out at 0)</span>
           <input type="number" min="0" max="10000" value={f.stockLeft} onChange={set('stockLeft')} placeholder="No limit" />
         </label>
+        <div className="adm-switch-row adm-gst-row">
+          <Switch on={f.gstApplicable} onChange={() => setF((x) => ({ ...x, gstApplicable: !x.gstApplicable }))} label={f.gstApplicable ? 'GST applies to this dish' : 'No GST on this dish'} />
+          <span className="muted small">{f.gstApplicable ? 'GST from Settings is added on the bill.' : 'The bill adds no GST for this dish.'}</span>
+        </div>
         <div className="adm-switch-row">
           <Switch on={f.isAvailable} onChange={() => setF((x) => ({ ...x, isAvailable: !x.isAvailable }))} label={f.isAvailable ? 'Available to order now' : 'Sold out for now'} />
         </div>

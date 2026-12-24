@@ -47,9 +47,10 @@ export function BillDiscountDialog({ sessionId, token, cur, editing = false, onC
       else if (kind === 'amount' && v > p.afterOffer) bad = `The discount can't be more than the food (${m(p.afterOffer)})`;
       else extra = r2(kind === 'percent' ? (p.afterOffer * v) / 100 : v);
     }
-    const tax = r2(((p.afterOffer - extra) * p.taxPercent) / 100);
+    const taxable = r2((p.afterOffer - extra) * (p.taxableShare ?? 1));
+    const tax = r2((taxable * p.taxPercent) / 100);
     const total = r2(p.afterOffer - extra + tax);
-    return { extra, tax, total, rounded: Math.round(total), bad };
+    return { extra, taxable, tax, total, rounded: Math.round(total), bad };
   }, [p, kind, value]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function submit(e) {
@@ -116,7 +117,7 @@ export function BillDiscountDialog({ sessionId, token, cur, editing = false, onC
               <div><dt>Food</dt><dd>{m(p.subtotal)}</dd></div>
               {p.offerDiscount > 0 && <div className="off"><dt>{p.offerText || 'Offer'}</dt><dd>−{m(p.offerDiscount)}</dd></div>}
               {calc.extra > 0 && <div className="off"><dt>Discount{kind === 'percent' ? ` ${+Number(value)}%` : ''}</dt><dd>−{m(calc.extra)}</dd></div>}
-              <div><dt>GST {p.taxPercent}%</dt><dd>{m(calc.tax)}</dd></div>
+              <div><dt>GST {p.taxPercent}%{(p.taxableShare ?? 1) < 1 ? ` on ${m(calc.taxable)}` : ''}</dt><dd>{m(calc.tax)}</dd></div>
               <div className="tot"><dt>Guest pays</dt><dd>{m(calc.rounded)}</dd></div>
               {calc.extra + p.offerDiscount > 0 && <p className="adm-disc-saved"><Icon name="tag" size={15} />Saves {m(r2(calc.extra + p.offerDiscount))} on the food</p>}
             </dl>

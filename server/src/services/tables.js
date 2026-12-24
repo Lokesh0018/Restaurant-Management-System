@@ -52,7 +52,7 @@ async function computeBill(s, extra) {
   const subtotal = round2(served.reduce((sum, o) => sum + Number(o.subtotal), 0));
   // the best offer running right now (category of each line decides category offers)
   const lines = await db.many(
-    `SELECT m.category_id AS categoryId, (oi.unit_price * oi.qty) AS amount
+    `SELECT m.category_id AS categoryId, (oi.unit_price * oi.qty) AS amount, m.gst_applicable AS gst
      FROM order_items oi JOIN orders o ON o.id = oi.order_id JOIN menu_items m ON m.id = oi.menu_item_id
      WHERE o.table_session_id = $1 AND o.status = 'SERVED'`, [s.id]);
   const { discount: offerDiscount, offer } = bestDiscount(await runningOffers(st), lines.map((l) => ({ ...l, amount: Number(l.amount) })));
@@ -60,8 +60,12 @@ async function computeBill(s, extra) {
   const extraDiscount = extraDiscountOf(extra, afterOffer);
   const discount = round2(offerDiscount + extraDiscount);
   const taxPercent = Number(st.tax_percent);
-  const tax = round2(((subtotal - discount) * taxPercent) / 100);
-  return { subtotal, offerDiscount, offerText: offer ? offer.title : null, afterOffer, extra, extraDiscount, discount, taxPercent, tax, total: round2(subtotal - discount + tax) };
+  // GST only on dishes that have it on; discounts are shared across all food by value
+  const gstFood = lines.reduce((n, l) => n + (Number(l.gst) ? Number(l.amount) : 0), 0);
+  const taxableShare = subtotal > 0 ? Math.min(1, gstFood / subtotal) : 0;
+  const taxable = round2((subtotal - discount) * taxableShare);
+  const tax = round2((taxable * taxPercent) / 100);
+  return { subtotal, offerDiscount, offerText: offer ? offer.title : null, afterOffer, extra, extraDiscount, discount, taxPercent, taxableShare, taxable, tax, total: round2(subtotal - discount + tax) };
 }
 
 function assertBillable(s, user) {
@@ -99,17 +103,17 @@ export async function issueBill(sessionId, user, opts = {}) {
   const c = await computeBill(s, extra);
   await db.tx(async (q) => {
     await q.query(
-      `INSERT INTO bills(table_session_id, subtotal, tax, total, issued_by, discount, offer_text, offer_discount, extra_discount, extra_kind, extra_value, extra_note)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+      `INSERT INTO bills(table_session_id, subtotal, tax, total, issued_by, discount, offer_text, offer_discount, extra_discount, extra_kind, extra_value, extra_note, taxable)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
        ON DUPLICATE KEY UPDATE subtotal = IF(status = 'ISSUED', $2, subtotal), tax = IF(status = 'ISSUED', $3, tax),
          total = IF(status = 'ISSUED', $4, total), issued_by = IF(status = 'ISSUED', $5, issued_by),
          issued_at = IF(status = 'ISSUED', CURRENT_TIMESTAMP(6), issued_at),
          discount = IF(status = 'ISSUED', $6, discount), offer_text = IF(status = 'ISSUED', $7, offer_text),
          offer_discount = IF(status = 'ISSUED', $8, offer_discount), extra_discount = IF(status = 'ISSUED', $9, extra_discount),
          extra_kind = IF(status = 'ISSUED', $10, extra_kind), extra_value = IF(status = 'ISSUED', $11, extra_value),
-         extra_note = IF(status = 'ISSUED', $12, extra_note)`,
+         extra_note = IF(status = 'ISSUED', $12, extra_note), taxable = IF(status = 'ISSUED', $13, taxable)`,
       [sessionId, c.subtotal, c.tax, c.total, user.id, c.discount, c.offerText, c.offerDiscount, c.extraDiscount,
-        extra?.kind ?? null, extra?.value ?? null, extra?.note ?? null]);
+        extra?.kind ?? null, extra?.value ?? null, extra?.note ?? null, c.taxable]);
     await q.query(
       `UPDATE table_sessions SET status = 'BILL_REQUESTED', bill_requested_at = COALESCE(bill_requested_at, now())
        WHERE id = $1 AND status = 'ACTIVE'`, [sessionId]);
@@ -267,6 +271,8 @@ export async function billReceipt(sessionId) {
     paidAt: s.bill.paid_at,
     taxPercent: Number(st.tax_percent),
     tax,
+    // food GST was charged on, when some dishes have no GST (null: all food)
+    taxable: s.bill.taxable == null || round2(Number(s.bill.subtotal) - Number(s.bill.discount)) - Number(s.bill.taxable) < 0.01 ? null : Number(s.bill.taxable),
     billNo: s.bill.bill_no,
     invoiceNo: `${parts.day}${parts.month}${parts.year.slice(2)}-${s.kind === 'parcel' ? `P${s.parcel_no}` : s.table_no}-${s.bill.bill_no}`,
     tableNo: s.table_no,

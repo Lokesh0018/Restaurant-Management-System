@@ -108,6 +108,7 @@ CREATE TABLE menu_items (
   description   varchar(300),
   price         decimal(10,2) NOT NULL CHECK (price >= 0),
   is_veg        boolean NOT NULL DEFAULT true,
+  gst_applicable boolean NOT NULL DEFAULT true,  -- off: no GST on this dish
   prep_minutes  int NOT NULL DEFAULT 15,
   station       varchar(20) NOT NULL DEFAULT 'kitchen',
   image_url     varchar(500),
@@ -225,6 +226,7 @@ CREATE TABLE bills (
   status           enum('ISSUED','PAID') NOT NULL DEFAULT 'ISSUED',
   subtotal         decimal(10,2) NOT NULL,
   tax              decimal(10,2) NOT NULL,
+  taxable          decimal(10,2),              -- food (after discounts) GST was charged on
   total            decimal(10,2) NOT NULL,
   discount         decimal(10,2) NOT NULL DEFAULT 0,
   offer_text       varchar(100),

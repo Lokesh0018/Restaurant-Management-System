@@ -124,7 +124,7 @@ export async function receiptPdf(r) {
   row('Food', rs(r.subtotal), { size: 8.4 });
   if (r.offerDiscount > 0) row(r.offerText ? `Offer: ${r.offerText}`.slice(0, 40) : 'Offer', '-' + rs(r.offerDiscount), { size: 8.4 });
   if (r.extraDiscount > 0) row(String(r.extraLabel || 'Discount').slice(0, 40), '-' + rs(r.extraDiscount), { size: 8.4 });
-  row(`GST ${r.taxPercent}%`, rs(r.tax), { size: 8.4 });
+  row(`GST ${r.taxPercent}%${r.taxable != null ? ` on ${rs(r.taxable)}` : ''}`, rs(r.tax), { size: 8.4 });
   put(`CGST ${r.halfRate}% ${rs(r.cgst)}  +  SGST ${r.halfRate}% ${rs(r.sgst)}`, { size: 7.4, color: MUTED });
   if (r.rounding) row('Rounding', (r.rounding > 0 ? '+' : '-') + rs(Math.abs(r.rounding)), { size: 8.4 });
   dash(4, 4);
@@ -238,7 +238,7 @@ export function printReceiptHere(r, cur = '₹') {
       <div class="row"><span>Food</span><b>${m(r.subtotal)}</b></div>
       ${r.offerDiscount > 0 ? `<div class="row"><span>${esc(r.offerText || 'Offer')}</span><b>−${m(r.offerDiscount)}</b></div>` : ''}
       ${r.extraDiscount > 0 ? `<div class="row"><span>${esc(r.extraLabel || 'Discount')}</span><b>−${m(r.extraDiscount)}</b></div>` : ''}
-      <div class="row"><span>GST ${r.taxPercent}%</span><b>${m(r.tax)}</b></div>
+      <div class="row"><span>GST ${r.taxPercent}%${r.taxable != null ? ` on ${m(r.taxable)}` : ''}</span><b>${m(r.tax)}</b></div>
       <div class="sub">CGST ${r.halfRate}% ${m(r.cgst)} + SGST ${r.halfRate}% ${m(r.sgst)}</div>
       ${r.rounding ? `<div class="row"><span>Rounding</span><b>${r.rounding > 0 ? '+' : '−'}${m(Math.abs(r.rounding))}</b></div>` : ''}
       <hr><div class="row tot"><span>Total</span><span>${m(r.total)}</span></div>

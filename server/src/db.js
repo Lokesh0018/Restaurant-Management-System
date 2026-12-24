@@ -138,6 +138,18 @@ export async function initDb() {
     await pool.query(`ALTER TABLE table_sessions MODIFY COLUMN open_flag tinyint
       GENERATED ALWAYS AS (IF(closed_at IS NULL AND kind = 'dine', 1, NULL)) STORED`);
   }
+  // dishes: GST on or off per dish (the bill charges GST only on dishes with it on)
+  const { rows: hasGst } = await db.query(
+    "SELECT COUNT(*) AS n FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'menu_items' AND column_name = 'gst_applicable'");
+  if (!hasGst[0].n) {
+    console.log('[db] adding GST on/off per dish');
+    await pool.query('ALTER TABLE menu_items ADD COLUMN gst_applicable boolean NOT NULL DEFAULT true AFTER is_veg');
+  }
+  const { rows: hasTaxable } = await db.query(
+    "SELECT COUNT(*) AS n FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'bills' AND column_name = 'taxable'");
+  if (!hasTaxable[0].n) {
+    await pool.query('ALTER TABLE bills ADD COLUMN taxable decimal(10,2) NULL AFTER tax');
+  }
   // bills: the manager's own discount (percent or amount) next to the running offer
   const { rows: hasExtra } = await db.query(
     "SELECT COUNT(*) AS n FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'bills' AND column_name = 'extra_discount'");

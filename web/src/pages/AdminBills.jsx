@@ -43,7 +43,7 @@ export function BillCard({ r, cur }) {
           <div><dt>Food</dt><dd>{m(r.subtotal)}</dd></div>
           {r.offerDiscount > 0 && <div><dt>{r.offerText || 'Offer'}</dt><dd>−{m(r.offerDiscount)}</dd></div>}
           {r.extraDiscount > 0 && <div><dt>{r.extraLabel || 'Discount'}</dt><dd>−{m(r.extraDiscount)}</dd></div>}
-          <div><dt>GST {r.taxPercent}%</dt><dd>{m(r.tax)}</dd></div>
+          <div><dt>GST {r.taxPercent}%{r.taxable != null ? ` on ${m(r.taxable)}` : ''}</dt><dd>{m(r.tax)}</dd></div>
           <div className="adm-billcard-split"><dt>CGST {r.halfRate}% {m(r.cgst)} + SGST {r.halfRate}% {m(r.sgst)}</dt></div>
           {r.rounding !== 0 && <div><dt>Rounding</dt><dd>{r.rounding > 0 ? '+' : '−'}{m(Math.abs(r.rounding))}</dd></div>}
           <div className="tot"><dt>Total</dt><dd>{m(r.total)}</dd></div>

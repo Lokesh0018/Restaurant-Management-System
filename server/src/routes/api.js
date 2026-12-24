@@ -686,6 +686,7 @@ function menuItemInput(b = {}, partial = false) {
   }
   if (has('description')) out.description = String(b.description || '').trim().slice(0, 200) || null;
   if (has('isVeg')) out.is_veg = Boolean(b.isVeg);
+  if (has('gstApplicable')) out.gst_applicable = Boolean(b.gstApplicable);
   if (has('isAvailable')) out.is_available = Boolean(b.isAvailable);
   if (has('station')) {
     if (!STATIONS.includes(b.station)) throw new HttpError(400, 'Station must be kitchen or bar');
@@ -734,14 +735,14 @@ api.post('/admin/categories', requireRole(ROLES.manager), wrap(async (req) => {
 }));
 
 api.post('/admin/menu', requireRole(ROLES.manager), wrap(async (req) => {
-  const f = { is_veg: true, is_available: true, station: 'kitchen', prep_minutes: 15, description: null, options: '[]', stock_left: null, ...menuItemInput(req.body) };
+  const f = { is_veg: true, gst_applicable: true, is_available: true, station: 'kitchen', prep_minutes: 15, description: null, options: '[]', stock_left: null, ...menuItemInput(req.body) };
   await assertCategory(f.category_id);
   if (await db.one('SELECT 1 FROM menu_items WHERE lower(name) = lower($1) AND NOT is_archived', [f.name])) {
     throw new HttpError(409, `${f.name} is already on the menu`);
   }
-  const ins = await db.query(`INSERT INTO menu_items(category_id, name, description, price, is_veg, prep_minutes, station, is_available, options, stock_left)
-    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
-    [f.category_id, f.name, f.description, f.price, f.is_veg, f.prep_minutes, f.station, f.is_available, f.options, f.stock_left]);
+  const ins = await db.query(`INSERT INTO menu_items(category_id, name, description, price, is_veg, gst_applicable, prep_minutes, station, is_available, options, stock_left)
+    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+    [f.category_id, f.name, f.description, f.price, f.is_veg, f.gst_applicable, f.prep_minutes, f.station, f.is_available, f.options, f.stock_left]);
   const m = await db.one('SELECT * FROM menu_items WHERE id = $1', [ins.insertId]);
   menuChanged();
   return m;
