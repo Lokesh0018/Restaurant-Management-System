@@ -189,6 +189,26 @@ export async function initDb() {
     await pool.query('UPDATE settings SET bills_reset_at = UTC_TIMESTAMP() WHERE id = 1');
     console.log('[db] bills cleared: sales start from zero; bill numbers restart at 1');
   }
+  // once per database (25 Dec 2026, handover to the client): clear every bill and the orders behind them, so the
+  // Bills page and every money figure in Reports and the dashboard start from zero, and bill and parcel numbers
+  // restart at 1. The menu (and its prices), settings, staff, tables, QR codes, offers, feedback and shifts stay.
+  const { rows: hasHandover } = await db.query(
+    "SELECT COUNT(*) AS n FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'settings' AND column_name = 'handover_reset_at'");
+  if (!hasHandover[0].n) {
+    const conn = await pool.getConnection();
+    try {
+      await conn.query('SET FOREIGN_KEY_CHECKS = 0');
+      for (const t of ['bills', 'order_status_history', 'order_items', 'orders', 'waiter_assignments', 'table_sessions']) {
+        await conn.query(`TRUNCATE TABLE ${t}`);
+      }
+    } finally {
+      await conn.query('SET FOREIGN_KEY_CHECKS = 1').catch(() => {});
+      conn.release();
+    }
+    await pool.query('ALTER TABLE settings ADD COLUMN handover_reset_at datetime NULL');
+    await pool.query('UPDATE settings SET handover_reset_at = UTC_TIMESTAMP() WHERE id = 1');
+    console.log('[db] handover: bills and orders cleared; sales start from zero; bill numbers restart at 1');
+  }
   console.log(`[db] connected (mysql ${url.hostname}:${base.port}/${database})`);
 }
 
