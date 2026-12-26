@@ -2,6 +2,7 @@
 // dark header with the logo and tagline, the restaurant's details, dashed dividers, dishes, tax and a bold total.
 // Built by hand (no library): one page, Helvetica, with the logo embedded as a JPEG.
 import logoUrl from './assets/logo.webp';
+import payQrUrl from './assets/pay-qr.png';
 
 const PT = 72 / 25.4; // points per mm
 const W = 80 * PT; // 80 mm wide: fits phones, A4 and thermal paper alike
@@ -51,9 +52,26 @@ async function logoJpeg() {
   } catch { return null; }
 }
 
+/** The UPI pay QR on white, as JPEG bytes (null if it cannot be loaded). Drawn large so every module stays sharp. */
+async function payQrJpeg() {
+  try {
+    const img = new Image();
+    img.src = payQrUrl;
+    await img.decode();
+    const c = document.createElement('canvas');
+    c.width = img.naturalWidth * 2; c.height = img.naturalHeight * 2;
+    const g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+    g.imageSmoothingEnabled = false;
+    g.drawImage(img, 0, 0, c.width, c.height);
+    const b64 = c.toDataURL('image/jpeg', 0.95).split(',')[1];
+    return { bin: atob(b64), w: c.width, h: c.height };
+  } catch { return null; }
+}
+
 /** Build the PDF (a Blob) for one receipt from GET /api/sessions/:id/receipt. */
 export async function receiptPdf(r) {
-  const logo = await logoJpeg();
+  const [logo, qr] = await Promise.all([logoJpeg(), payQrJpeg()]);
   const R = r.restaurant || {};
   const inner = W - PAD * 2;
   const ops = [];
@@ -130,6 +148,16 @@ export async function receiptPdf(r) {
   dash(4, 4);
   row('Total', rs(r.total), { size: 12, lfont: 'F2', lcolor: INK });
 
+  // UPI pay QR
+  if (qr) {
+    dash(7, 8);
+    const qw = 40 * PT; const qh = qw * qr.h / qr.w;
+    items.push({ t: 'qr', x: (W - qw) / 2, y: y + qh, w: qw, h: qh });
+    y += qh + 4;
+    put('Scan & pay', { size: 10, align: 'center' });
+    put('PhonePe, Google Pay, Paytm or any UPI app', { size: 7.4, align: 'center' });
+  }
+
   // thank-you note: a drawn smiley (the built-in PDF fonts have no emoji), then big bold text
   dash(7, 10);
   items.push({ t: 'smile', cx: W / 2, cy: y + 12, r: 12 });
@@ -153,6 +181,7 @@ export async function receiptPdf(r) {
   for (const it of items) {
     if (it.t === 'head') ops.push('0.078 0.082 0.086 rg', `0 ${fy(it.y1)} ${W.toFixed(2)} ${(it.y1 - it.y0).toFixed(2)} re f`);
     else if (it.t === 'logo') ops.push(`q ${it.w.toFixed(2)} 0 0 ${it.h.toFixed(2)} ${it.x.toFixed(2)} ${fy(it.y)} cm /Im1 Do Q`);
+    else if (it.t === 'qr') ops.push(`q ${it.w.toFixed(2)} 0 0 ${it.h.toFixed(2)} ${it.x.toFixed(2)} ${fy(it.y)} cm /Im2 Do Q`);
     else if (it.t === 'dash') ops.push(`${RULE} RG [2.2 2.2] 0 d 0.9 w ${PAD.toFixed(2)} ${fy(it.y)} m ${(W - PAD).toFixed(2)} ${fy(it.y)} l S [] 0 d`);
     else if (it.t === 'smile') {
       const cx = it.cx, cy = H - it.cy, rr = it.r, k = rr * 0.5523;
@@ -173,13 +202,14 @@ export async function receiptPdf(r) {
   const objs = [
     '<< /Type /Catalog /Pages 2 0 R >>',
     '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W.toFixed(2)} ${H}] /Resources << /Font << /F1 5 0 R /F2 6 0 R >>${logo ? ' /XObject << /Im1 8 0 R >>' : ''} >> /Contents 4 0 R >>`,
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W.toFixed(2)} ${H}] /Resources << /Font << /F1 5 0 R /F2 6 0 R >>${logo || qr ? ` /XObject << ${logo ? '/Im1 8 0 R ' : ''}${qr ? `/Im2 ${logo ? 9 : 8} 0 R` : ''} >>` : ''} >> /Contents 4 0 R >>`,
     `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>',
     `<< /Title (${pdfStr(`Bill ${r.billNo} - ${r.place || `Table ${r.tableNo}`}`)}) /Producer (${pdfStr(R.name)}) >>`,
   ];
   if (logo) objs.push(`<< /Type /XObject /Subtype /Image /Width ${logo.w} /Height ${logo.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${logo.bin.length} >>\nstream\n${logo.bin}\nendstream`);
+  if (qr) objs.push(`<< /Type /XObject /Subtype /Image /Width ${qr.w} /Height ${qr.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${qr.bin.length} >>\nstream\n${qr.bin}\nendstream`);
   let out = '%PDF-1.4\n%' + String.fromCharCode(226, 227, 207, 211) + '\n';
   const offsets = [];
   objs.forEach((o, i) => { offsets.push(out.length); out += `${i + 1} 0 obj\n${o}\nendobj\n`; });
@@ -225,6 +255,9 @@ export function printReceiptHere(r, cur = '₹') {
     .row b, .ln b { color: #000; font-weight: 800; white-space: nowrap; } .ln { margin: 4px 0; color: #000; }
     .ln small { display: block; color: #000; font-size: 12px; font-weight: 600; } .meta { font-size: 12px; }
     .tot { font-size: 16px; font-weight: 800; color: #141516; } .sub { font-size: 12px; text-align: left; }
+    .payqr { margin-top: 12px; padding-top: 12px; border-top: 1.5px dashed #555; color: #000; }
+    .payqr img { width: 42mm; height: auto; display: block; margin: 0 auto 4px; image-rendering: pixelated; }
+    .payqr b { display: block; font-size: 15px; font-weight: 800; } .payqr span { display: block; font-size: 11px; }
     .thanks { margin-top: 12px; padding-top: 12px; border-top: 1.5px dashed #555; color: #000; }
     .thanks .smile { display: block; font-size: 34px; line-height: 1; margin-bottom: 4px; }
     .thanks b { display: block; font-size: 22px; font-weight: 800; letter-spacing: .01em; }
@@ -247,6 +280,7 @@ export function printReceiptHere(r, cur = '₹') {
       <div class="sub">CGST ${r.halfRate}% ${m(r.cgst)} + SGST ${r.halfRate}% ${m(r.sgst)}</div>
       ${r.rounding ? `<div class="row"><span>Rounding</span><b>${r.rounding > 0 ? '+' : '−'}${m(Math.abs(r.rounding))}</b></div>` : ''}
       <hr><div class="row tot"><span>Total</span><span>${m(r.total)}</span></div>
+      <div class="payqr"><img src="${new URL(payQrUrl, location.href).href}" alt="UPI QR code"><b>Scan &amp; pay</b><span>PhonePe, Google Pay, Paytm or any UPI app</span></div>
       <div class="thanks"><span class="smile">😊</span><b>Thank You!</b><span>Visit Again</span></div>
     </div>
   </body></html>`;
@@ -254,9 +288,10 @@ export function printReceiptHere(r, cur = '₹') {
   frame.style.cssText = 'position:fixed;width:0;height:0;border:0;right:0;bottom:0';
   frame.srcdoc = html;
   frame.onload = () => {
-    const img = frame.contentDocument.querySelector('img');
+    // print once the logo and the pay QR have loaded (or failed)
+    const imgs = [...frame.contentDocument.images];
     const go = () => { frame.contentWindow.focus(); frame.contentWindow.print(); setTimeout(() => frame.remove(), 60000); };
-    if (img && !img.complete) { img.onload = go; img.onerror = go; } else go();
+    Promise.all(imgs.map((im) => (im.complete ? null : new Promise((res) => { im.onload = res; im.onerror = res; })))).then(go);
   };
   document.body.appendChild(frame);
 }

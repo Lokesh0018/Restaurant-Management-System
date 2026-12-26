@@ -77,6 +77,11 @@
 .admin .adm-bill-thanks .smile { font-size: 34px; line-height: 1; margin-bottom: 4px; }
 .admin .adm-bill-thanks b { font-size: 22px; font-weight: 800; letter-spacing: .01em; }
 .admin .adm-bill-thanks span:last-child { font-size: 15px; font-weight: 700; }
+/* UPI pay QR between the total and the thank-you note */
+.admin .adm-bill-payqr { display: grid; justify-items: center; gap: 2px; margin: 14px 0 0; padding-top: 14px; border-top: 1.5px dashed #8a8d90; color: #000; text-align: center; }
+.admin .adm-bill-payqr img { width: 160px; height: auto; margin-bottom: 6px; image-rendering: pixelated; }
+.admin .adm-bill-payqr b { font-size: 16px; font-weight: 800; }
+.admin .adm-bill-payqr span { font-size: 13px; font-weight: 600; }
 .admin .adm-st-review { margin-top: 6px; color: var(--ink); background: #fff; box-shadow: inset 0 0 0 1.5px #d6d9db; }
 .admin .adm-st-review .ico { color: #e8a317; }
 

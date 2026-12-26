@@ -7,6 +7,7 @@ import { Brand } from '../icons.jsx';
 import { Icon, PageHead, Empty, ymd, daysAgo } from './AdminCharts.jsx';
 import { downloadReceiptPdf, printReceiptHere } from '../receiptPdf.js';
 import { BillDiscountDialog } from './AdminBillDiscount.jsx';
+import payQrUrl from '../assets/pay-qr.png';
 import './admin-settings.css';
 import './admin-bills.css';
 
@@ -48,9 +49,21 @@ export function BillCard({ r, cur }) {
           {r.rounding !== 0 && <div><dt>Rounding</dt><dd>{r.rounding > 0 ? '+' : '−'}{m(Math.abs(r.rounding))}</dd></div>}
           <div className="tot"><dt>Total</dt><dd>{m(r.total)}</dd></div>
         </dl>
+        <PayQr />
         <ThanksNote />
       </div>
     </article>
+  );
+}
+
+/** The restaurant's UPI (PhonePe) QR, printed after the bill's items and total so guests can scan and pay. */
+export function PayQr() {
+  return (
+    <div className="adm-bill-payqr">
+      <img src={payQrUrl} alt="UPI QR code to pay this bill" width="160" height="154" />
+      <b>Scan &amp; pay</b>
+      <span>PhonePe, Google Pay, Paytm or any UPI app</span>
+    </div>
   );
 }
 

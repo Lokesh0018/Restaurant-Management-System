@@ -1,6 +1,10 @@
 // The bill as receipt rows (one layout for the PDF, the browser print and the network KOT printer),
 // ESC/POS bytes for thermal printers, and sending them to a printer on the restaurant's network (TCP, usually port 9100).
 import net from 'node:net';
+import fs from 'node:fs';
+import path from 'node:path';
+import zlib from 'node:zlib';
+import { ROOT } from '../config.js';
 import { HttpError } from './common.js';
 
 const money = (n) => Number(n || 0).toFixed(2);
@@ -81,10 +85,88 @@ export function receiptRows(r, cols = 42) {
   rows.push({ kind: 'total', l: 'TOTAL', r: money(r.total) });
   gap();
   rule();
+  if (payQrBitmap(cols)) {
+    rows.push({ kind: 'image', name: 'payqr' });
+    text('Scan & pay', { bold: true, center: true, size: 'big' });
+    for (const l of wrap('PhonePe, Google Pay, Paytm or any UPI app', cols)) text(l, { center: true });
+    rule();
+  }
   gap();
   text('Thank You!', { bold: true, center: true, size: 'big' });
   text('Visit Again :)', { bold: true, center: true, size: 'big' });
   return rows;
+}
+
+// ---------------------------------------------------------------- UPI pay QR for thermal printers
+// The same picture the web bill shows (web/src/assets/pay-qr.png), turned into a 1-bit raster once per paper width.
+const PAY_QR_FILE = path.join(ROOT, 'web', 'src', 'assets', 'pay-qr.png');
+const payQrCache = new Map();
+
+/** Decode an 8-bit, non-interlaced PNG (grey, RGB, grey+alpha or RGBA) into luminance on white, 0-255 per pixel. */
+function decodePng(buf) {
+  if (buf.readUInt32BE(0) !== 0x89504e47) throw new Error('not a PNG');
+  let off = 8; let width = 0; let height = 0; let depth = 0; let ctype = 0; let interlace = 0;
+  const idat = [];
+  while (off < buf.length) {
+    const len = buf.readUInt32BE(off); const type = buf.toString('latin1', off + 4, off + 8);
+    const body = buf.subarray(off + 8, off + 8 + len);
+    if (type === 'IHDR') { width = body.readUInt32BE(0); height = body.readUInt32BE(4); depth = body[8]; ctype = body[9]; interlace = body[12]; }
+    else if (type === 'IDAT') idat.push(body);
+    else if (type === 'IEND') break;
+    off += 12 + len;
+  }
+  const channels = { 0: 1, 2: 3, 4: 2, 6: 4 }[ctype];
+  if (depth !== 8 || !channels || interlace) throw new Error('unsupported PNG (needs 8-bit, non-interlaced, no palette)');
+  const raw = zlib.inflateSync(Buffer.concat(idat));
+  const stride = width * channels;
+  const px = Buffer.alloc(stride * height);
+  for (let yy = 0; yy < height; yy++) {
+    const f = raw[yy * (stride + 1)];
+    const line = raw.subarray(yy * (stride + 1) + 1, (yy + 1) * (stride + 1));
+    for (let x = 0; x < stride; x++) {
+      const a = x >= channels ? px[yy * stride + x - channels] : 0;
+      const b = yy ? px[(yy - 1) * stride + x] : 0;
+      const c = x >= channels && yy ? px[(yy - 1) * stride + x - channels] : 0;
+      let v = line[x];
+      if (f === 1) v += a; else if (f === 2) v += b; else if (f === 3) v += (a + b) >> 1;
+      else if (f === 4) { const p = a + b - c; const pa = Math.abs(p - a); const pb = Math.abs(p - b); const pc = Math.abs(p - c); v += pa <= pb && pa <= pc ? a : pb <= pc ? b : c; }
+      px[yy * stride + x] = v & 255;
+    }
+  }
+  const lum = new Uint8Array(width * height);
+  for (let i = 0; i < width * height; i++) {
+    const p = px.subarray(i * channels, i * channels + channels);
+    const grey = channels >= 3 ? (p[0] * 299 + p[1] * 587 + p[2] * 114) / 1000 : p[0];
+    const alpha = channels === 2 ? p[1] : channels === 4 ? p[3] : 255;
+    lum[i] = Math.round(255 - (255 - grey) * alpha / 255); // composite on white paper
+  }
+  return { width, height, lum };
+}
+
+/** The pay QR as rows of 1-bit pixels (8 per byte, 1 = black) about half the paper wide; null if the file is missing. */
+export function payQrBitmap(cols) {
+  if (payQrCache.has(cols)) return payQrCache.get(cols);
+  let bmp = null;
+  try {
+    const img = decodePng(fs.readFileSync(PAY_QR_FILE));
+    const width = cols <= 32 ? 256 : 320; // dots: 58 mm paper prints 384 across, 80 mm prints 576
+    const height = Math.round(width * img.height / img.width);
+    const data = Buffer.alloc((width / 8) * height);
+    for (let yy = 0; yy < height; yy++) {
+      const y0 = Math.floor(yy * img.height / height); const y1 = Math.max(y0 + 1, Math.floor((yy + 1) * img.height / height));
+      for (let x = 0; x < width; x++) {
+        const x0 = Math.floor(x * img.width / width); const x1 = Math.max(x0 + 1, Math.floor((x + 1) * img.width / width));
+        let sum = 0; let n = 0;
+        for (let sy = y0; sy < y1; sy++) for (let sx = x0; sx < x1; sx++) { sum += img.lum[sy * img.width + sx]; n++; }
+        if (sum / n < 128) data[yy * (width / 8) + (x >> 3)] |= 0x80 >> (x & 7);
+      }
+    }
+    bmp = { width, height, data };
+  } catch (e) {
+    console.warn('[receipt] pay QR not printed on thermal bills:', e.message);
+  }
+  payQrCache.set(cols, bmp);
+  return bmp;
 }
 
 /** Characters per line: 80 mm paper takes 48 (font A), 58 mm takes 32. */
@@ -103,6 +185,17 @@ export function escpos(rows, cols) {
     if (row.kind === 'text') { style(row); push(row.s); out.push(0x0a); }
     else if (row.kind === 'rule') { style({}); push('-'.repeat(cols)); out.push(0x0a); }
     else if (row.kind === 'gap') { style({}); out.push(0x0a); }
+    else if (row.kind === 'image' && row.name === 'payqr') {
+      const bmp = payQrBitmap(cols);
+      if (bmp) {
+        style({ center: true });
+        const wb = bmp.width / 8;
+        // GS v 0: raster bit image, normal density
+        out.push(0x1d, 0x76, 0x30, 0x00, wb & 255, wb >> 8, bmp.height & 255, bmp.height >> 8);
+        for (const b of bmp.data) out.push(b);
+        out.push(0x0a);
+      }
+    }
     else if (row.kind === 'total') {
       const half = Math.floor(cols / 2);
       style({ bold: true, size: 'big' });

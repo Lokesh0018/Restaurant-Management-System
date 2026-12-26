@@ -1,7 +1,7 @@
 // Admin screens added on top of the floor / waiters / menu / QR tabs:
 // Settings (bill details, UPI, tax), Offers, Reports, and the dish options editor used in the menu form.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ThanksNote } from './AdminBills.jsx'; // the bill's thank-you note
+import { ThanksNote, PayQr } from './AdminBills.jsx'; // the bill's thank-you note and UPI pay QR
 import { api, money, menuImageUrl } from '../lib.js';
 import { Brand, Sprig } from '../icons.jsx';
 import { Switch } from '../components.jsx';
@@ -205,6 +205,7 @@ export function SettingsTab({ token, push }) {
                 <div><dt>GST {tax}%</dt><dd>{money(sample * tax / 100)}</dd></div>
                 <div className="tot"><dt>Total</dt><dd>{money(sample * (1 + tax / 100))}</dd></div>
               </dl>
+              <PayQr />
               <ThanksNote />
               {f.googleReviewUrl && <span className="adm-st-review"><Icon name="star" size={16} />Review us on Google</span>}
             </div>
