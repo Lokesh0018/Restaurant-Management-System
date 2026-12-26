@@ -183,8 +183,9 @@ const rangeFor = (k) => {
 };
 
 export function BillsTab({ token, cur, push, setAsk, refreshKey }) {
-  const [range, setRange] = useState('today');
-  const [dates, setDates] = useState(rangeFor('today'));
+  // opens on the last 7 days, so yesterday's bills are in view the morning after
+  const [range, setRange] = useState('7d');
+  const [dates, setDates] = useState(rangeFor('7d'));
   const [status, setStatus] = useState('all');
   const [query, setQuery] = useState('');
   const [res, setRes] = useState(null);
@@ -245,7 +246,13 @@ export function BillsTab({ token, cur, push, setAsk, refreshKey }) {
 
       <section className="adm-card adm-bills-card" aria-label="Bills">
         {!res ? <div className="adm-loading" aria-busy="true"><span className="skel skel-chart" /></div>
-          : !shown.length ? <Empty icon="receipt" text={bills.length ? 'No bills match these filters.' : 'No bills in this period yet.'} />
+          : !shown.length ? (
+            <Empty icon="receipt" text={bills.length ? 'No bills match these filters.' : `No bills ${(RANGES.find(([k]) => k === range)?.[1] || 'in this period').toLowerCase().replace(/^pick dates$/, 'in these dates')}.`}>
+              {!bills.length && range !== '30d' && (
+                <button type="button" className="btn btn-ghost adm-outline" onClick={() => { setRange('30d'); setDates(rangeFor('30d')); }}>Show last 30 days</button>
+              )}
+            </Empty>
+          )
             : (
               <table className="adm-bills-table">
                 <thead><tr><th scope="col">Bill</th><th scope="col">Table</th><th scope="col">Issued</th><th scope="col" className="num">Items</th><th scope="col" className="num">Total</th><th scope="col">Status</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
