@@ -1,6 +1,8 @@
 /* Tables page: "Add items" pop-up (AdminTableOrder.jsx) and its button in the table panel */
 .admin .adm-detail-free .adm-add-items { margin-top: 12px; }
 .admin .adm-add-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 8px 0 12px; }
+/* kitchen slip of the dishes not served yet */
+.admin .adm-unserved-row { display: flex; margin: 0 0 12px; }
 /* one scroll area: the dish grid; header, filters, options and cart stay put */
 .admin .adm-addo { height: min(92vh, 880px); max-height: none; overflow: hidden; display: flex; flex-direction: column; }
 .admin .adm-addo > * { flex: none; }

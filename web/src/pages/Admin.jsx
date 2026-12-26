@@ -16,7 +16,7 @@ import './admin-frame.css'; // reference frame: grey canvas, bare rail, white st
 import './admin-tables.css';
 import { ManageTablesButton } from './AdminTablesManage.jsx'; // add, edit and remove tables
 import { AddItemsDialog } from './AdminTableOrder.jsx'; // manager adds dishes to a table, straight to the kitchen
-import { downloadReceiptPdf, printReceiptHere, printKitchenSlip } from '../receiptPdf.js'; // the bill as a PDF / printed slip
+import { downloadReceiptPdf, printReceiptHere, printKitchenSlip, printUnservedSlip, unservedOrders } from '../receiptPdf.js'; // the bill as a PDF / printed slip
 import { WaiterDialog, askRemoveWaiter, waiterCode } from './AdminWaitersManage.jsx'; // add, edit and remove waiters
 import { WaiterPerformance } from './AdminWaiterPerformance.jsx'; // per-waiter time worked, orders served, ratings
 import './admin-menu.css'; // Menu tab: quick filters, grouped dish list
@@ -434,6 +434,8 @@ function TableDetail({ t, data, now, cur, call, setAsk, token, onPay }) {
   const billable = s ? s.orders.filter((o) => !['REJECTED', 'CANCELLED'].includes(o.status)) : [];
   const items = billable.reduce((n, o) => n + o.items.reduce((a, i) => a + Number(i.qty), 0), 0);
   const value = s ? orderValue(s) : 0;
+  const waiting = s ? unservedOrders(s.orders) : [];
+  const waitingQty = waiting.reduce((n, o) => n + o.items.reduce((a, i) => a + Number(i.qty), 0), 0);
   return (
     <div className="adm-detail-in">
       <header className="adm-detail-head">
@@ -479,6 +481,14 @@ function TableDetail({ t, data, now, cur, call, setAsk, token, onPay }) {
           <div className="adm-detail-sec">
             <div className="row between"><h3>Order summary</h3><span className="muted">{plural(items, 'item')}</span></div>
             {addBtn && <div className="adm-add-row">{addBtn}{s.status === 'BILL_REQUESTED' && <span className="muted small">Adding items drops the unpaid bill; update it after serving.</span>}</div>}
+            {waitingQty > 0 && (
+              <div className="adm-unserved-row">
+                <button type="button" className="btn btn-sm btn-ghost adm-outline" title="Table number and the dishes not served yet, no prices: choose the kitchen printer in the print window"
+                  onClick={() => printUnservedSlip({ tableNo: t.table_no, orders: s.orders, waiterName: s.waiter_name })}>
+                  <Icon name="chef" size={16} />Kitchen slip · not served ({waitingQty})
+                </button>
+              </div>
+            )}
             {!s.orders.length && <p className="muted small">No orders yet.</p>}
             {s.orders.map((o) => (
               <div key={o.id} className={`adm-order ${['REJECTED', 'CANCELLED'].includes(o.status) ? 'void' : ''}`}>
