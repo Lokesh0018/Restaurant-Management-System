@@ -3,11 +3,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { api, money } from '../lib.js';
-import { Brand } from '../icons.jsx';
 import { Icon, PageHead, Empty, ymd, daysAgo } from './AdminCharts.jsx';
 import { downloadReceiptPdf, printReceiptHere } from '../receiptPdf.js';
 import { BillDiscountDialog } from './AdminBillDiscount.jsx';
 import payQrUrl from '../assets/pay-qr.png';
+import billLogoUrl from '../assets/bill-logo.webp';
 import './admin-settings.css';
 import './admin-bills.css';
 
@@ -22,7 +22,7 @@ export function BillCard({ r, cur }) {
   return (
     <article className="adm-st-bill adm-billcard" aria-label={`Bill ${r.billNo}, ${r.place || `Table ${r.tableNo}`}`}>
       <div className="adm-st-bill-top">
-        <Brand name={R.name} />
+        <BillLogo name={R.name} />
         {R.tagline && <p className="adm-st-tag">{R.tagline}</p>}
       </div>
       <div className="adm-st-bill-body">
@@ -53,6 +53,11 @@ export function BillCard({ r, cur }) {
       </div>
     </article>
   );
+}
+
+/** The black Euphoria Fine Dine logo at the top of every bill (on a white header, so it prints cleanly). */
+export function BillLogo({ name }) {
+  return <img className="adm-st-bill-logo" src={billLogoUrl} width={1200} height={254} alt={name || 'Euphoria Fine Dine'} decoding="async" />;
 }
 
 /** The restaurant's UPI (PhonePe) QR, printed after the bill's items and total so guests can scan and pay. */

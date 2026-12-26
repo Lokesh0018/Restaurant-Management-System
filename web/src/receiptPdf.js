@@ -1,7 +1,7 @@
 // The bill as a PDF and as a print from this device, styled like the bill card on the Settings page:
-// dark header with the logo and tagline, the restaurant's details, dashed dividers, dishes, tax and a bold total.
+// white header with the black logo and tagline, the restaurant's details, dashed dividers, dishes, tax and a bold total.
 // Built by hand (no library): one page, Helvetica, with the logo embedded as a JPEG.
-import logoUrl from './assets/logo.webp';
+import logoUrl from './assets/bill-logo.webp';
 import payQrUrl from './assets/pay-qr.png';
 
 const PT = 72 / 25.4; // points per mm
@@ -36,7 +36,7 @@ function wrapW(text, font, size, maxW) {
   return out;
 }
 
-/** The logo drawn on the dark header colour, as JPEG bytes (null if it cannot be loaded). */
+/** The logo drawn on the white header, as JPEG bytes (null if it cannot be loaded). */
 async function logoJpeg() {
   try {
     const img = new Image();
@@ -45,9 +45,9 @@ async function logoJpeg() {
     const c = document.createElement('canvas');
     c.width = 600; c.height = Math.round(600 * img.naturalHeight / img.naturalWidth);
     const g = c.getContext('2d');
-    g.fillStyle = '#141516'; g.fillRect(0, 0, c.width, c.height);
+    g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
     g.drawImage(img, 0, 0, c.width, c.height);
-    const b64 = c.toDataURL('image/jpeg', 0.9).split(',')[1];
+    const b64 = c.toDataURL('image/jpeg', 0.92).split(',')[1];
     return { bin: atob(b64), w: c.width, h: c.height };
   } catch { return null; }
 }
@@ -94,19 +94,19 @@ export async function receiptPdf(r) {
   };
   const dash = (gapTop = 5, gapBottom = 6) => { y += gapTop; items.push({ t: 'dash', y }); y += gapBottom; };
 
-  // dark header: logo + tagline
+  // white header: black logo + tagline, a dashed line under it
   const headTop = y;
   y += 14;
   if (logo) {
-    const lw = 52 * PT; const lh = lw * logo.h / logo.w;
+    const lw = 60 * PT; const lh = lw * logo.h / logo.w;
     items.push({ t: 'logo', x: (W - lw) / 2, y: y + lh, w: lw, h: lh });
     y += lh + 6;
   } else {
-    put(R.name, { font: 'F2', size: 15, color: '1 1 1', align: 'center' });
+    put(R.name, { font: 'F2', size: 15, align: 'center' });
   }
-  for (const l of wrapW(R.tagline, 'F2', 7.6, inner)) put(l, { size: 7.6, color: '1 1 1', align: 'center' });
-  y += 11;
-  items.unshift({ t: 'head', y0: headTop, y1: y });
+  for (const l of wrapW(R.tagline, 'F2', 7.6, inner)) put(l, { size: 7.6, align: 'center' });
+  void headTop;
+  dash(6, 0);
 
   // restaurant details
   y += 10;
@@ -245,8 +245,8 @@ export function printReceiptHere(r, cur = '₹') {
     @page { size: 80mm auto; margin: 0; }
     * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     body { margin: 0; width: 80mm; font: 12px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: #000; font-weight: 600; }
-    .top { background: #141516; color: #fff; text-align: center; padding: 16px 14px 13px; }
-    .top img { width: 58mm; height: auto; display: block; margin: 0 auto 6px; }
+    .top { background: #fff; color: #000; text-align: center; padding: 14px 0 11px; margin: 0 16px; border-bottom: 1.5px dashed #555; }
+    .top img { width: 62mm; max-width: 100%; height: auto; display: block; margin: 0 auto 6px; }
     .body { padding: 12px 16px 16px; text-align: center; color: #000; font-size: 13px; }
     .name { color: #141516; font-weight: 700; font-size: 15px; } p { margin: 2px 0; }
     .ids { font-size: 12px; } hr { border: 0; border-top: 1.5px dashed #555; margin: 9px 0; }
