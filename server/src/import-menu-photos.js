@@ -1,7 +1,7 @@
 // Load dish photos from a folder into the database (table menu_images).
 // A file matches a menu item by its name: "Paneer Tikka" ← paneer-tikka.jpg / .png / .webp
 //
-//   npm run import-photos                     load database/menu-photos (replaces existing photos)
+//   npm run import-photos                     load database/euphoria-photos (replaces existing photos)
 //   npm run import-photos -- D:\my-photos     load another folder
 //   npm run import-photos -- --missing        only items that have no photo yet
 //
@@ -14,7 +14,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { db, initDb } from './db.js';
 import { saveMenuImage } from './services/menu-images.js';
 
-export const PHOTO_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../database/menu-photos');
+export const PHOTO_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../database/euphoria-photos');
 export const slug = (name) => name.toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 export async function importMenuPhotos(dir = PHOTO_DIR, { onlyMissing = false, log = console.log } = {}) {
@@ -48,7 +48,7 @@ export async function importMenuPhotos(dir = PHOTO_DIR, { onlyMissing = false, l
 }
 
 // command line
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const args = process.argv.slice(2);
   const dir = path.resolve(args.find((a) => !a.startsWith('--')) || PHOTO_DIR);
   await initDb();

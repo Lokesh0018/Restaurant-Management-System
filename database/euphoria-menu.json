@@ -1,0 +1,690 @@
+{
+  "source": "Euphoria Fine Dine - Plain Menu List.pdf",
+  "updated": "2026-12-26",
+  "currency": "INR",
+  "categories": [
+    {
+      "name": "Euphoria's Specials",
+      "veg": false,
+      "items": [
+        [
+          "Koyeeta Chicken",
+          319
+        ],
+        [
+          "Euphoria Special Chicken Biryani",
+          339
+        ],
+        [
+          "Special Mutton Biryani",
+          419
+        ],
+        [
+          "Guntur Special Chicken Dum Biryani",
+          359
+        ],
+        [
+          "Guntur Special Chicken Fry Biryani",
+          379
+        ],
+        [
+          "Guntur Special Gongura Chicken Biryani",
+          389
+        ],
+        [
+          "Mutton Kheema with Coconut (Kobbari Annam)",
+          439
+        ]
+      ]
+    },
+    {
+      "name": "Soups",
+      "veg": true,
+      "items": [
+        [
+          "Sweet Corn Soup (Veg)",
+          99
+        ],
+        [
+          "Sweet Corn Soup (Non-Veg)",
+          119,
+          false
+        ],
+        [
+          "Hot & Sour Soup (Veg)",
+          99
+        ],
+        [
+          "Hot & Sour Soup (Non-Veg)",
+          119,
+          false
+        ],
+        [
+          "Manchow Soup (Veg)",
+          119
+        ],
+        [
+          "Manchow Soup (Non-Veg)",
+          139,
+          false
+        ],
+        [
+          "Lemon & Coriander Soup (Veg)",
+          99
+        ],
+        [
+          "Lemon & Coriander Soup (Non-Veg)",
+          119,
+          false
+        ],
+        [
+          "Mutton Soup",
+          179,
+          false
+        ]
+      ]
+    },
+    {
+      "name": "Veg Starters",
+      "veg": true,
+      "items": [
+        [
+          "Manchurian",
+          210
+        ],
+        [
+          "Paneer 65",
+          219
+        ],
+        [
+          "Pepper Paneer",
+          239
+        ],
+        [
+          "Paneer Majestic",
+          249
+        ],
+        [
+          "Paneer Chilli",
+          229
+        ],
+        [
+          "Crispy Corn",
+          199
+        ],
+        [
+          "Crispy Baby Corn",
+          219
+        ],
+        [
+          "Mushroom 65",
+          219
+        ],
+        [
+          "Chilli Mushroom",
+          219
+        ],
+        [
+          "Pepper Mushroom",
+          219
+        ],
+        [
+          "French Fries",
+          179
+        ]
+      ]
+    },
+    {
+      "name": "Non-Veg Starters",
+      "veg": false,
+      "items": [
+        [
+          "Chicken Manchurian",
+          249
+        ],
+        [
+          "Chicken Nuggets Sticks",
+          279
+        ],
+        [
+          "Garlic Chicken",
+          269
+        ],
+        [
+          "Pepper Chicken",
+          269
+        ],
+        [
+          "Ginger Chicken",
+          269
+        ],
+        [
+          "Chicken Lollipop (6 Pcs)",
+          299
+        ],
+        [
+          "Chicken Wings (8 Pcs)",
+          299
+        ],
+        [
+          "Chicken 555",
+          279
+        ],
+        [
+          "Apollo Chicken",
+          319
+        ],
+        [
+          "Apollo Fish",
+          289
+        ],
+        [
+          "Chilli Prawns",
+          299
+        ],
+        [
+          "Loose Prawns",
+          319
+        ],
+        [
+          "Chilli Mutton",
+          359
+        ],
+        [
+          "Mutton 65",
+          369
+        ]
+      ]
+    },
+    {
+      "name": "Tandoori Starters",
+      "veg": false,
+      "items": [
+        [
+          "Paneer Tikka",
+          299,
+          true
+        ],
+        [
+          "Malai Paneer Tikka",
+          319,
+          true
+        ],
+        [
+          "Kalmi Kebab (4 Pcs)",
+          329
+        ],
+        [
+          "Tandoori Chicken (Half)",
+          299
+        ],
+        [
+          "Tandoori Chicken (Full)",
+          449
+        ],
+        [
+          "Chicken Tikka (6 Pcs)",
+          299
+        ],
+        [
+          "Malai Chicken Tikka (6 Pcs)",
+          319
+        ],
+        [
+          "Hariyali Tikka (6 Pcs)",
+          299
+        ],
+        [
+          "Tangdi Kebab (4 Pcs)",
+          319
+        ],
+        [
+          "Reshmi Kebab",
+          319
+        ]
+      ]
+    },
+    {
+      "name": "Indian Breads",
+      "veg": true,
+      "items": [
+        [
+          "Plain Naan",
+          34
+        ],
+        [
+          "Butter Naan",
+          44
+        ],
+        [
+          "Garlic Naan",
+          49
+        ],
+        [
+          "Tandoori Roti",
+          39
+        ],
+        [
+          "Butter Roti",
+          44
+        ],
+        [
+          "Masala Kulcha",
+          54
+        ],
+        [
+          "Paneer Kulcha",
+          54
+        ],
+        [
+          "Aloo Paratha",
+          69
+        ]
+      ]
+    },
+    {
+      "name": "Veg Curries",
+      "veg": true,
+      "items": [
+        [
+          "Dal Tadka",
+          169
+        ],
+        [
+          "Kadai Veg",
+          219
+        ],
+        [
+          "Veg Kolhapuri",
+          229
+        ],
+        [
+          "Mixed Veg Curry",
+          319
+        ],
+        [
+          "Cashew Tomato",
+          259
+        ],
+        [
+          "Kaju Paneer",
+          299
+        ],
+        [
+          "Paneer Butter Masala",
+          259
+        ],
+        [
+          "Methi Chamman",
+          299
+        ],
+        [
+          "Mushroom Curry",
+          239
+        ]
+      ]
+    },
+    {
+      "name": "Non-Veg Curries",
+      "veg": false,
+      "items": [
+        [
+          "Egg Masala",
+          129
+        ],
+        [
+          "Egg Kheema Masala",
+          149
+        ],
+        [
+          "Andhra Chicken (Bone)",
+          299
+        ],
+        [
+          "Andhra Chicken (Boneless)",
+          319
+        ],
+        [
+          "Hyderabad Chicken (Bone)",
+          319
+        ],
+        [
+          "Murgh Masala",
+          359
+        ],
+        [
+          "Chicken Tikka Masala",
+          359
+        ],
+        [
+          "Chicken Punjabi",
+          339
+        ],
+        [
+          "Chicken Kalmi Masala",
+          359
+        ],
+        [
+          "Butter Chicken",
+          319
+        ],
+        [
+          "Prawn Curry",
+          319
+        ],
+        [
+          "Prawn Masala",
+          319
+        ],
+        [
+          "Mutton Masala",
+          359
+        ]
+      ]
+    },
+    {
+      "name": "Biryani & Pulav",
+      "veg": false,
+      "items": [
+        [
+          "Veg Biryani",
+          199,
+          true
+        ],
+        [
+          "Paneer Biryani",
+          249,
+          true
+        ],
+        [
+          "Cashew Biryani",
+          259,
+          true
+        ],
+        [
+          "Mushroom Biryani",
+          249,
+          true
+        ],
+        [
+          "Paneer Kaju Biryani",
+          249,
+          true
+        ],
+        [
+          "Chicken Dum Biryani",
+          249
+        ],
+        [
+          "Chicken Fry Piece Biryani",
+          279
+        ],
+        [
+          "Double Joint Biryani",
+          399
+        ],
+        [
+          "Boneless Chicken Biryani",
+          319
+        ],
+        [
+          "Mughlai Chicken Biryani",
+          339
+        ],
+        [
+          "Kalmi Chicken Biryani",
+          349
+        ],
+        [
+          "Egg Biryani",
+          209
+        ],
+        [
+          "Mutton Biryani",
+          389
+        ],
+        [
+          "Fish Biryani",
+          339
+        ],
+        [
+          "Prawn Biryani",
+          349
+        ],
+        [
+          "Mughlai Mutton Biryani",
+          399
+        ],
+        [
+          "Curd Rice",
+          119,
+          true
+        ],
+        [
+          "Kobbari Annam",
+          159,
+          true
+        ],
+        [
+          "Potlam Biryani",
+          419
+        ],
+        [
+          "Rajugari Kodi Pulav",
+          339
+        ],
+        [
+          "Kodi Pulav",
+          299
+        ],
+        [
+          "Kobbari Annam with Chicken Curry",
+          299
+        ],
+        [
+          "Kobbari Annam with Chicken Fry",
+          319
+        ],
+        [
+          "Kobbari Annam with Royyala Karam",
+          339
+        ],
+        [
+          "Mutton Fry with Pulav Rice",
+          389
+        ],
+        [
+          "Kobbari Annam with Mutton Curry",
+          359
+        ],
+        [
+          "Mutton Kheema Biryani",
+          409
+        ],
+        [
+          "Mixed Non-Veg Biryani",
+          389
+        ],
+        [
+          "Rajugari Chicken Fry with Kobbari Annam",
+          349
+        ]
+      ]
+    },
+    {
+      "name": "Chinese — Fried Rice",
+      "veg": true,
+      "items": [
+        [
+          "Veg Fried Rice",
+          199
+        ],
+        [
+          "Special Veg Fried Rice",
+          269
+        ],
+        [
+          "Veg Schezwan Fried Rice",
+          209
+        ],
+        [
+          "Manchurian Fried Rice",
+          219
+        ],
+        [
+          "Paneer Fried Rice",
+          229
+        ],
+        [
+          "Corn Fried Rice",
+          219
+        ],
+        [
+          "Mushroom Fried Rice",
+          209
+        ],
+        [
+          "Kaju Fried Rice",
+          239
+        ],
+        [
+          "Mixed Veg Fried Rice",
+          239
+        ],
+        [
+          "Egg Fried Rice",
+          209,
+          false
+        ],
+        [
+          "Double Egg Fried Rice",
+          229,
+          false
+        ],
+        [
+          "Double Egg Schezwan Fried Rice",
+          249,
+          false
+        ],
+        [
+          "Chicken Fried Rice",
+          239,
+          false
+        ],
+        [
+          "Chicken Schezwan Fried Rice",
+          259,
+          false
+        ],
+        [
+          "Special Chicken Fried Rice",
+          289,
+          false
+        ],
+        [
+          "Prawn Fried Rice",
+          299,
+          false
+        ],
+        [
+          "Fish Fried Rice",
+          299,
+          false
+        ],
+        [
+          "Mixed Non-Veg Fried Rice",
+          329,
+          false
+        ]
+      ]
+    },
+    {
+      "name": "Chinese — Noodles",
+      "veg": true,
+      "items": [
+        [
+          "Veg Noodles",
+          129
+        ],
+        [
+          "Veg Schezwan Noodles",
+          139
+        ],
+        [
+          "Paneer Noodles",
+          169
+        ],
+        [
+          "Mushroom Noodles",
+          149
+        ],
+        [
+          "Manchurian Noodles",
+          149
+        ],
+        [
+          "Egg Noodles",
+          149,
+          false
+        ],
+        [
+          "Double Egg Noodles",
+          169,
+          false
+        ],
+        [
+          "Egg Schezwan Noodles",
+          179,
+          false
+        ],
+        [
+          "Double Egg Schezwan Noodles",
+          189,
+          false
+        ],
+        [
+          "Chicken Schezwan Noodles",
+          209,
+          false
+        ]
+      ]
+    },
+    {
+      "name": "Desserts",
+      "veg": true,
+      "items": [
+        [
+          "Rabdi Malai",
+          79
+        ]
+      ]
+    },
+    {
+      "name": "Coolers",
+      "veg": true,
+      "items": [
+        [
+          "Lemon Soda",
+          89
+        ],
+        [
+          "Sweet Lemon Soda",
+          89
+        ],
+        [
+          "Sweet Lassi",
+          119
+        ],
+        [
+          "Mango Lassi",
+          139
+        ],
+        [
+          "Strawberry Lassi",
+          139
+        ]
+      ]
+    }
+  ],
+  "revision": "plain-menu-list-v1"
+}

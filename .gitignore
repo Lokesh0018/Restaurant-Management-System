@@ -3,6 +3,8 @@ web/dist/
 server/.data/
 .env
 rms-deploy.tgz
+database/euphoria-sheet-*.b64
+database/euphoria-sheet-*.png
 euphoria-demo-access.md
 
 # Android builds of the mobile app (built from mobile/); only the download copy is kept

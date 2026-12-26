@@ -7,7 +7,7 @@
   "scripts": {
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
-    "seed:menu": "node src/seed-menu.js",
+    "seed:menu": "node src/import-euphoria-menu.js",
     "seed:demo": "node src/seed-menu.js",
     "set-password": "node src/set-password.js",
     "import-photos": "node src/import-menu-photos.js"

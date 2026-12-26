@@ -1,0 +1,1158 @@
+{
+  "source": "AI-generated illustrative dish images",
+  "processing": "Contact-sheet cells cropped and Lanczos-upscaled to 3840x2160; not native 4K detail.",
+  "images": [
+    {
+      "name": "Koyeeta Chicken",
+      "file": "koyeeta-chicken.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 295840,
+      "sheet": 6
+    },
+    {
+      "name": "Euphoria Special Chicken Biryani",
+      "file": "euphoria-special-chicken-biryani.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 247798,
+      "sheet": 9
+    },
+    {
+      "name": "Special Mutton Biryani",
+      "file": "special-mutton-biryani.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 260392,
+      "sheet": 9
+    },
+    {
+      "name": "Guntur Special Chicken Dum Biryani",
+      "file": "guntur-special-chicken-dum-biryani.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 261236,
+      "sheet": 9
+    },
+    {
+      "name": "Guntur Special Chicken Fry Biryani",
+      "file": "guntur-special-chicken-fry-biryani.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 263398,
+      "sheet": 9
+    },
+    {
+      "name": "Guntur Special Gongura Chicken Biryani",
+      "file": "guntur-special-gongura-chicken-biryani.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 265276,
+      "sheet": 9
+    },
+    {
+      "name": "Mutton Kheema with Coconut (Kobbari Annam)",
+      "file": "mutton-kheema-with-coconut-kobbari-annam.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 292326,
+      "sheet": 9
+    },
+    {
+      "name": "Sweet Corn Soup (Veg)",
+      "file": "sweet-corn-soup-veg.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 145566,
+      "sheet": 1
+    },
+    {
+      "name": "Sweet Corn Soup (Non-Veg)",
+      "file": "sweet-corn-soup-non-veg.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 172900,
+      "sheet": 1
+    },
+    {
+      "name": "Hot & Sour Soup (Veg)",
+      "file": "hot-and-sour-soup-veg.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 189092,
+      "sheet": 1
+    },
+    {
+      "name": "Hot & Sour Soup (Non-Veg)",
+      "file": "hot-and-sour-soup-non-veg.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 187058,
+      "sheet": 1
+    },
+    {
+      "name": "Manchow Soup (Veg)",
+      "file": "manchow-soup-veg.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 205274,
+      "sheet": 1
+    },
+    {
+      "name": "Manchow Soup (Non-Veg)",
+      "file": "manchow-soup-non-veg.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 211410,
+      "sheet": 1
+    },
+    {
+      "name": "Lemon & Coriander Soup (Veg)",
+      "file": "lemon-and-coriander-soup-veg.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 165766,
+      "sheet": 1
+    },
+    {
+      "name": "Lemon & Coriander Soup (Non-Veg)",
+      "file": "lemon-and-coriander-soup-non-veg.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 181840,
+      "sheet": 1
+    },
+    {
+      "name": "Mutton Soup",
+      "file": "mutton-soup.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 205066,
+      "sheet": 1
+    },
+    {
+      "name": "Manchurian",
+      "file": "manchurian.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 256692,
+      "sheet": 1
+    },
+    {
+      "name": "Paneer 65",
+      "file": "paneer-65.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 249752,
+      "sheet": 1
+    },
+    {
+      "name": "Pepper Paneer",
+      "file": "pepper-paneer.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 273760,
+      "sheet": 1
+    },
+    {
+      "name": "Paneer Majestic",
+      "file": "paneer-majestic.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 252878,
+      "sheet": 1
+    },
+    {
+      "name": "Paneer Chilli",
+      "file": "paneer-chilli.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 247230,
+      "sheet": 1
+    },
+    {
+      "name": "Crispy Corn",
+      "file": "crispy-corn.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 265674,
+      "sheet": 1
+    },
+    {
+      "name": "Crispy Baby Corn",
+      "file": "crispy-baby-corn.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 290286,
+      "sheet": 9
+    },
+    {
+      "name": "Mushroom 65",
+      "file": "mushroom-65.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 254946,
+      "sheet": 1
+    },
+    {
+      "name": "Chilli Mushroom",
+      "file": "chilli-mushroom.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 278234,
+      "sheet": 2
+    },
+    {
+      "name": "Pepper Mushroom",
+      "file": "pepper-mushroom.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 277078,
+      "sheet": 2
+    },
+    {
+      "name": "French Fries",
+      "file": "french-fries.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 263880,
+      "sheet": 2
+    },
+    {
+      "name": "Chicken Manchurian",
+      "file": "chicken-manchurian.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 287174,
+      "sheet": 2
+    },
+    {
+      "name": "Chicken Nuggets Sticks",
+      "file": "chicken-nuggets-sticks.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 220456,
+      "sheet": 10
+    },
+    {
+      "name": "Garlic Chicken",
+      "file": "garlic-chicken.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 297328,
+      "sheet": 2
+    },
+    {
+      "name": "Pepper Chicken",
+      "file": "pepper-chicken.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 301742,
+      "sheet": 2
+    },
+    {
+      "name": "Ginger Chicken",
+      "file": "ginger-chicken.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 290268,
+      "sheet": 2
+    },
+    {
+      "name": "Chicken Lollipop (6 Pcs)",
+      "file": "chicken-lollipop-6-pcs.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 291980,
+      "sheet": 2
+    },
+    {
+      "name": "Chicken Wings (8 Pcs)",
+      "file": "chicken-wings-8-pcs.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 316540,
+      "sheet": 2
+    },
+    {
+      "name": "Chicken 555",
+      "file": "chicken-555.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 308274,
+      "sheet": 2
+    },
+    {
+      "name": "Apollo Chicken",
+      "file": "apollo-chicken.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 318056,
+      "sheet": 2
+    },
+    {
+      "name": "Apollo Fish",
+      "file": "apollo-fish.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 306816,
+      "sheet": 2
+    },
+    {
+      "name": "Chilli Prawns",
+      "file": "chilli-prawns.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 307776,
+      "sheet": 2
+    },
+    {
+      "name": "Loose Prawns",
+      "file": "loose-prawns.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 322574,
+      "sheet": 2
+    },
+    {
+      "name": "Chilli Mutton",
+      "file": "chilli-mutton.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 274462,
+      "sheet": 3
+    },
+    {
+      "name": "Mutton 65",
+      "file": "mutton-65.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 280920,
+      "sheet": 3
+    },
+    {
+      "name": "Paneer Tikka",
+      "file": "paneer-tikka.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 296930,
+      "sheet": 3
+    },
+    {
+      "name": "Malai Paneer Tikka",
+      "file": "malai-paneer-tikka.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 266742,
+      "sheet": 3
+    },
+    {
+      "name": "Kalmi Kebab (4 Pcs)",
+      "file": "kalmi-kebab-4-pcs.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 287490,
+      "sheet": 3
+    },
+    {
+      "name": "Tandoori Chicken (Half)",
+      "file": "tandoori-chicken-half.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 291858,
+      "sheet": 3
+    },
+    {
+      "name": "Tandoori Chicken (Full)",
+      "file": "tandoori-chicken-full.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 318732,
+      "sheet": 3
+    },
+    {
+      "name": "Chicken Tikka (6 Pcs)",
+      "file": "chicken-tikka-6-pcs.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 294800,
+      "sheet": 3
+    },
+    {
+      "name": "Malai Chicken Tikka (6 Pcs)",
+      "file": "malai-chicken-tikka-6-pcs.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 288348,
+      "sheet": 3
+    },
+    {
+      "name": "Hariyali Tikka (6 Pcs)",
+      "file": "hariyali-tikka-6-pcs.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 291116,
+      "sheet": 3
+    },
+    {
+      "name": "Tangdi Kebab (4 Pcs)",
+      "file": "tangdi-kebab-4-pcs.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 309910,
+      "sheet": 3
+    },
+    {
+      "name": "Reshmi Kebab",
+      "file": "reshmi-kebab.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 280228,
+      "sheet": 3
+    },
+    {
+      "name": "Plain Naan",
+      "file": "plain-naan.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 254004,
+      "sheet": 3
+    },
+    {
+      "name": "Butter Naan",
+      "file": "butter-naan.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 302492,
+      "sheet": 3
+    },
+    {
+      "name": "Garlic Naan",
+      "file": "garlic-naan.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 334088,
+      "sheet": 3
+    },
+    {
+      "name": "Tandoori Roti",
+      "file": "tandoori-roti.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 315646,
+      "sheet": 3
+    },
+    {
+      "name": "Butter Roti",
+      "file": "butter-roti.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 285326,
+      "sheet": 4
+    },
+    {
+      "name": "Masala Kulcha",
+      "file": "masala-kulcha.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 333274,
+      "sheet": 4
+    },
+    {
+      "name": "Paneer Kulcha",
+      "file": "paneer-kulcha.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 306760,
+      "sheet": 4
+    },
+    {
+      "name": "Aloo Paratha",
+      "file": "aloo-paratha.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 280640,
+      "sheet": 4
+    },
+    {
+      "name": "Dal Tadka",
+      "file": "dal-tadka.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 264878,
+      "sheet": 4
+    },
+    {
+      "name": "Kadai Veg",
+      "file": "kadai-veg.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 305034,
+      "sheet": 4
+    },
+    {
+      "name": "Veg Kolhapuri",
+      "file": "veg-kolhapuri.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 319634,
+      "sheet": 4
+    },
+    {
+      "name": "Mixed Veg Curry",
+      "file": "mixed-veg-curry.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 281492,
+      "sheet": 4
+    },
+    {
+      "name": "Cashew Tomato",
+      "file": "cashew-tomato.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 281870,
+      "sheet": 4
+    },
+    {
+      "name": "Kaju Paneer",
+      "file": "kaju-paneer.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 272166,
+      "sheet": 4
+    },
+    {
+      "name": "Paneer Butter Masala",
+      "file": "paneer-butter-masala.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 281790,
+      "sheet": 4
+    },
+    {
+      "name": "Methi Chamman",
+      "file": "methi-chamman.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 310332,
+      "sheet": 4
+    },
+    {
+      "name": "Mushroom Curry",
+      "file": "mushroom-curry.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 299158,
+      "sheet": 4
+    },
+    {
+      "name": "Egg Masala",
+      "file": "egg-masala.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 297022,
+      "sheet": 4
+    },
+    {
+      "name": "Egg Kheema Masala",
+      "file": "egg-kheema-masala.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 311714,
+      "sheet": 4
+    },
+    {
+      "name": "Andhra Chicken (Bone)",
+      "file": "andhra-chicken-bone.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 298872,
+      "sheet": 4
+    },
+    {
+      "name": "Andhra Chicken (Boneless)",
+      "file": "andhra-chicken-boneless.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 251294,
+      "sheet": 5
+    },
+    {
+      "name": "Hyderabad Chicken (Bone)",
+      "file": "hyderabad-chicken-bone.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 250372,
+      "sheet": 5
+    },
+    {
+      "name": "Murgh Masala",
+      "file": "murgh-masala.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 246440,
+      "sheet": 5
+    },
+    {
+      "name": "Chicken Tikka Masala",
+      "file": "chicken-tikka-masala.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 241594,
+      "sheet": 5
+    },
+    {
+      "name": "Chicken Punjabi",
+      "file": "chicken-punjabi.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 263300,
+      "sheet": 5
+    },
+    {
+      "name": "Chicken Kalmi Masala",
+      "file": "chicken-kalmi-masala.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 250292,
+      "sheet": 5
+    },
+    {
+      "name": "Butter Chicken",
+      "file": "butter-chicken.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 253102,
+      "sheet": 5
+    },
+    {
+      "name": "Prawn Curry",
+      "file": "prawn-curry.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 245944,
+      "sheet": 5
+    },
+    {
+      "name": "Prawn Masala",
+      "file": "prawn-masala.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 254178,
+      "sheet": 5
+    },
+    {
+      "name": "Mutton Masala",
+      "file": "mutton-masala.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 254530,
+      "sheet": 5
+    },
+    {
+      "name": "Veg Biryani",
+      "file": "veg-biryani.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 268572,
+      "sheet": 5
+    },
+    {
+      "name": "Paneer Biryani",
+      "file": "paneer-biryani.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 271846,
+      "sheet": 5
+    },
+    {
+      "name": "Cashew Biryani",
+      "file": "cashew-biryani.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 271572,
+      "sheet": 5
+    },
+    {
+      "name": "Mushroom Biryani",
+      "file": "mushroom-biryani.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 274480,
+      "sheet": 5
+    },
+    {
+      "name": "Paneer Kaju Biryani",
+      "file": "paneer-kaju-biryani.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 283670,
+      "sheet": 5
+    },
+    {
+      "name": "Chicken Dum Biryani",
+      "file": "chicken-dum-biryani.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 284300,
+      "sheet": 5
+    },
+    {
+      "name": "Chicken Fry Piece Biryani",
+      "file": "chicken-fry-piece-biryani.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 298238,
+      "sheet": 6
+    },
+    {
+      "name": "Double Joint Biryani",
+      "file": "double-joint-biryani.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 292978,
+      "sheet": 6
+    },
+    {
+      "name": "Boneless Chicken Biryani",
+      "file": "boneless-chicken-biryani.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 311530,
+      "sheet": 6
+    },
+    {
+      "name": "Mughlai Chicken Biryani",
+      "file": "mughlai-chicken-biryani.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 280184,
+      "sheet": 6
+    },
+    {
+      "name": "Kalmi Chicken Biryani",
+      "file": "kalmi-chicken-biryani.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 306654,
+      "sheet": 6
+    },
+    {
+      "name": "Egg Biryani",
+      "file": "egg-biryani.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 301382,
+      "sheet": 6
+    },
+    {
+      "name": "Mutton Biryani",
+      "file": "mutton-biryani.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 313026,
+      "sheet": 6
+    },
+    {
+      "name": "Fish Biryani",
+      "file": "fish-biryani.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 310092,
+      "sheet": 6
+    },
+    {
+      "name": "Prawn Biryani",
+      "file": "prawn-biryani.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 304266,
+      "sheet": 6
+    },
+    {
+      "name": "Mughlai Mutton Biryani",
+      "file": "mughlai-mutton-biryani.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 296178,
+      "sheet": 6
+    },
+    {
+      "name": "Curd Rice",
+      "file": "curd-rice.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 223728,
+      "sheet": 6
+    },
+    {
+      "name": "Kobbari Annam",
+      "file": "kobbari-annam.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 239724,
+      "sheet": 6
+    },
+    {
+      "name": "Potlam Biryani",
+      "file": "potlam-biryani.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 282600,
+      "sheet": 6
+    },
+    {
+      "name": "Rajugari Kodi Pulav",
+      "file": "rajugari-kodi-pulav.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 279500,
+      "sheet": 6
+    },
+    {
+      "name": "Kodi Pulav",
+      "file": "kodi-pulav.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 282996,
+      "sheet": 6
+    },
+    {
+      "name": "Kobbari Annam with Chicken Curry",
+      "file": "kobbari-annam-with-chicken-curry.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 269812,
+      "sheet": 7
+    },
+    {
+      "name": "Kobbari Annam with Chicken Fry",
+      "file": "kobbari-annam-with-chicken-fry.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 294748,
+      "sheet": 7
+    },
+    {
+      "name": "Kobbari Annam with Royyala Karam",
+      "file": "kobbari-annam-with-royyala-karam.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 291516,
+      "sheet": 7
+    },
+    {
+      "name": "Mutton Fry with Pulav Rice",
+      "file": "mutton-fry-with-pulav-rice.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 300968,
+      "sheet": 7
+    },
+    {
+      "name": "Kobbari Annam with Mutton Curry",
+      "file": "kobbari-annam-with-mutton-curry.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 276030,
+      "sheet": 7
+    },
+    {
+      "name": "Mutton Kheema Biryani",
+      "file": "mutton-kheema-biryani.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 333010,
+      "sheet": 7
+    },
+    {
+      "name": "Mixed Non-Veg Biryani",
+      "file": "mixed-non-veg-biryani.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 317864,
+      "sheet": 7
+    },
+    {
+      "name": "Rajugari Chicken Fry with Kobbari Annam",
+      "file": "rajugari-chicken-fry-with-kobbari-annam.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 275390,
+      "sheet": 10
+    },
+    {
+      "name": "Veg Fried Rice",
+      "file": "veg-fried-rice.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 274544,
+      "sheet": 7
+    },
+    {
+      "name": "Special Veg Fried Rice",
+      "file": "special-veg-fried-rice.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 285794,
+      "sheet": 7
+    },
+    {
+      "name": "Veg Schezwan Fried Rice",
+      "file": "veg-schezwan-fried-rice.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 296478,
+      "sheet": 7
+    },
+    {
+      "name": "Manchurian Fried Rice",
+      "file": "manchurian-fried-rice.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 282346,
+      "sheet": 7
+    },
+    {
+      "name": "Paneer Fried Rice",
+      "file": "paneer-fried-rice.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 283196,
+      "sheet": 7
+    },
+    {
+      "name": "Corn Fried Rice",
+      "file": "corn-fried-rice.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 273668,
+      "sheet": 7
+    },
+    {
+      "name": "Mushroom Fried Rice",
+      "file": "mushroom-fried-rice.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 272792,
+      "sheet": 7
+    },
+    {
+      "name": "Kaju Fried Rice",
+      "file": "kaju-fried-rice.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 267988,
+      "sheet": 7
+    },
+    {
+      "name": "Mixed Veg Fried Rice",
+      "file": "mixed-veg-fried-rice.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 255962,
+      "sheet": 8
+    },
+    {
+      "name": "Egg Fried Rice",
+      "file": "egg-fried-rice.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 267420,
+      "sheet": 8
+    },
+    {
+      "name": "Double Egg Fried Rice",
+      "file": "double-egg-fried-rice.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 274750,
+      "sheet": 8
+    },
+    {
+      "name": "Double Egg Schezwan Fried Rice",
+      "file": "double-egg-schezwan-fried-rice.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 289428,
+      "sheet": 8
+    },
+    {
+      "name": "Chicken Fried Rice",
+      "file": "chicken-fried-rice.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 278736,
+      "sheet": 8
+    },
+    {
+      "name": "Chicken Schezwan Fried Rice",
+      "file": "chicken-schezwan-fried-rice.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 297430,
+      "sheet": 8
+    },
+    {
+      "name": "Special Chicken Fried Rice",
+      "file": "special-chicken-fried-rice.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 287124,
+      "sheet": 8
+    },
+    {
+      "name": "Prawn Fried Rice",
+      "file": "prawn-fried-rice.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 266186,
+      "sheet": 8
+    },
+    {
+      "name": "Fish Fried Rice",
+      "file": "fish-fried-rice.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 285060,
+      "sheet": 8
+    },
+    {
+      "name": "Mixed Non-Veg Fried Rice",
+      "file": "mixed-non-veg-fried-rice.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 291164,
+      "sheet": 8
+    },
+    {
+      "name": "Veg Noodles",
+      "file": "veg-noodles.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 278068,
+      "sheet": 8
+    },
+    {
+      "name": "Veg Schezwan Noodles",
+      "file": "veg-schezwan-noodles.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 281266,
+      "sheet": 8
+    },
+    {
+      "name": "Paneer Noodles",
+      "file": "paneer-noodles.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 275314,
+      "sheet": 8
+    },
+    {
+      "name": "Mushroom Noodles",
+      "file": "mushroom-noodles.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 277042,
+      "sheet": 8
+    },
+    {
+      "name": "Manchurian Noodles",
+      "file": "manchurian-noodles.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 285964,
+      "sheet": 8
+    },
+    {
+      "name": "Egg Noodles",
+      "file": "egg-noodles.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 272262,
+      "sheet": 8
+    },
+    {
+      "name": "Double Egg Noodles",
+      "file": "double-egg-noodles.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 250248,
+      "sheet": 9
+    },
+    {
+      "name": "Egg Schezwan Noodles",
+      "file": "egg-schezwan-noodles.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 260648,
+      "sheet": 9
+    },
+    {
+      "name": "Double Egg Schezwan Noodles",
+      "file": "double-egg-schezwan-noodles.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 267314,
+      "sheet": 9
+    },
+    {
+      "name": "Chicken Schezwan Noodles",
+      "file": "chicken-schezwan-noodles.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 265684,
+      "sheet": 9
+    },
+    {
+      "name": "Rabdi Malai",
+      "file": "rabdi-malai.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 198156,
+      "sheet": 9
+    },
+    {
+      "name": "Lemon Soda",
+      "file": "lemon-soda.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 166208,
+      "sheet": 9
+    },
+    {
+      "name": "Sweet Lemon Soda",
+      "file": "sweet-lemon-soda.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 149454,
+      "sheet": 10
+    },
+    {
+      "name": "Sweet Lassi",
+      "file": "sweet-lassi.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 122202,
+      "sheet": 9
+    },
+    {
+      "name": "Mango Lassi",
+      "file": "mango-lassi.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 132984,
+      "sheet": 9
+    },
+    {
+      "name": "Strawberry Lassi",
+      "file": "strawberry-lassi.webp",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 135442,
+      "sheet": 9
+    }
+  ]
+}

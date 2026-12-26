@@ -11,11 +11,14 @@ import { api } from './routes/api.js';
 import { getSettings } from './services/common.js';
 import { sweepEmptyTables } from './services/tables.js';
 import { importMenuPhotos } from './import-menu-photos.js';
+import { installEuphoriaMenu } from './euphoria-menu.js';
 import { securityHeaders, noStore, apiRateLimit, staticCacheHeaders } from './security.js';
 
 await initDb();
 await seedIfEmpty();
-// First start (no dish photos in the database yet): load the bundled photos from database/menu-photos.
+const catalogImport = await installEuphoriaMenu(db);
+if (!catalogImport.skipped) console.log('[euphoria] PDF menu imported:', catalogImport);
+// Fallback for installations that have no photos: load bundled Euphoria photos.
 if (!(await db.one('SELECT 1 FROM menu_images LIMIT 1'))) {
   const r = await importMenuPhotos();
   if (r.saved) console.log(`[photos] loaded ${r.saved} dish photo(s) into the database`);

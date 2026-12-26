@@ -15,7 +15,8 @@
     "seed:menu": "npm run seed:menu -w server",
     "seed:demo": "npm run seed:demo -w server",
     "set-password": "npm run set-password -w server --",
-    "import-photos": "npm run import-photos -w server --"
+    "import-photos": "npm run import-photos -w server --",
+    "import:euphoria": "node server/src/import-euphoria-menu.js"
   },
   "overrides": {
     "ws": "^8.23.4",
