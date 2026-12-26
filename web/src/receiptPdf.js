@@ -236,6 +236,42 @@ export async function downloadReceiptPdf(r) {
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const inr = (n, cur = '₹') => cur + Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
+/**
+ * Print a kitchen slip for the bill: only the table (or parcel) and the dishes with their quantities, no prices,
+ * in large type for the kitchen. Choose the kitchen printer in the print window.
+ */
+export function printKitchenSlip(r) {
+  const place = r.isParcel ? `Parcel ${r.parcelNo ?? ''}`.trim() : `Table ${String(r.tableNo).padStart(2, '0')}`;
+  const qty = r.lines.reduce((n, l) => n + Number(l.qty || 0), 0);
+  const lines = r.lines.map((l) => `<tr><td class="q">${l.qty}×</td><td>${esc(l.name)}</td></tr>`).join('');
+  const who = r.isParcel && (r.customerName || r.customerPhone) ? `<p class="who">For ${esc([r.customerName, r.customerPhone].filter(Boolean).join(' · '))}</p>` : '';
+  const html = `<!doctype html><html><head><meta charset="utf-8"><title>Kitchen · ${esc(place)}</title><style>
+    @page { size: 80mm auto; margin: 4mm; }
+    * { box-sizing: border-box; }
+    body { margin: 0; width: 72mm; font: 15px/1.35 system-ui, -apple-system, "Segoe UI", sans-serif; color: #000; }
+    .lbl { margin: 0; font-size: 13px; font-weight: 800; letter-spacing: .14em; text-align: center; }
+    h1 { margin: 2px 0 0; font-size: 34px; font-weight: 900; text-align: center; line-height: 1.1; }
+    .who { margin: 4px 0 0; font-size: 14px; font-weight: 700; text-align: center; }
+    .meta { display: flex; justify-content: space-between; margin-top: 8px; padding: 6px 0; border-top: 2px dashed #000; border-bottom: 2px dashed #000; font-size: 13px; font-weight: 700; }
+    table { width: 100%; border-collapse: collapse; margin: 6px 0; }
+    td { padding: 6px 0; vertical-align: top; font-size: 18px; font-weight: 800; border-bottom: 1px dashed #000; }
+    tr:last-child td { border-bottom: 0; }
+    .q { width: 2.8em; white-space: nowrap; }
+    .f { border-top: 2px dashed #000; padding-top: 6px; font-size: 13px; font-weight: 700; text-align: center; }
+  </style></head><body>
+    <p class="lbl">KITCHEN</p>
+    <h1>${esc(place)}</h1>${who}
+    <div class="meta"><span>Bill #${esc(r.billNo)}</span><span>${esc(new Date().toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }))}</span></div>
+    <table>${lines}</table>
+    <div class="f">${r.lines.length} dish${r.lines.length === 1 ? '' : 'es'} · ${qty} item${qty === 1 ? '' : 's'}${r.issuedBy ? ` · ${esc(r.issuedBy)}` : ''}</div>
+  </body></html>`;
+  const frame = document.createElement('iframe');
+  frame.style.cssText = 'position:fixed;width:0;height:0;border:0;right:0;bottom:0';
+  frame.srcdoc = html;
+  frame.onload = () => { frame.contentWindow.focus(); frame.contentWindow.print(); setTimeout(() => frame.remove(), 60000); };
+  document.body.appendChild(frame);
+}
+
 /** Print the bill card on a printer installed on this device (hidden frame, like the kitchen ticket). */
 export function printReceiptHere(r, cur = '₹') {
   const R = r.restaurant || {};

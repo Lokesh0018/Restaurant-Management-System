@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { api, money } from '../lib.js';
 import { Icon, PageHead, Empty, ymd, daysAgo } from './AdminCharts.jsx';
-import { downloadReceiptPdf, printReceiptHere } from '../receiptPdf.js';
+import { downloadReceiptPdf, printReceiptHere, printKitchenSlip } from '../receiptPdf.js';
 import { BillDiscountDialog } from './AdminBillDiscount.jsx';
 import payQrUrl from '../assets/pay-qr.png';
 import billLogoUrl from '../assets/bill-logo.webp';
@@ -132,6 +132,7 @@ export function BillDialog({ sessionId, token, cur, printer, onClose, onChanged,
             <div className="adm-billdlg-row">
               <button type="button" className="btn btn-ghost adm-outline" onClick={() => downloadReceiptPdf(r)}><Icon name="download" size={17} />PDF</button>
               <button type="button" className="btn btn-ghost adm-outline" onClick={() => printReceiptHere(r, cur)} title="Print on a printer installed on this device"><Icon name="printer" size={17} />Print</button>
+              <button type="button" className="btn btn-ghost adm-outline" onClick={() => printKitchenSlip(r)} title="Table and dishes only, no prices: choose the kitchen printer in the print window"><Icon name="chef" size={17} />Kitchen slip</button>
               {printer && (
                 <button type="button" className="btn btn-ghost adm-outline" disabled={busy === 'kot'}
                   onClick={() => act('kot', `/sessions/${sessionId}/print-bill`, null, `Bill #${r.billNo} sent to the printer`)}>

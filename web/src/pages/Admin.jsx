@@ -16,7 +16,7 @@ import './admin-frame.css'; // reference frame: grey canvas, bare rail, white st
 import './admin-tables.css';
 import { ManageTablesButton } from './AdminTablesManage.jsx'; // add, edit and remove tables
 import { AddItemsDialog } from './AdminTableOrder.jsx'; // manager adds dishes to a table, straight to the kitchen
-import { downloadReceiptPdf, printReceiptHere } from '../receiptPdf.js'; // the bill as a PDF / printed slip
+import { downloadReceiptPdf, printReceiptHere, printKitchenSlip } from '../receiptPdf.js'; // the bill as a PDF / printed slip
 import { WaiterDialog, askRemoveWaiter, waiterCode } from './AdminWaitersManage.jsx'; // add, edit and remove waiters
 import { WaiterPerformance } from './AdminWaiterPerformance.jsx'; // per-waiter time worked, orders served, ratings
 import './admin-menu.css'; // Menu tab: quick filters, grouped dish list
@@ -577,6 +577,10 @@ function TableDetail({ t, data, now, cur, call, setAsk, token, onPay }) {
                   const r = await call(`/sessions/${s.id}/receipt`, null, null, 'GET');
                   if (r) printReceiptHere(r, cur);
                 }}><Icon name="printer" size={16} />Print here</button>
+                <button type="button" className="btn btn-sm btn-ghost adm-outline" title="Table and dishes only, no prices: choose the kitchen printer in the print window" onClick={async () => {
+                  const r = await call(`/sessions/${s.id}/receipt`, null, null, 'GET');
+                  if (r) printKitchenSlip(r);
+                }}><Icon name="chef" size={16} />Kitchen slip</button>
                 {data.printer && (
                   <button type="button" className="btn btn-sm btn-primary" title="Send to the bill / KOT printer set in Settings"
                     onClick={() => call(`/sessions/${s.id}/print-bill`, null, `Bill #${s.bill.bill_no} sent to the printer`)}>
