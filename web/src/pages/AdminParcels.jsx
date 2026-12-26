@@ -7,6 +7,7 @@ import { Icon, PageHead, Empty, ymd } from './AdminCharts.jsx';
 import { AddItemsDialog } from './AdminTableOrder.jsx';
 import { BillDialog } from './AdminBills.jsx';
 import { BillDiscountDialog } from './AdminBillDiscount.jsx';
+import { printUnservedSlip } from '../receiptPdf.js';
 import './admin-bills.css';
 import './admin-parcels.css';
 
@@ -131,6 +132,13 @@ function ParcelDetail({ p, cur, now, run, setAsk, onAdd, onBill, onEdit, token }
             </li>
           ))}
         </ol>
+      )}
+
+      {open.length > 0 && (
+        <button type="button" className="btn btn-sm btn-ghost adm-outline adm-parcel-kslip" title="Parcel number and the dishes not handed over yet, no prices: choose the kitchen printer in the print window"
+          onClick={() => printUnservedSlip({ parcelNo: p.parcel_no, customer: [p.customer_name, p.customer_phone].filter(Boolean).join(' · '), orders: p.orders })}>
+          <Icon name="chef" size={16} />Kitchen slip · not handed over ({open.reduce((n, o) => n + o.items.reduce((a, i) => a + Number(i.qty), 0), 0)})
+        </button>
       )}
 
       <div className="adm-parcel-total"><span>{p.bill ? 'Bill total' : 'So far'}</span><b>{m(amountOf(p))}</b></div>

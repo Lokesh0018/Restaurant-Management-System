@@ -65,3 +65,6 @@
   .admin .adm-parcel-detail { position: static; order: -1; }
 }
 @media (prefers-reduced-motion: reduce) { .admin .adm-parcel-card { transition: none; } }
+
+/* kitchen slip of the dishes not handed over yet */
+.admin .adm-parcel-kslip { justify-self: start; align-self: flex-start; margin: 4px 0 10px; }

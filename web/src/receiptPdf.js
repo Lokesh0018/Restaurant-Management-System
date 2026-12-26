@@ -264,7 +264,35 @@ function kitchenSlipHtml({ place, who, ref, lines, by }) {
   </body></html>`;
 }
 
+/**
+ * Print a slip page. In a browser it goes through a hidden frame. The Android app's WebView cannot print a frame
+ * (only window.print of the page, which the app hands to Android's print service), so there the slip is laid over
+ * the page for printing only and the page's own print is used.
+ */
 function printHtml(html) {
+  if (window.ReactNativeWebView) {
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const css = [...doc.querySelectorAll('style')].map((s) => s.textContent).join('\n');
+    document.getElementById('euphoria-print')?.remove();
+    document.getElementById('euphoria-print-css')?.remove();
+    const style = document.createElement('style');
+    style.id = 'euphoria-print-css';
+    style.textContent = `@media screen { #euphoria-print { display: none !important; } }
+      @media print { body > *:not(#euphoria-print) { display: none !important; } ${css} }`;
+    const box = document.createElement('div');
+    box.id = 'euphoria-print';
+    box.innerHTML = doc.body.innerHTML;
+    document.head.appendChild(style);
+    document.body.appendChild(box);
+    const done = () => { box.remove(); style.remove(); };
+    window.addEventListener('afterprint', done, { once: true });
+    setTimeout(done, 60000);
+    // print once any pictures in the slip (logo, pay QR) have loaded
+    const imgs = [...box.querySelectorAll('img')];
+    Promise.all(imgs.map((im) => (im.complete ? null : new Promise((res) => { im.onload = res; im.onerror = res; }))))
+      .then(() => setTimeout(() => window.print(), 50));
+    return;
+  }
   const frame = document.createElement('iframe');
   frame.style.cssText = 'position:fixed;width:0;height:0;border:0;right:0;bottom:0';
   frame.srcdoc = html;
@@ -293,7 +321,7 @@ export const unservedOrders = (orders = []) => orders.filter((o) => !['SERVED', 
  * Print a kitchen slip of the dishes not served yet at a table (no bill needed, no prices): the same dish with the
  * same options is merged into one line, notes are kept. Choose the kitchen printer in the print window.
  */
-export function printUnservedSlip({ tableNo, orders, waiterName }) {
+export function printUnservedSlip({ tableNo, parcelNo, customer, orders, waiterName }) {
   const open = unservedOrders(orders);
   const merged = new Map();
   for (const o of open) {
@@ -306,8 +334,8 @@ export function printUnservedSlip({ tableNo, orders, waiterName }) {
     }
   }
   printHtml(kitchenSlipHtml({
-    place: `Table ${String(tableNo).padStart(2, '0')}`,
-    who: 'Not served yet',
+    place: parcelNo != null ? `Parcel #${parcelNo}` : `Table ${String(tableNo).padStart(2, '0')}`,
+    who: parcelNo != null ? ['Not handed over yet', customer].filter(Boolean).join(' · ') : 'Not served yet',
     ref: `Order${open.length === 1 ? '' : 's'} ${open.map((o) => '#' + o.order_no).join(', ')}`,
     lines: [...merged.values()],
     by: waiterName,
@@ -360,6 +388,7 @@ export function printReceiptHere(r, cur = '₹') {
       <div class="thanks"><span class="smile">😊</span><b>Thank You!</b><span>Visit Again</span></div>
     </div>
   </body></html>`;
+  if (window.ReactNativeWebView) return printHtml(html); // the Android app cannot print a frame
   const frame = document.createElement('iframe');
   frame.style.cssText = 'position:fixed;width:0;height:0;border:0;right:0;bottom:0';
   frame.srcdoc = html;
