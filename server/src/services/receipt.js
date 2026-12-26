@@ -51,7 +51,7 @@ export function receiptRows(r, cols = 42) {
   if (r.restaurant.gstin) text(`GST : ${r.restaurant.gstin}`, { center: true });
   if (r.restaurant.fssai) text(`FSSAI : ${r.restaurant.fssai}`, { center: true });
   rule();
-  pair(`Order By: ${ascii(r.issuedBy || '-')}`.slice(0, cols - 21), r.issuedAt);
+  text(r.issuedAt, { center: true });
   text(`BILL # ${r.billNo}`, { size: 'big', bold: true, center: true });
   rule();
   pair(`Invoice No # ${r.invoiceNo}`, r.isParcel ? `Parcel ${r.parcelNo}` : `Table${r.tableNo}`);

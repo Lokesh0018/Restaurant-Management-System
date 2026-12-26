@@ -123,7 +123,7 @@ export async function receiptPdf(r) {
   const place = r.place || `Table ${r.tableNo}`;
   row(`Bill #${r.billNo}`, place, { lfont: 'F2', lcolor: INK, size: 8.5 });
   if (r.isParcel && (r.customerName || r.customerPhone)) row(`For ${[r.customerName, r.customerPhone].filter(Boolean).join(' - ')}`, '', { size: 7.6, lcolor: INK });
-  row(r.issuedAt, r.issuedBy ? `By ${r.issuedBy}` : '', { size: 7.8 });
+  row(r.issuedAt, '', { size: 7.8 });
   row(`Invoice ${r.invoiceNo}`, '', { size: 7.2 });
 
   // dishes
@@ -376,7 +376,7 @@ export function printReceiptHere(r, cur = '₹') {
       <hr>
       <div class="row"><b>Bill #${r.billNo}</b><b>${esc(r.place || `Table ${r.tableNo}`)}</b></div>
       ${r.isParcel && (r.customerName || r.customerPhone) ? `<div class="row meta"><span>For ${esc([r.customerName, r.customerPhone].filter(Boolean).join(' · '))}</span></div>` : ''}
-      <div class="row meta"><span>${esc(r.issuedAt)}</span><span>${r.issuedBy ? `By ${esc(r.issuedBy)}` : ''}</span></div>
+      <div class="row meta"><span>${esc(r.issuedAt)}</span></div>
       <hr>${lines}<hr>
       <div class="row"><span>Food</span><b>${m(r.subtotal)}</b></div>
       ${r.offerDiscount > 0 ? `<div class="row"><span>${esc(r.offerText || 'Offer')}</span><b>−${m(r.offerDiscount)}</b></div>` : ''}

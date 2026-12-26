@@ -33,7 +33,7 @@ export function BillCard({ r, cur }) {
         <div className="adm-billcard-meta">
           <div><b>Bill #{r.billNo}</b><b>{r.place || `Table ${r.tableNo}`}</b></div>
           {r.isParcel && (r.customerName || r.customerPhone) && <div><span>For {[r.customerName, r.customerPhone].filter(Boolean).join(' · ')}</span></div>}
-          <div><span>{r.issuedAt}</span><span>{r.issuedBy ? `By ${r.issuedBy}` : ''}</span></div>
+          <div><span>{r.issuedAt}</span></div>
         </div>
         <ul className="adm-billcard-lines" aria-label="Dishes">
           {r.lines.map((l) => (
