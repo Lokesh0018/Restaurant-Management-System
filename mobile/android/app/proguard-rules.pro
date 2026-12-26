@@ -1,10 +1,14 @@
-# Add project specific ProGuard rules here.
-# By default, the flags in this file are appended to flags specified
-# in /usr/local/Cellar/android-sdk/24.3.3/tools/proguard/proguard-android.txt
-# You can edit the include path and order by changing the proguardFiles
-# directive in build.gradle.
-#
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# Release build rules (R8 shrinks and obfuscates; React Native and its libraries ship their own keep rules).
 
-# Add any project specific keep options here:
+# The app's own native module, called from JavaScript by name.
+-keep class com.shmtech.euphoria.** { *; }
+
+# The WebView library is reached from JavaScript through reflection.
+-keep class com.reactnativecommunity.webview.** { *; }
+
+# Strip verbose, debug and info logging from the release build.
+-assumenosideeffects class android.util.Log {
+    public static int v(...);
+    public static int d(...);
+    public static int i(...);
+}

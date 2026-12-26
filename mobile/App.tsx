@@ -190,7 +190,8 @@ function Shell() {
           ref={web}
           source={{ uri: SITE_URL }}
           style={styles.web}
-          originWhitelist={['*']}
+          originWhitelist={['https://*', 'about:*', 'blob:*', 'data:*']}
+          mixedContentMode="never"
           injectedJavaScriptBeforeContentLoaded={INJECTED}
           injectedJavaScript={INJECTED}
           onMessage={onMessage}
@@ -212,7 +213,9 @@ function Shell() {
           thirdPartyCookiesEnabled
           cacheEnabled
           cacheMode="LOAD_DEFAULT"
-          allowFileAccess
+          allowFileAccess={false}
+          allowFileAccessFromFileURLs={false}
+          allowUniversalAccessFromFileURLs={false}
           allowsBackForwardNavigationGestures
           mediaPlaybackRequiresUserAction={false}
           setSupportMultipleWindows={false}

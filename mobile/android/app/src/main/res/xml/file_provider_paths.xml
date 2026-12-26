@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Overrides react-native-webview's file of the same name, which shared the whole of external storage.
+     Photos taken for an upload are saved in this app's own folder (getExternalFilesDir), so only that is shared. -->
+<paths>
+    <external-files-path name="shared" path="." />
+</paths>
