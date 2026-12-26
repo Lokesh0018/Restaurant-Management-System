@@ -47,7 +47,6 @@
 .admin .adm-billcard-lines b { font-weight: 800; }
 .admin .adm-billcard-lines b { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .admin .adm-billcard dt { overflow-wrap: anywhere; }
-.admin .adm-billcard .adm-billcard-split dt { font-size: 13px; font-weight: 600; color: #000; }
 .admin .adm-billcard .adm-st-pay { margin-top: 14px; }
 
 /* pop-up */
