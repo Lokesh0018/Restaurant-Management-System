@@ -591,12 +591,6 @@ function TableDetail({ t, data, now, cur, call, setAsk, token, onPay }) {
                   const r = await call(`/sessions/${s.id}/receipt`, null, null, 'GET');
                   if (r) printKitchenSlip(r);
                 }}><Icon name="chef" size={16} />Kitchen slip</button>
-                {data.printer && (
-                  <button type="button" className="btn btn-sm btn-primary" title="Send to the bill / KOT printer set in Settings"
-                    onClick={() => call(`/sessions/${s.id}/print-bill`, null, `Bill #${s.bill.bill_no} sent to the printer`)}>
-                    <Icon name="printer" size={16} />KOT printer
-                  </button>
-                )}
               </div>
             </div>
           )}

@@ -1,5 +1,5 @@
 // Parcels (takeaway): the admin opens a parcel for the person collecting it, adds dishes (straight to the kitchen),
-// marks them served when handed over, and bills it: PDF, print, KOT printer, payment, close. No table, no waiter.
+// marks them served when handed over, and bills it: PDF, print, kitchen slip, payment, close. No table, no waiter.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { api, money } from '../lib.js';

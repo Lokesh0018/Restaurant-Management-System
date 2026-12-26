@@ -133,12 +133,6 @@ export function BillDialog({ sessionId, token, cur, printer, onClose, onChanged,
               <button type="button" className="btn btn-ghost adm-outline" onClick={() => downloadReceiptPdf(r)}><Icon name="download" size={17} />PDF</button>
               <button type="button" className="btn btn-ghost adm-outline" onClick={() => printReceiptHere(r, cur)} title="Print on a printer installed on this device"><Icon name="printer" size={17} />Print</button>
               <button type="button" className="btn btn-ghost adm-outline" onClick={() => printKitchenSlip(r)} title="Table and dishes only, no prices: choose the kitchen printer in the print window"><Icon name="chef" size={17} />Kitchen slip</button>
-              {printer && (
-                <button type="button" className="btn btn-ghost adm-outline" disabled={busy === 'kot'}
-                  onClick={() => act('kot', `/sessions/${sessionId}/print-bill`, null, `Bill #${r.billNo} sent to the printer`)}>
-                  <Icon name="printer" size={17} />{busy === 'kot' ? 'Sending…' : 'KOT printer'}
-                </button>
-              )}
               {r.status === 'ISSUED' && open && (
                 <button type="button" className="btn btn-ghost adm-outline" disabled={busy === 'upd'} title="Recalculate after more food was served"
                   onClick={() => act('upd', `/sessions/${sessionId}/bill`, null, 'Bill updated')}><Icon name="refresh" size={17} />Update</button>
