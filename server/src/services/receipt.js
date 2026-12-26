@@ -78,8 +78,6 @@ export function receiptRows(r, cols = 42) {
   }
   if (r.taxable != null) pair('GST charged on', money(r.taxable));
   pair(`GST @${r.taxPercent}%`, money(r.tax));
-  if (r.rounding) pair('Cash Rounding', (r.rounding > 0 ? '+' : '') + money(r.rounding));
-  pair('Amount', money(r.amount));
   gap();
   rows.push({ kind: 'total', l: 'TOTAL', r: money(r.total) });
   gap();

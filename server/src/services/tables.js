@@ -234,7 +234,7 @@ export async function sweepEmptyTables() {
 /**
  * Everything the printed bill needs, laid out like a thermal-printer receipt: restaurant header, who issued it and
  * when (restaurant time zone), served dishes merged by name/options/price, CGST + SGST halves of the tax and the
- * cash rounding to the nearest rupee.
+ * cash rounding to the nearest rupee (folded into the total; the bill shows no rounding line).
  */
 export async function billReceipt(sessionId) {
   const s = await sessionById(sessionId);

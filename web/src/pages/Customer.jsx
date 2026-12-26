@@ -850,7 +850,8 @@ export function BillView({ bill, orders, cur, taxPercent, details = {}, restaura
   const paid = bill.status === 'PAID';
   const name = details.restaurantName || restaurantName;
   const heading = title || name || 'Bill';
-  const total = `${cur}${Number(bill.total).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  // rounded to the whole rupee, the same total the printed bill shows
+  const total = `${cur}${Math.round(Number(bill.total)).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   return (
     <article className="bill" aria-label={`Bill ${bill.bill_no}`}>
       <header className="bill-head">

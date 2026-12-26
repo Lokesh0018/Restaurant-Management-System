@@ -45,7 +45,6 @@ export function BillCard({ r, cur }) {
           {r.offerDiscount > 0 && <div><dt>{r.offerText || 'Offer'}</dt><dd>−{m(r.offerDiscount)}</dd></div>}
           {r.extraDiscount > 0 && <div><dt>{r.extraLabel || 'Discount'}</dt><dd>−{m(r.extraDiscount)}</dd></div>}
           <div><dt>GST {r.taxPercent}%{r.taxable != null ? ` on ${m(r.taxable)}` : ''}</dt><dd>{m(r.tax)}</dd></div>
-          {r.rounding !== 0 && <div><dt>Rounding</dt><dd>{r.rounding > 0 ? '+' : '−'}{m(Math.abs(r.rounding))}</dd></div>}
           <div className="tot"><dt>Total</dt><dd>{m(r.total)}</dd></div>
         </dl>
         <PayQr />
