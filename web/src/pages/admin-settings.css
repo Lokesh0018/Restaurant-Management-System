@@ -52,7 +52,8 @@
 .admin .adm-st-preview-title { display: flex; align-items: center; gap: 7px; margin: 0; font-size: 13px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-2); }
 .admin .adm-st-preview-hint { margin: 0; font-size: 12.5px; color: var(--ink-2); }
 .admin .adm-st-bill { overflow: hidden; background: #fff; border-radius: 24px; box-shadow: 0 1px 2px rgb(20 21 22 / .05), 0 14px 32px rgb(20 21 22 / .08); }
-.admin .adm-st-bill-top { display: grid; justify-items: center; gap: 6px; padding: 22px 20px 18px; text-align: center; background: #141516; }
+/* softer than the page black, still dark enough for the logo's white FINE DINE lettering (white text on #3a3d41 is about 11:1) */
+.admin .adm-st-bill-top { display: grid; justify-items: center; gap: 6px; padding: 22px 20px 18px; text-align: center; background: linear-gradient(180deg, #45484d 0%, #35383c 100%); }
 .admin .adm-st-bill-top .brand-mark { --logo-w: 180px; }
 .admin .adm-st-bill-top .brand-logo { width: 180px; height: auto; }
 .admin .adm-st-tag { margin: 0; font-size: 13.5px; font-weight: 600; color: #fff; }
