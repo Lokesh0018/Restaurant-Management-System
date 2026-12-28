@@ -28,9 +28,9 @@ body:has(.signin) { background: #e6e7e8; }
 .signin .signin-panel-title { font-weight: 750; letter-spacing: -.03em; }
 .signin .signin-now { background: rgb(255 255 255 / .08); }
 .signin .signin-now svg, .signin .signin-guest svg { color: var(--sun); }
-.signin .signin-fav { background: rgb(20 21 22 / .62); }
-.signin .signin-fav-ico, .signin .signin-portal-ico { color: var(--black); background: var(--sun); }
-.signin .signin-fav-price { color: var(--black); background: var(--sun); }
+.signin .signin-flow { background: rgb(20 21 22 / .62); }
+.signin .signin-flow-ico, .signin .signin-portal-ico { color: var(--black); background: var(--sun); }
+.signin .signin-flow-steps li:last-child .signin-flow-dot { color: var(--black); background: var(--sun); box-shadow: none; }
 .signin .signin-portals li { background: rgb(20 21 22 / .55); }
 .signin .signin-portals small { color: rgb(255 255 255 / .78); }
 .signin .signin-guest { color: #f2f2f2; background: rgb(20 21 22 / .55); }

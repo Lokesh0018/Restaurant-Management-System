@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import {
-  ArrowRight, ChefHat, CircleAlert, Clock3, ConciergeBell, Eye, EyeOff, Flame, Info, LoaderCircle, LockKeyhole, Mail, Moon, QrCode, ShieldCheck, Sun, Sunrise,
+  ArrowRight, ChefHat, CircleAlert, ClipboardList, Clock3, ConciergeBell, CookingPot, Eye, EyeOff, HandPlatter, Info, LoaderCircle, LockKeyhole, Mail, Moon, QrCode, ReceiptText, ShieldCheck, Sun, Sunrise, Utensils,
 } from 'lucide-react';
-import { api, enableSound, menuImageUrl, money } from './lib.js';
+import { api, enableSound } from './lib.js';
 import logo from './assets/logo.webp';
 import logoMark from './assets/logo-mark.webp';
 import './staff-login.css';
@@ -10,32 +10,26 @@ import './login-theme.css'; // logo theme: black, sunflower yellow, leaf green (
 import { AppDownload } from './AppDownload.jsx'; // "Get the Android app" card (hidden inside the app and on iPhone)
 
 // One sign-in for every team: the server's answer carries the role, and main.jsx opens that team's workspace.
-// The panel's live bits: today's date and time, and the three dishes guests order most (with a photo).
+// The panel's live bit: today's date and time.
 function useNow() {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 15000); return () => clearInterval(t); }, []);
   return now;
 }
 
-function Favourites({ menu, currency }) {
-  const items = menu.flatMap((c) => c.items);
-  const top = items.filter((i) => i.image_v && i.is_available)
-    .sort((a, b) => Number(b.ordered) - Number(a.ordered)).slice(0, 3);
-  if (top.length < 2) return null;
-  return <section className="signin-fav" aria-hidden="true">
-    <header className="signin-fav-head">
-      <span className="signin-fav-ico"><Flame /></span>
-      <b>Guest favourites</b>
-      <small>{items.length} dishes · {menu.length} categories</small>
+// How a table moves through the shift: Order → Kitchen → Serve → Bill.
+const FLOW = [[ClipboardList, 'Order'], [CookingPot, 'Kitchen'], [HandPlatter, 'Serve'], [ReceiptText, 'Bill']];
+function ServiceFlow() {
+  return <section className="signin-flow" aria-hidden="true">
+    <header className="signin-flow-head">
+      <span className="signin-flow-ico"><Utensils /></span>
+      <b>From table to bill</b>
+      <small>Every order, start to finish</small>
     </header>
-    <ol>
-      {top.map((i, n) => <li key={i.id} style={{ animationDelay: `${260 + n * 90}ms` }}>
-        <img src={menuImageUrl(i)} alt="" width="56" height="56" loading="lazy" />
-        <span className="signin-fav-txt">
-          <b><i className={`signin-veg ${i.is_veg ? 'v' : 'nv'}`} />{i.name}</b>
-          <small>{Number(i.ordered) > 0 ? `${i.ordered} ordered lately` : 'On the menu today'}</small>
-        </span>
-        <span className="signin-fav-price">{money(i.price, currency)}</span>
+    <ol className="signin-flow-steps">
+      {FLOW.map(([Icon, name], n) => <li key={name} style={{ animationDelay: `${260 + n * 90}ms` }}>
+        <span className="signin-flow-dot"><Icon /></span>
+        <b>{name}</b>
       </li>)}
     </ol>
   </section>;
@@ -55,8 +49,6 @@ export function StaffLogin({ onLogin }) {
   const [caps, setCaps] = useState(false);
   const [bad, setBad] = useState({}); // our own field messages instead of the browser's popup bubbles
   const [cuisines, setCuisines] = useState([]);
-  const [currency, setCurrency] = useState('₹');
-  const [menu, setMenu] = useState([]);
   const [brand, setBrand] = useState('Euphoria Fine Dine');
   const now = useNow();
 
@@ -64,10 +56,8 @@ export function StaffLogin({ onLogin }) {
   useEffect(() => {
     api('/public/info').then((info) => {
       setCuisines(String(info?.tagline || '').split('·').map((s) => s.trim()).filter(Boolean));
-      if (info?.currency) setCurrency(info.currency);
       if (info?.restaurantName) setBrand(info.restaurantName);
     }).catch(() => {});
-    api('/public/menu').then((m) => setMenu(Array.isArray(m) ? m : [])).catch(() => {});
   }, []);
 
   async function submit(event) {
@@ -115,7 +105,7 @@ export function StaffLogin({ onLogin }) {
           <small>{now.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })}</small>
         </p>
       </div>
-      <Favourites menu={menu} currency={currency} />
+      <ServiceFlow />
       <div className="signin-panel-copy">
         <p className="signin-panel-kicker">{cuisines[0] || 'Staff workspace'}</p>
         <p className="signin-panel-title">{cuisines.length > 1 ? cuisines.slice(1).join(' · ') : 'The tables, the kitchen and the office in one place.'}</p>
