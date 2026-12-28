@@ -130,7 +130,7 @@ export function SettingsTab({ token, push }) {
     setTesting(target);
     try {
       const body = target === 'bill'
-        ? { target, printer: f.billPrinter, paper: f.billPaper }
+        ? { target, printer: f.billPrinter, paper: f.billPaper, mode: f.billMode || 'driver' }
         : { target, host: f.printerHost, port: f.printerPort, paper: f.printerPaper };
       const out = await api('/admin/printer/test', { method: 'POST', token, body });
       if (out.status === 'done') push('Test slip printed', 'ok');
@@ -171,6 +171,9 @@ export function SettingsTab({ token, push }) {
       </label>
     );
   };
+  // what the agent reports about the chosen bill printer (driver, port, offline)
+  const billName = f.billPrinter || agent?.defaultPrinter;
+  const billInfo = (agent?.details || []).find((d) => d.name === billName);
   const paperSelect = (k) => (
     <label className="adm-st-field"><span>Paper width</span>
       <span className="adm-st-input"><Icon name="receipt" size={18} />
@@ -277,6 +280,14 @@ export function SettingsTab({ token, push }) {
                 </span>
               </label>
               {paperSelect('billPaper')}
+              <label className="adm-st-field"><span>How to print bills</span>
+                <span className="adm-st-input"><Icon name="settings" size={18} />
+                  <select value={f.billMode || 'driver'} onChange={set('billMode')}>
+                    <option value="driver">Windows printer driver (works with any printer)</option>
+                    <option value="raw">ESC/POS direct (thermal printers only, cuts the paper)</option>
+                  </select>
+                </span>
+              </label>
               <div className="adm-st-field"><span>Print every new bill</span>
                 <span className="adm-st-switch">
                   <Switch on={!!f.printerAuto} onChange={() => setF((x) => ({ ...x, printerAuto: !x.printerAuto }))}
@@ -284,6 +295,13 @@ export function SettingsTab({ token, push }) {
                 </span>
               </div>
             </div>
+            {billInfo && (
+              <p className={`adm-st-pinfo${billInfo.offline ? ' off' : ''}`}>
+                <Icon name={billInfo.offline ? 'alert' : 'info'} size={16} />
+                <span><b>{billInfo.name}</b>{billInfo.driver ? ` · driver: ${billInfo.driver}` : ''}{billInfo.port ? ` · port: ${billInfo.port}` : ''}
+                  {billInfo.offline ? ' · Windows shows this printer as OFFLINE: check its cable and power, then untick "Use printer offline" in Windows.' : ''}</span>
+              </p>
+            )}
             <div className="adm-st-printer-test">
               <button type="button" className="btn btn-ghost adm-outline" onClick={() => testPrinter('bill')} disabled={!!testing || !agent?.online}>
                 <Icon name="printer" size={17} />{testing === 'bill' ? 'Printing…' : 'Print test slip'}

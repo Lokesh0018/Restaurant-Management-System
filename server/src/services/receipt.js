@@ -229,14 +229,20 @@ export function sendToPrinter(host, port, bytes) {
   });
 }
 
-/** A short slip to check the printer settings. */
-export function testSlip(restaurantName, cols) {
-  return escpos([
+/** Rows of a short slip to check the printer settings. */
+export function testRows(restaurantName, cols) {
+  return [
     { kind: 'text', s: ascii(restaurantName), size: 'title', bold: true, center: true },
     { kind: 'rule' },
     { kind: 'text', s: 'Printer connected', bold: true, center: true },
     { kind: 'text', s: `${cols} characters per line`, center: true },
     { kind: 'text', s: new Date().toISOString().replace('T', ' ').slice(0, 19) + ' UTC', center: true },
     { kind: 'rule' },
-  ], cols);
+    { kind: 'total', l: 'TOTAL', r: '123.00' },
+    { kind: 'rule' },
+  ];
+}
+/** The test slip as ESC/POS bytes. */
+export function testSlip(restaurantName, cols) {
+  return escpos(testRows(restaurantName, cols), cols);
 }

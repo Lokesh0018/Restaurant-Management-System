@@ -14,7 +14,7 @@ param([switch]$Here)
 
 $Server = '__SERVER__'
 $Key = '__KEY__'
-$Version = '1.0'
+$Version = '1.1'
 
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -111,10 +111,102 @@ public static class EuphoriaRawPrint {
     } finally { ClosePrinter(h); }
   }
 }
-'@
+
+// Print receipt rows through the printer's own Windows driver (works with any printer that prints from Windows):
+// a monospaced font sized so `cols` characters fill the paper width, double size for big rows, the pay QR as a picture.
+public static class EuphoriaDriverPrint {
+  public static void Print(string printer, string docName, int cols, string[] kinds, string[] texts, string[] rights, int[] flags,
+                           int imgW, int imgH, byte[] img) { Print(printer, docName, cols, kinds, texts, rights, flags, imgW, imgH, img, null); }
+  // outFile: print into a file instead (testing with "Microsoft Print to PDF")
+  public static void Print(string printer, string docName, int cols, string[] kinds, string[] texts, string[] rights, int[] flags,
+                           int imgW, int imgH, byte[] img, string outFile) {
+    System.Drawing.Printing.PrintDocument pd = new System.Drawing.Printing.PrintDocument();
+    pd.DocumentName = docName;
+    if (!String.IsNullOrEmpty(printer)) pd.PrinterSettings.PrinterName = printer;
+    if (!String.IsNullOrEmpty(outFile)) { pd.PrinterSettings.PrintToFile = true; pd.PrinterSettings.PrintFileName = outFile; }
+    if (!pd.PrinterSettings.IsValid) throw new Exception("Cannot find the printer '" + printer + "' on this PC");
+    pd.PrintController = new System.Drawing.Printing.StandardPrintController(); // no "Printing..." window
+    pd.DefaultPageSettings.Margins = new System.Drawing.Printing.Margins(0, 0, 0, 0);
+    System.Drawing.Bitmap bmp = null;
+    if (img != null && imgW > 0 && imgH > 0) {
+      bmp = new System.Drawing.Bitmap(imgW, imgH);
+      int wb = imgW / 8;
+      for (int y = 0; y < imgH; y++)
+        for (int x = 0; x < imgW; x++)
+          bmp.SetPixel(x, y, (img[y * wb + (x >> 3)] & (0x80 >> (x & 7))) != 0 ? System.Drawing.Color.Black : System.Drawing.Color.White);
+    }
+    int next = 0;
+    pd.PrintPage += delegate(object sender, System.Drawing.Printing.PrintPageEventArgs e) {
+      System.Drawing.Graphics g = e.Graphics;
+      g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.SingleBitPerPixelGridFit;
+      System.Drawing.RectangleF area = e.PageSettings.PrintableArea;
+      bool turned = e.PageSettings.Landscape;
+      // never wider than the receipt paper (72 mm / 48 mm printable), also on an A4 printer
+      float width = Math.Min((turned ? area.Height : area.Width) - 2, cols <= 32 ? 189f : 283f);
+      float height = turned ? area.Width : area.Height;
+      System.Drawing.StringFormat tight = System.Drawing.StringFormat.GenericTypographic;
+      float size;
+      using (System.Drawing.Font probe = new System.Drawing.Font("Consolas", 10f, System.Drawing.FontStyle.Bold))
+        size = 10f * width / g.MeasureString(new String('0', cols), probe, int.MaxValue, tight).Width;
+      using (System.Drawing.Font small = new System.Drawing.Font("Consolas", size, System.Drawing.FontStyle.Bold))
+      using (System.Drawing.Font big = new System.Drawing.Font("Consolas", size * 2, System.Drawing.FontStyle.Bold)) {
+        float y = 0;
+        float lh = small.GetHeight(g);
+        while (next < kinds.Length) {
+          string k = kinds[next];
+          bool isBig = (flags[next] & 4) != 0 || k == "total";
+          System.Drawing.Font f = isBig ? big : small;
+          float h = k == "image" && bmp != null ? width * imgW / (cols <= 32 ? 384f : 576f) * imgH / imgW + lh / 2 : f.GetHeight(g);
+          if (y + h > height && y > 0) { e.HasMorePages = true; return; }
+          if (k == "text") {
+            string s = texts[next] ?? "";
+            float x = (flags[next] & 2) != 0 ? Math.Max(0, (width - g.MeasureString(s, f, int.MaxValue, tight).Width) / 2) : 0;
+            g.DrawString(s, f, System.Drawing.Brushes.Black, x, y, tight);
+          } else if (k == "rule") {
+            g.DrawString(new String('-', cols), small, System.Drawing.Brushes.Black, 0, y, tight);
+          } else if (k == "total") {
+            g.DrawString(texts[next] ?? "", big, System.Drawing.Brushes.Black, 0, y, tight);
+            string r = rights[next] ?? "";
+            g.DrawString(r, big, System.Drawing.Brushes.Black, width - g.MeasureString(r, big, int.MaxValue, tight).Width, y, tight);
+          } else if (k == "image" && bmp != null) {
+            float w = width * imgW / (cols <= 32 ? 384f : 576f);
+            g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor;
+            g.DrawImage(bmp, (width - w) / 2, y, w, w * imgH / imgW);
+          }
+          y += h;
+          next++;
+        }
+      }
+      e.HasMorePages = false;
+    };
+    try { pd.Print(); } finally { if (bmp != null) bmp.Dispose(); }
+  }
+}
+'@ -ReferencedAssemblies System.Drawing
 
 function Get-Printers {
   try { @(Get-CimInstance Win32_Printer | ForEach-Object { $_.Name }) } catch { @() }
+}
+# Each printer's driver, port and whether Windows has it offline: shown in Settings to help pick the right one.
+function Get-PrinterDetails {
+  try {
+    @(Get-CimInstance Win32_Printer | ForEach-Object {
+      @{ name = $_.Name; driver = $_.DriverName; port = $_.PortName; offline = [bool]$_.WorkOffline; status = [int]$_.PrinterStatus }
+    })
+  } catch { @() }
+}
+
+# A bill laid out as receipt rows (format 'layout'): print it through the Windows driver.
+function Send-Layout([string]$printer, [string]$label, [byte[]]$data) {
+  $layout = [Text.Encoding]::UTF8.GetString($data) | ConvertFrom-Json
+  $rows = @($layout.rows)
+  $kinds = [string[]]($rows | ForEach-Object { [string]$_.kind })
+  $texts = [string[]]($rows | ForEach-Object { if ($_.kind -eq 'total') { [string]$_.l } else { [string]$_.s } })
+  $rights = [string[]]($rows | ForEach-Object { [string]$_.r })
+  $flags = [int[]]($rows | ForEach-Object { ([int][bool]$_.bold) + 2 * [int][bool]$_.center + 4 * [int][bool]$_.size })
+  $img = $null; $imgW = 0; $imgH = 0
+  if ($layout.image) { $img = [Convert]::FromBase64String($layout.image.data); $imgW = [int]$layout.image.width; $imgH = [int]$layout.image.height }
+  [EuphoriaDriverPrint]::Print($printer, $label, [int]$layout.cols, $kinds, $texts, $rights, $flags, $imgW, $imgH, $img)
 }
 function Get-DefaultPrinter {
   try { (Get-CimInstance Win32_Printer -Filter 'Default=TRUE' | Select-Object -First 1).Name } catch { $null }
@@ -149,14 +241,15 @@ function Invoke-Server([string]$path, $body, [int]$timeout) {
 # ------------------------------------------------------------ main loop
 Write-Log "started (version $Version, server $Server)"
 $printers = Get-Printers
+$details = Get-PrinterDetails
 $defaultPrinter = Get-DefaultPrinter
 $printersAt = Get-Date
 $backoff = 2
 
 while ($true) {
   try {
-    if (((Get-Date) - $printersAt).TotalSeconds -gt 60) { $printers = Get-Printers; $defaultPrinter = Get-DefaultPrinter; $printersAt = Get-Date }
-    $reply = Invoke-Server '/api/print-agent/poll' @{ version = $Version; computer = $env:COMPUTERNAME; printers = @($printers); defaultPrinter = $defaultPrinter } 45
+    if (((Get-Date) - $printersAt).TotalSeconds -gt 60) { $printers = Get-Printers; $details = Get-PrinterDetails; $defaultPrinter = Get-DefaultPrinter; $printersAt = Get-Date }
+    $reply = Invoke-Server '/api/print-agent/poll' @{ version = $Version; computer = $env:COMPUTERNAME; printers = @($printers); details = @($details); defaultPrinter = $defaultPrinter } 45
     $backoff = 2
     foreach ($job in @($reply.jobs)) {
       if (-not $job) { continue }
@@ -169,7 +262,8 @@ while ($true) {
         } else {
           $name = if ($job.dest) { $job.dest } else { $defaultPrinter }
           if (-not $name) { throw 'This PC has no default printer. Pick the bill printer in Admin > Settings > Printers.' }
-          [EuphoriaRawPrint]::Send($name, $job.label, $bytes)
+          if ($job.format -eq 'layout') { Send-Layout $name $job.label $bytes }
+          else { [EuphoriaRawPrint]::Send($name, $job.label, $bytes) }
         }
         Write-Log "printed #$($job.id) $($job.label)"
       } catch {

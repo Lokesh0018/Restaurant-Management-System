@@ -148,3 +148,7 @@
   .admin .adm-agent-jobs li { grid-template-columns: minmax(0, 1fr) auto; }
   .admin .adm-agent-jobs li > .muted { display: none; }
 }
+.admin .adm-st-pinfo { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 10px 12px; font-size: 13.5px; line-height: 1.45; color: var(--ink-2); background: #f5f6f5; border-radius: 12px; }
+.admin .adm-st-pinfo .ico, .admin .adm-st-pinfo svg { flex: none; margin-top: 2px; }
+.admin .adm-st-pinfo b { color: var(--ink); }
+.admin .adm-st-pinfo.off { color: #8a1c12; background: #fdecea; }

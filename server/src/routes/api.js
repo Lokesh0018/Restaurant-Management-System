@@ -10,9 +10,9 @@ import {
 } from '../services/common.js';import { placeOrder, changeStatus, tickItem, cancelByCustomer, editOrderItem } from '../services/orders.js';
 import { requestBill, issueBill, billPreview, recordPayment, closeTable, reassignManually, unlockOrdering, claimUpiPaid, billReceipt } from '../services/tables.js';
 import { cleanOptions } from '../services/menu-rules.js';
-import { receiptRows, escpos, paperCols, isLanAddress, testSlip } from '../services/receipt.js';
+import { receiptRows, escpos, paperCols, isLanAddress, testSlip, testRows } from '../services/receipt.js';
 import {
-  agentStatus, newAgentScript, requireAgent, agentPoll, agentResult, queueJob, waitForJob, kitchenDest, cleanSlip, kitchenSlipBytes,
+  agentStatus, newAgentScript, requireAgent, agentPoll, agentResult, queueJob, waitForJob, kitchenDest, cleanSlip, kitchenSlipBytes, billJob,
 } from '../services/print-agent.js';
 import { runningOffers, offerInput, describeOffer } from '../services/offers.js';
 import { buildReport } from '../services/reports.js';
@@ -255,7 +255,8 @@ async function queueBill(sessionId, by) {
   const st = await getSettings();
   const cols = paperCols(st.bill_paper);
   const r = await billReceipt(sessionId);
-  const id = await queueJob({ target: 'bill', dest: st.bill_printer || '', label: `Bill #${r.billNo}`, bytes: escpos(receiptRows(r, cols), cols), by });
+  const job = await billJob(receiptRows(r, cols), cols, st);
+  const id = await queueJob({ target: 'bill', dest: st.bill_printer || '', label: `Bill #${r.billNo}`, ...job, by });
   return { id, billNo: r.billNo };
 }
 // the Print button: the bill goes straight to the bill printer (409 PRINT_OFFLINE: the page opens the print window)
@@ -570,7 +571,7 @@ api.delete('/admin/waiters/:id', requireRole(ROLES.manager), wrap(async (req) =>
 const SETTING_FIELDS = { restaurantName: 'restaurant_name', tagline: 'tagline', address: 'address', phone: 'phone', gstin: 'gstin', fssai: 'fssai',
   upiId: 'upi_id', upiName: 'upi_name', googleReviewUrl: 'google_review_url', taxPercent: 'tax_percent',
   printerHost: 'printer_host', printerPort: 'printer_port', printerPaper: 'printer_paper', printerAuto: 'printer_auto',
-  billPrinter: 'bill_printer', billPaper: 'bill_paper' };
+  billPrinter: 'bill_printer', billPaper: 'bill_paper', billMode: 'bill_mode' };
 api.get('/admin/settings', requireRole(ROLES.manager), wrap(async () => {
   const s = await getSettings();
   const out = Object.fromEntries(Object.entries(SETTING_FIELDS).map(([k, col]) => [k, s[col] ?? '']));
@@ -623,6 +624,10 @@ api.put('/admin/settings', requireRole(ROLES.manager), wrap(async (req) => {
     if (![58, 80].includes(Number(b.billPaper))) throw new HttpError(400, 'Paper width is 58 or 80 mm');
     v.bill_paper = Number(b.billPaper);
   }
+  if (b.billMode !== undefined) {
+    if (!['driver', 'raw'].includes(b.billMode)) throw new HttpError(400, 'Choose how bills are printed');
+    v.bill_mode = b.billMode;
+  }
   if (b.taxPercent !== undefined) {
     const t = Number(b.taxPercent);
     if (!Number.isFinite(t) || t < 0 || t > 40) throw new HttpError(400, 'Tax must be between 0 and 40%');
@@ -641,8 +646,10 @@ api.post('/admin/printer/test', requireRole(ROLES.manager), wrap(async (req) => 
   const bill = b.target === 'bill';
   const cols = paperCols(b.paper ?? (bill ? st.bill_paper : st.printer_paper));
   const dest = bill ? String(b.printer ?? st.bill_printer ?? '').trim().slice(0, 120) : kitchenDest(st, b.host ?? st.printer_host, b.port ?? st.printer_port);
-  const id = await queueJob({ target: bill ? 'bill' : 'kitchen', dest, label: `Test slip (${bill ? 'bill' : 'kitchen'} printer)`,
-    bytes: testSlip(st.restaurant_name, cols), by: req.user.id });
+  const label = `Test slip (${bill ? 'bill' : 'kitchen'} printer)`;
+  let job = { bytes: testSlip(st.restaurant_name, cols) };
+  if (bill) job = await billJob(testRows(st.restaurant_name, cols), cols, { ...st, bill_mode: b.mode ?? st.bill_mode });
+  const id = await queueJob({ target: bill ? 'bill' : 'kitchen', dest, label, ...job, by: req.user.id });
   return waitForJob(id);
 }));
 

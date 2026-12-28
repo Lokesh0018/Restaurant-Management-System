@@ -10,7 +10,7 @@ import { db } from '../db.js';
 import { ROOT } from '../config.js';
 import { HttpError, getSettings } from './common.js';
 import { emit } from '../realtime.js';
-import { ascii, escpos, paperCols, isLanAddress } from './receipt.js';
+import { ascii, escpos, paperCols, isLanAddress, payQrBitmap } from './receipt.js';
 
 const ONLINE_MS = 45000; // the agent asks at least every ~25 s
 const JOB_TTL_S = 120; // a slip the agent did not pick up within 2 minutes is dropped, never printed late
@@ -49,6 +49,13 @@ export async function ensurePrintTables() {
     await db.query(`ALTER TABLE settings ADD COLUMN bill_printer varchar(120) NULL AFTER printer_auto,
       ADD COLUMN bill_paper int NOT NULL DEFAULT 80 AFTER bill_printer`);
   }
+  // how bills reach the wired printer: 'driver' (its Windows driver, any printer) or 'raw' (ESC/POS straight to a thermal printer)
+  const { rows: hasMode } = await db.query(
+    "SELECT COUNT(*) AS n FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'settings' AND column_name = 'bill_mode'");
+  if (!hasMode[0].n) await db.query("ALTER TABLE settings ADD COLUMN bill_mode varchar(10) NOT NULL DEFAULT 'driver' AFTER bill_paper");
+  const { rows: hasFormat } = await db.query(
+    "SELECT COUNT(*) AS n FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'print_jobs' AND column_name = 'format'");
+  if (!hasFormat[0].n) await db.query("ALTER TABLE print_jobs ADD COLUMN format varchar(10) NOT NULL DEFAULT 'escpos' AFTER dest");
   // keep the table small: finished jobs older than a week go
   await db.query("DELETE FROM print_jobs WHERE created_at < UTC_TIMESTAMP(3) - INTERVAL 7 DAY");
 }
@@ -94,6 +101,11 @@ export async function agentPoll(req) {
     version: String(b.version || '').slice(0, 20),
     printers: (Array.isArray(b.printers) ? b.printers : []).map((p) => String(p).slice(0, 120)).slice(0, 40),
     defaultPrinter: b.defaultPrinter ? String(b.defaultPrinter).slice(0, 120) : null,
+    // driver, port and offline flag of each printer (agent 1.1+), to help pick the right one in Settings
+    details: (Array.isArray(b.details) ? b.details : []).slice(0, 40).map((d) => ({
+      name: String(d?.name || '').slice(0, 120), driver: String(d?.driver || '').slice(0, 120),
+      port: String(d?.port || '').slice(0, 60), offline: !!d?.offline,
+    })),
   };
   await db.query('UPDATE print_agent SET seen_at = UTC_TIMESTAMP(3), info = $1 WHERE id = 1', [JSON.stringify(info)]);
   await db.query(`UPDATE print_jobs SET status = 'expired', error = 'The print agent did not pick it up in time'
@@ -102,12 +114,12 @@ export async function agentPoll(req) {
   req.on('close', () => { gone = true; });
   const until = Date.now() + Math.min(HOLD_MS, Math.max(0, Number(b.wait ?? HOLD_MS)));
   for (;;) {
-    const pending = await db.many("SELECT id, target, dest, label, data FROM print_jobs WHERE status = 'pending' ORDER BY id LIMIT 5");
+    const pending = await db.many("SELECT id, target, dest, format, label, data FROM print_jobs WHERE status = 'pending' ORDER BY id LIMIT 5");
     const jobs = [];
     for (const j of pending) {
       // claim each job, so a second agent (or a retried poll) never prints it twice
       const { rowCount } = await db.query("UPDATE print_jobs SET status = 'sent', taken_at = UTC_TIMESTAMP(3) WHERE id = $1 AND status = 'pending'", [j.id]);
-      if (rowCount) jobs.push({ id: j.id, target: j.target, dest: j.dest, label: j.label, data: Buffer.from(j.data).toString('base64') });
+      if (rowCount) jobs.push({ id: j.id, target: j.target, dest: j.dest, format: j.format, label: j.label, data: Buffer.from(j.data).toString('base64') });
     }
     if (jobs.length || gone || Date.now() >= until) return { jobs };
     // wake at once for a job queued in this process, and check again every 2 s for one queued in another
@@ -139,13 +151,13 @@ function offline(msg) {
 }
 
 /** Queue ESC/POS bytes for a printer. Throws 409 PRINT_OFFLINE when no agent is running, so the page can use the print window. */
-export async function queueJob({ target, dest = '', label, bytes, by = null }) {
+export async function queueJob({ target, dest = '', format = 'escpos', label, bytes, by = null }) {
   const st = await agentStatus();
   if (!st.online) throw offline(st.hasKey
     ? 'The print agent on the restaurant PC is not running.'
     : 'No print agent is set up yet (Admin > Settings > Printers).');
-  const { insertId } = await db.query('INSERT INTO print_jobs (target, dest, label, data, created_by) VALUES ($1, $2, $3, $4, $5)',
-    [target, dest, String(label).slice(0, 120), bytes, by]);
+  const { insertId } = await db.query('INSERT INTO print_jobs (target, dest, format, label, data, created_by) VALUES ($1, $2, $3, $4, $5, $6)',
+    [target, dest, format, String(label).slice(0, 120), bytes, by]);
   bell.emit('job');
   return insertId;
 }
@@ -231,4 +243,23 @@ export async function kitchenSlipBytes(slip) {
   const st = await getSettings();
   const cols = paperCols(st.printer_paper);
   return escpos(kitchenRows(slip, cols, st.timezone || 'Asia/Kolkata'), cols);
+}
+
+// ---------------------------------------------------------------- bills for the wired printer
+/**
+ * A bill job for the wired printer, in the way Settings asks: 'raw' sends ESC/POS bytes (thermal printers only),
+ * 'driver' sends the receipt rows for the agent to draw through the printer's Windows driver (any printer).
+ * Agents older than 1.1 cannot draw, so they always get ESC/POS.
+ */
+export async function billJob(rows, cols, st) {
+  const agent = await agentStatus();
+  const canDraw = agent.version && agent.version !== '1.0';
+  if (st.bill_mode === 'raw' || !canDraw) return { format: 'escpos', bytes: escpos(rows, cols) };
+  const qr = rows.some((r) => r.kind === 'image') ? payQrBitmap(cols) : null;
+  const layout = {
+    cols,
+    rows: rows.map((r) => (r.kind === 'image' ? { kind: 'image' } : r)),
+    image: qr ? { width: qr.width, height: qr.height, data: qr.data.toString('base64') } : null,
+  };
+  return { format: 'layout', bytes: Buffer.from(JSON.stringify(layout), 'utf8') };
 }
