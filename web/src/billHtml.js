@@ -16,27 +16,26 @@ export function billHtml(r, { cur = '₹', logoSrc, qrSrc }) {
     @page { size: 80mm auto; margin: 0; }
     * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     html { background: #fff; }
-    body { margin: 0; width: 80mm; background: #fff; font: 12px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: #000; font-weight: 600; }
-    .top { background: #fff; color: #000; text-align: center; padding: 14px 0 11px; margin: 0 16px; border-bottom: 1.5px dashed #555; }
-    .top img { width: 62mm; max-width: 100%; height: auto; display: block; margin: 0 auto 6px; }
-    .body { padding: 12px 16px 16px; text-align: center; color: #000; font-size: 13px; }
-    .name { color: #141516; font-weight: 700; font-size: 15px; } p { margin: 2px 0; }
-    .ids { font-size: 12px; } hr { border: 0; border-top: 1.5px dashed #555; margin: 9px 0; }
-    .row, .ln { display: flex; justify-content: space-between; gap: 8px; text-align: left; }
-    .row b, .ln b { color: #000; font-weight: 800; white-space: nowrap; } .ln { margin: 4px 0; color: #000; }
-    .ln small { display: block; color: #000; font-size: 12px; font-weight: 600; } .meta { font-size: 12px; }
-    .tot { font-size: 16px; font-weight: 800; color: #141516; } .sub { font-size: 12px; text-align: left; }
-    .payqr { margin-top: 12px; padding-top: 12px; border-top: 1.5px dashed #555; color: #000; }
-    .payqr img { width: 42mm; height: auto; display: block; margin: 0 auto 4px; image-rendering: pixelated; }
-    .payqr b { display: block; font-size: 15px; font-weight: 800; } .payqr span { display: block; font-size: 11px; }
-    .thanks { margin-top: 12px; padding-top: 12px; border-top: 1.5px dashed #555; color: #000; }
-    .thanks .smile { display: block; font-size: 34px; line-height: 1; margin-bottom: 4px; }
-    .thanks b { display: block; font-size: 22px; font-weight: 800; letter-spacing: .01em; }
-    .thanks span:last-child { display: block; font-size: 15px; font-weight: 700; }
+    body { margin: 0; width: 80mm; background: #fff; font: 11px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif; color: #000; font-weight: 600; }
+    .top { background: #fff; color: #000; text-align: center; padding: 4px 0 5px; margin: 0 10px; border-bottom: 1.5px dashed #555; font-size: 10px; }
+    .top img { width: 48mm; max-width: 100%; height: auto; display: block; margin: 0 auto 2px; }
+    .body { padding: 5px 10px 4px; text-align: center; color: #000; font-size: 11px; }
+    p { margin: 1px 0; }
+    .ids { font-size: 10.5px; } hr { border: 0; border-top: 1.5px dashed #555; margin: 5px 0; }
+    .row, .ln { display: flex; justify-content: space-between; gap: 6px; text-align: left; }
+    .row b, .ln b { color: #000; font-weight: 800; white-space: nowrap; } .ln { margin: 2px 0; color: #000; }
+    .ln small { display: block; color: #000; font-size: 10.5px; font-weight: 600; } .meta { font-size: 10.5px; }
+    .tot { font-size: 14px; font-weight: 800; color: #141516; } .sub { font-size: 10.5px; text-align: left; }
+    .payqr { margin-top: 5px; padding-top: 5px; border-top: 1.5px dashed #555; color: #000; }
+    .payqr img { width: 34mm; height: auto; display: block; margin: 0 auto 2px; image-rendering: pixelated; }
+    .payqr b { display: block; font-size: 12px; font-weight: 800; } .payqr span { display: block; font-size: 9.5px; }
+    .thanks { margin-top: 5px; padding-top: 5px; border-top: 1.5px dashed #555; color: #000; }
+    .thanks .smile { display: inline; font-size: 15px; line-height: 1; margin-right: 4px; }
+    .thanks b { display: inline; font-size: 15px; font-weight: 800; letter-spacing: .01em; }
+    .thanks span:last-child { display: block; font-size: 11px; font-weight: 700; }
   </style></head><body>
     <div class="top"><img src="${logoSrc}" alt="">${R.tagline ? esc(R.tagline) : ''}</div>
     <div class="body">
-      <p class="name">${esc(R.name)}</p>
       ${R.address ? `<p>${esc(R.address)}</p>` : ''}${R.phone ? `<p>Phone ${esc(R.phone)}</p>` : ''}
       ${R.gstin ? `<p class="ids">GSTIN ${esc(R.gstin)}</p>` : ''}${R.fssai ? `<p class="ids">FSSAI ${esc(R.fssai)}</p>` : ''}
       <hr>
