@@ -120,3 +120,31 @@
 .admin .adm-st-printer-test { display: flex; gap: 10px; margin-top: 4px; }
 .admin .adm-st-printer-test .btn { display: inline-flex; align-items: center; gap: 6px; }
 .admin .adm-st-input select { flex: 1; border: 0; background: none; font: inherit; color: inherit; padding: 10px 0; outline: none; }
+.admin .adm-st-sub { display: flex; align-items: center; gap: 8px; margin: 6px 0 -4px; font-size: 15.5px; font-weight: 700; color: var(--ink); }
+
+/* Print agent: status, download, recent jobs */
+.admin .adm-agent { display: grid; gap: 12px; padding: 16px 18px; background: #f5f6f5; border-radius: 18px; box-shadow: inset 0 0 0 1.5px rgb(20 21 22 / .06); }
+.admin .adm-agent.is-on { background: #eef8f1; box-shadow: inset 0 0 0 1.5px rgb(22 128 61 / .22); }
+.admin .adm-agent.is-off { background: #fff6ed; box-shadow: inset 0 0 0 1.5px rgb(194 65 12 / .22); }
+.admin .adm-agent-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.admin .adm-agent-dot { flex: none; width: 12px; height: 12px; border-radius: 50%; background: #9a9fa2; }
+.admin .adm-agent.is-on .adm-agent-dot { background: #16803d; box-shadow: 0 0 0 4px rgb(22 128 61 / .18); }
+.admin .adm-agent.is-off .adm-agent-dot { background: #c2410c; box-shadow: 0 0 0 4px rgb(194 65 12 / .16); }
+.admin .adm-agent-txt { display: grid; gap: 2px; flex: 1; min-width: 200px; }
+.admin .adm-agent-txt b { font-size: 15.5px; color: var(--ink); }
+.admin .adm-agent-txt span { font-size: 14px; color: var(--ink-2); }
+.admin .adm-agent-head .btn { display: inline-flex; align-items: center; gap: 6px; }
+.admin .adm-agent-steps { margin: 0; padding-left: 22px; display: grid; gap: 4px; font-size: 14px; color: var(--ink-2); line-height: 1.5; }
+.admin .adm-agent-hint { margin: 0; font-size: 13.5px; color: var(--ink-2); }
+.admin .adm-agent-jobs summary { cursor: pointer; font-size: 14px; font-weight: 600; color: var(--ink); min-height: 32px; display: flex; align-items: center; }
+.admin .adm-agent-jobs ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; }
+.admin .adm-agent-jobs li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: baseline; font-size: 13.5px; padding: 6px 10px; background: #fff; border-radius: 10px; }
+.admin .adm-agent-jobs li > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.admin .adm-agent-jstate { font-weight: 600; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.admin .adm-agent-jobs .j-done .adm-agent-jstate { color: #16803d; }
+.admin .adm-agent-jobs .j-failed .adm-agent-jstate, .admin .adm-agent-jobs .j-expired .adm-agent-jstate { color: #b42318; }
+@media (max-width: 640px) {
+  .admin .adm-agent-head .btn { flex-basis: 100%; justify-content: center; }
+  .admin .adm-agent-jobs li { grid-template-columns: minmax(0, 1fr) auto; }
+  .admin .adm-agent-jobs li > .muted { display: none; }
+}

@@ -304,13 +304,23 @@ function printHtml(html) {
  * in large type for the kitchen. Choose the kitchen printer in the print window.
  */
 export function printKitchenSlip(r) {
-  printHtml(kitchenSlipHtml({
+  printSlipDialog(kitchenSlipFromReceipt(r));
+}
+
+/** The kitchen slip of a bill: { place, who, ref, lines, by } (sent to the kitchen printer, or printed here). */
+export function kitchenSlipFromReceipt(r) {
+  return {
     place: r.isParcel ? `Parcel ${r.parcelNo ?? ''}`.trim() : `Table ${String(r.tableNo).padStart(2, '0')}`,
     who: r.isParcel && (r.customerName || r.customerPhone) ? `For ${[r.customerName, r.customerPhone].filter(Boolean).join(' · ')}` : '',
     ref: `Bill #${r.billNo}`,
     lines: r.lines.map((l) => ({ name: l.name, qty: l.qty })),
-    by: r.issuedBy,
-  }));
+    by: r.issuedBy || '',
+  };
+}
+
+/** Print a kitchen slip through this device's print window. */
+export function printSlipDialog(slip) {
+  printHtml(kitchenSlipHtml(slip));
 }
 
 /** Orders still on their way: everything not yet served, rejected or cancelled. */
@@ -320,7 +330,12 @@ export const unservedOrders = (orders = []) => orders.filter((o) => !['SERVED', 
  * Print a kitchen slip of the dishes not served yet at a table (no bill needed, no prices): the same dish with the
  * same options is merged into one line, notes are kept. Choose the kitchen printer in the print window.
  */
-export function printUnservedSlip({ tableNo, parcelNo, customer, orders, waiterName }) {
+export function printUnservedSlip(args) {
+  printSlipDialog(unservedSlip(args));
+}
+
+/** The kitchen slip of the dishes not served (or not handed over) yet: { place, who, ref, lines, by }. */
+export function unservedSlip({ tableNo, parcelNo, customer, orders, waiterName }) {
   const open = unservedOrders(orders);
   const merged = new Map();
   for (const o of open) {
@@ -332,13 +347,13 @@ export function printUnservedSlip({ tableNo, parcelNo, customer, orders, waiterN
       else merged.set(key, { name: i.name, qty: Number(i.qty), sub: [opts, i.note ? `"${i.note}"` : ''].filter(Boolean).join(' · ') });
     }
   }
-  printHtml(kitchenSlipHtml({
+  return {
     place: parcelNo != null ? `Parcel #${parcelNo}` : `Table ${String(tableNo).padStart(2, '0')}`,
     who: parcelNo != null ? ['Not handed over yet', customer].filter(Boolean).join(' · ') : 'Not served yet',
     ref: `Order${open.length === 1 ? '' : 's'} ${open.map((o) => '#' + o.order_no).join(', ')}`,
     lines: [...merged.values()],
-    by: waiterName,
-  }));
+    by: waiterName || '',
+  };
 }
 
 /** Print the bill card on a printer installed on this device (hidden frame, like the kitchen ticket). */

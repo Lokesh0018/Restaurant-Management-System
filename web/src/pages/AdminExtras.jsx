@@ -24,7 +24,7 @@ const F = {
   upiId: ['UPI ID', 'e.g. euphoria@okhdfcbank', 80],
   upiName: ['Name shown in the UPI app', 'e.g. Euphoria Fine Dine', 60],
   googleReviewUrl: ['Google review link', 'e.g. https://g.page/r/CbXXXXXXXXXX/review', 300],
-  printerHost: ['Printer IP address', 'e.g. 192.168.1.50', 15],
+  printerHost: ['Kitchen printer IP address', 'e.g. 192.168.1.23', 15],
   printerPort: ['Port', '9100', 5],
 };
 
@@ -34,7 +34,7 @@ const SETTINGS_SECTIONS = [
   ['billing', 'receipt', 'Contact & tax', 'Phone, GST and licence numbers printed on every bill.'],
   ['upi', 'qr', 'UPI payments', 'Guests pay the exact amount straight to your UPI ID.'],
   ['reviews', 'star', 'Google reviews', 'Invite guests to review you on Google after they rate their visit.'],
-  ['printer', 'printer', 'Bill printer', 'The KOT / bill thermal printer on your restaurant network.'],
+  ['printer', 'printer', 'Printers', 'Bills print on the printer wired to the restaurant PC, kitchen slips on the kitchen (KOT) printer.'],
 ];
 function Sec({ id, children }) {
   const [, icon, title, sub] = SETTINGS_SECTIONS.find((s) => s[0] === id);
@@ -49,25 +49,110 @@ function Sec({ id, children }) {
   );
 }
 
+const JOB_STATE = { pending: 'Waiting', sent: 'Printing', done: 'Printed', failed: 'Failed', expired: 'Not picked up' };
+const ago = (t) => {
+  const s = Math.max(0, Math.round((Date.now() - new Date(t).getTime()) / 1000));
+  return s < 60 ? `${s} s ago` : s < 3600 ? `${Math.round(s / 60)} min ago` : s < 86400 ? `${Math.round(s / 3600)} h ago` : new Date(t).toLocaleDateString('en-IN');
+};
+
+/** The print agent: is it running on the restaurant PC, download / reinstall it, and the last few print jobs. */
+function PrintAgentPanel({ agent, token, push, onChanged }) {
+  const [busy, setBusy] = useState(false);
+  async function download() {
+    setBusy(true);
+    try {
+      const { filename, script } = await api('/admin/print-agent/download', { method: 'POST', token });
+      const url = URL.createObjectURL(new Blob([script], { type: 'text/plain' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      push('Print agent downloaded. On the restaurant PC: right-click it > Run with PowerShell.', 'ok', 10000);
+      onChanged();
+    } catch (e) {
+      push(e.message, 'error', 8000);
+    } finally {
+      setBusy(false);
+    }
+  }
+  const state = !agent ? 'load' : agent.online ? 'on' : agent.hasKey ? 'off' : 'none';
+  return (
+    <div className={`adm-agent is-${state}`}>
+      <div className="adm-agent-head">
+        <span className="adm-agent-dot" aria-hidden="true" />
+        <div className="adm-agent-txt" role="status">
+          <b>{{ load: 'Checking the print agent…', on: 'Print agent online', off: 'Print agent offline', none: 'Print agent not set up' }[state]}</b>
+          <span>
+            {state === 'on' && `On ${agent.computer || 'the restaurant PC'}. Print and Kitchen slip print straight away.`}
+            {state === 'off' && `${agent.seenAt ? `Last seen ${ago(agent.seenAt)}${agent.computer ? ` on ${agent.computer}` : ''}. ` : 'Downloaded but not started yet. '}Is the restaurant PC switched on?`}
+            {state === 'none' && 'Install it once on the restaurant PC that the bill printer is plugged into.'}
+          </span>
+        </div>
+        <button type="button" className={`btn ${state === 'on' ? 'btn-ghost adm-outline' : 'btn-primary'}`} onClick={download} disabled={busy || !agent}>
+          <Icon name="download" size={17} />{busy ? 'Preparing…' : state === 'none' ? 'Download print agent' : 'Download again'}
+        </button>
+      </div>
+      {state !== 'on' && (
+        <ol className="adm-agent-steps">
+          <li>On the restaurant PC (Windows), open this page and press <b>{state === 'none' ? 'Download print agent' : 'Download again'}</b>.</li>
+          <li>Right-click the downloaded <b>EuphoriaPrintAgent.ps1</b> and choose <b>Run with PowerShell</b>.</li>
+          <li>It runs in the background and starts with Windows from then on. This box turns green in a few seconds.</li>
+        </ol>
+      )}
+      {state === 'on' && <p className="adm-agent-hint">Download again only to move it to another PC: the copy on {agent.computer || 'this PC'} then stops.</p>}
+      {agent?.jobs?.length > 0 && (
+        <details className="adm-agent-jobs">
+          <summary>Recent print jobs</summary>
+          <ul>
+            {agent.jobs.map((j) => (
+              <li key={j.id} className={`j-${j.status}`}>
+                <span>{j.label}</span>
+                <span className="adm-agent-jstate" title={j.error || ''}>{JOB_STATE[j.status]}{j.status === 'failed' && j.error ? `: ${j.error}` : ''}</span>
+                <span className="muted">{ago(j.created_at)}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
+  );
+}
+
 export function SettingsTab({ token, push }) {
   const [f, setF] = useState(null);
   const [saved, setSaved] = useState(null); // what the server has, for Discard and the unsaved-changes check
   const [busy, setBusy] = useState(false);
-  const [testing, setTesting] = useState(false);
-  async function testPrinter() {
-    setTesting(true);
+  const [testing, setTesting] = useState('');
+  async function testPrinter(target) {
+    setTesting(target);
     try {
-      await api('/admin/printer/test', { method: 'POST', token, body: { host: f.printerHost, port: f.printerPort, paper: f.printerPaper } });
-      push('Test slip sent. Check the printer.', 'ok');
+      const body = target === 'bill'
+        ? { target, printer: f.billPrinter, paper: f.billPaper }
+        : { target, host: f.printerHost, port: f.printerPort, paper: f.printerPaper };
+      const out = await api('/admin/printer/test', { method: 'POST', token, body });
+      if (out.status === 'done') push('Test slip printed', 'ok');
+      else if (out.status === 'failed') push(`Test slip not printed: ${out.error}`, 'error', 10000);
+      else push('Test slip sent. Check the printer.', 'info');
     } catch (err) {
       push(err.message, 'error', 10000);
     } finally {
-      setTesting(false);
+      setTesting('');
     }
   }
   useEffect(() => {
     api('/admin/settings', { token }).then((s) => { setF(s); setSaved(s); }).catch((e) => push(e.message, 'error'));
   }, [token, push]);
+  // the print agent on the restaurant PC: online or not, and the printers installed there
+  const [agent, setAgent] = useState(null);
+  const loadAgent = useCallback(() => api('/admin/print-agent', { token }).then(setAgent).catch(() => {}), [token]);
+  useEffect(() => {
+    loadAgent();
+    const t = setInterval(loadAgent, 8000);
+    return () => clearInterval(t);
+  }, [loadAgent]);
   const head = <PageHead title="Restaurant settings" sub="Your details on the menu and the bill, tax, UPI payments and Google reviews." />;
   if (!f) return <>{head}<div className="adm-loading" aria-busy="true"><span className="skel skel-chart" /></div></>;
   const dirty = Object.keys(f).some((k) => String(f[k] ?? '') !== String(saved[k] ?? ''));
@@ -86,6 +171,16 @@ export function SettingsTab({ token, push }) {
       </label>
     );
   };
+  const paperSelect = (k) => (
+    <label className="adm-st-field"><span>Paper width</span>
+      <span className="adm-st-input"><Icon name="receipt" size={18} />
+        <select value={String(f[k] || 80)} onChange={set(k)}>
+          <option value="80">80 mm (48 characters)</option>
+          <option value="58">58 mm (32 characters)</option>
+        </select>
+      </span>
+    </label>
+  );
   async function save(e) {
     e.preventDefault();
     setBusy(true);
@@ -157,33 +252,47 @@ export function SettingsTab({ token, push }) {
           </Sec>
 
           <Sec id="printer">
+            <PrintAgentPanel agent={agent} token={token} push={push} onChanged={loadAgent} />
+
+            <h3 className="adm-st-sub"><Icon name="chef" size={17} />Kitchen (KOT) printer</h3>
             <div className="adm-st-fields two">
               {field('printerHost', { icon: 'printer' })}
               {field('printerPort', { icon: 'link' })}
-              <label className="adm-st-field"><span>Paper width</span>
-                <span className="adm-st-input"><Icon name="receipt" size={18} />
-                  <select value={String(f.printerPaper || 80)} onChange={set('printerPaper')}>
-                    <option value="80">80 mm (48 characters)</option>
-                    <option value="58">58 mm (32 characters)</option>
+              {paperSelect('printerPaper')}
+            </div>
+            <div className="adm-st-printer-test">
+              <button type="button" className="btn btn-ghost adm-outline" onClick={() => testPrinter('kitchen')} disabled={!!testing || !f.printerHost || !agent?.online}>
+                <Icon name="printer" size={17} />{testing === 'kitchen' ? 'Printing…' : 'Print test slip'}
+              </button>
+            </div>
+
+            <h3 className="adm-st-sub"><Icon name="receipt" size={17} />Bill printer</h3>
+            <div className="adm-st-fields two">
+              <label className="adm-st-field"><span>Printer on the restaurant PC</span>
+                <span className="adm-st-input"><Icon name="printer" size={18} />
+                  <select value={f.billPrinter || ''} onChange={set('billPrinter')}>
+                    <option value="">{agent?.defaultPrinter ? `The PC's default printer (${agent.defaultPrinter})` : "The PC's default printer"}</option>
+                    {[...new Set([...(agent?.printers || []), ...(f.billPrinter ? [f.billPrinter] : [])])].map((p) => <option key={p} value={p}>{p}</option>)}
                   </select>
                 </span>
               </label>
+              {paperSelect('billPaper')}
               <div className="adm-st-field"><span>Print every new bill</span>
                 <span className="adm-st-switch">
                   <Switch on={!!f.printerAuto} onChange={() => setF((x) => ({ ...x, printerAuto: !x.printerAuto }))}
-                    label={f.printerAuto ? 'On: prints when a bill is made' : 'Off: print from the table'} ariaLabel="Print every new bill automatically" />
+                    label={f.printerAuto ? 'On: prints when a bill is made' : 'Off: press Print on the bill'} ariaLabel="Print every new bill automatically" />
                 </span>
               </div>
             </div>
             <div className="adm-st-printer-test">
-              <button type="button" className="btn btn-ghost adm-outline" onClick={testPrinter} disabled={testing || !f.printerHost}>
-                <Icon name="printer" size={17} />{testing ? 'Sending…' : 'Print test slip'}
+              <button type="button" className="btn btn-ghost adm-outline" onClick={() => testPrinter('bill')} disabled={!!testing || !agent?.online}>
+                <Icon name="printer" size={17} />{testing === 'bill' ? 'Printing…' : 'Print test slip'}
               </button>
             </div>
             <p className="adm-st-note"><Icon name="info" size={17} /><span>
-              Most KOT printers take ESC/POS on port 9100: print the printer&apos;s self-test page (hold FEED while switching on) to see its IP address.
-              The server sends the bill to it, so the server must be on the same network as the printer (for example a PC in the restaurant running this app).
-              With the online site, use <b>Print here</b> on the table instead: it prints on the printer added to that computer or tablet.
+              Save after changing a printer. The kitchen printer&apos;s IP address is on its self-test page (hold FEED while switching it on);
+              most take ESC/POS on port 9100. The bill printer must be a thermal (receipt) printer installed in Windows on the restaurant PC.
+              When the print agent is off, Print and Kitchen slip open the print window on the device you use instead.
             </span></p>
           </Sec>
         </div>

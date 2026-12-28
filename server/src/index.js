@@ -12,9 +12,11 @@ import { getSettings } from './services/common.js';
 import { sweepEmptyTables } from './services/tables.js';
 import { importMenuPhotos } from './import-menu-photos.js';
 import { installEuphoriaMenu } from './euphoria-menu.js';
+import { ensurePrintTables } from './services/print-agent.js';
 import { securityHeaders, noStore, apiRateLimit, staticCacheHeaders } from './security.js';
 
 await initDb();
+await ensurePrintTables(); // print jobs for the print agent on the restaurant PC
 await seedIfEmpty();
 const catalogImport = await installEuphoriaMenu(db);
 if (!catalogImport.skipped) console.log('[euphoria] PDF menu imported:', catalogImport);

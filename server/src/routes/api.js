@@ -10,7 +10,10 @@ import {
 } from '../services/common.js';import { placeOrder, changeStatus, tickItem, cancelByCustomer, editOrderItem } from '../services/orders.js';
 import { requestBill, issueBill, billPreview, recordPayment, closeTable, reassignManually, unlockOrdering, claimUpiPaid, billReceipt } from '../services/tables.js';
 import { cleanOptions } from '../services/menu-rules.js';
-import { receiptRows, escpos, paperCols, sendToPrinter, isLanAddress, testSlip } from '../services/receipt.js';
+import { receiptRows, escpos, paperCols, isLanAddress, testSlip } from '../services/receipt.js';
+import {
+  agentStatus, newAgentScript, requireAgent, agentPoll, agentResult, queueJob, waitForJob, kitchenDest, cleanSlip, kitchenSlipBytes,
+} from '../services/print-agent.js';
 import { runningOffers, offerInput, describeOffer } from '../services/offers.js';
 import { buildReport } from '../services/reports.js';
 import { salesTrends } from '../services/sales.js';
@@ -247,22 +250,32 @@ api.get('/admin/bills', requireRole(ROLES.manager), wrap(async (req) => {
   for (const b of bills) b.table_open = !!b.table_open;
   return { from, to, currency: st.currency, printer: !!st.printer_host, bills };
 }));
-// send the bill to the network KOT / bill printer set in Settings
-api.post('/sessions/:id/print-bill', requireRole(ROLES.waiter), wrap(async (req) => {
+// ---- printing through the print agent on the restaurant PC (bill printer wired to it, kitchen printer on its network) ----
+async function queueBill(sessionId, by) {
   const st = await getSettings();
-  if (!st.printer_host) throw new HttpError(409, 'No bill printer is set. Add its IP address in Settings → Bill printer.');
-  const cols = paperCols(st.printer_paper);
-  const r = await billReceipt(req.params.id);
-  await sendToPrinter(st.printer_host, st.printer_port, escpos(receiptRows(r, cols), cols));
-  return { ok: true, billNo: r.billNo };
+  const cols = paperCols(st.bill_paper);
+  const r = await billReceipt(sessionId);
+  const id = await queueJob({ target: 'bill', dest: st.bill_printer || '', label: `Bill #${r.billNo}`, bytes: escpos(receiptRows(r, cols), cols), by });
+  return { id, billNo: r.billNo };
+}
+// the Print button: the bill goes straight to the bill printer (409 PRINT_OFFLINE: the page opens the print window)
+api.post('/sessions/:id/print-bill', requireRole(ROLES.waiter), wrap(async (req) => {
+  const { id, billNo } = await queueBill(req.params.id, req.user.id);
+  return { billNo, ...(await waitForJob(id)) };
 }));
-/** When "print every new bill" is on: print it, but never fail the request because the printer is off. */
+// the Kitchen slip buttons: the slip goes straight to the kitchen (KOT) printer
+api.post('/print/kitchen', requireRole(ROLES.waiter), wrap(async (req) => {
+  const slip = cleanSlip(req.body);
+  const dest = kitchenDest(await getSettings());
+  const id = await queueJob({ target: 'kitchen', dest, label: `Kitchen slip ${slip.place}`, bytes: await kitchenSlipBytes(slip), by: req.user.id });
+  return waitForJob(id);
+}));
+/** When "print every new bill" is on: send it to the bill printer, but never fail the request because it is off. */
 async function autoPrintBill(sessionId) {
   const st = await getSettings();
-  if (!st.printer_host || !st.printer_auto) return null;
+  if (!st.printer_auto) return null;
   try {
-    const cols = paperCols(st.printer_paper);
-    await sendToPrinter(st.printer_host, st.printer_port, escpos(receiptRows(await billReceipt(sessionId), cols), cols));
+    await queueBill(sessionId, null);
     return true;
   } catch (e) {
     emit('alert', { level: 'warn', text: `Bill not printed: ${e.message}` }, ['admin']);
@@ -556,7 +569,8 @@ api.delete('/admin/waiters/:id', requireRole(ROLES.manager), wrap(async (req) =>
 // ---- restaurant settings (details on the bill, UPI, tax) ----
 const SETTING_FIELDS = { restaurantName: 'restaurant_name', tagline: 'tagline', address: 'address', phone: 'phone', gstin: 'gstin', fssai: 'fssai',
   upiId: 'upi_id', upiName: 'upi_name', googleReviewUrl: 'google_review_url', taxPercent: 'tax_percent',
-  printerHost: 'printer_host', printerPort: 'printer_port', printerPaper: 'printer_paper', printerAuto: 'printer_auto' };
+  printerHost: 'printer_host', printerPort: 'printer_port', printerPaper: 'printer_paper', printerAuto: 'printer_auto',
+  billPrinter: 'bill_printer', billPaper: 'bill_paper' };
 api.get('/admin/settings', requireRole(ROLES.manager), wrap(async () => {
   const s = await getSettings();
   const out = Object.fromEntries(Object.entries(SETTING_FIELDS).map(([k, col]) => [k, s[col] ?? '']));
@@ -603,6 +617,12 @@ api.put('/admin/settings', requireRole(ROLES.manager), wrap(async (req) => {
     v.printer_paper = Number(b.printerPaper);
   }
   if (b.printerAuto !== undefined) v.printer_auto = !!b.printerAuto;
+  // bill printer: a printer installed on the PC that runs the print agent (empty: that PC's default printer)
+  if (b.billPrinter !== undefined) v.bill_printer = String(b.billPrinter || '').trim().slice(0, 120) || null;
+  if (b.billPaper !== undefined) {
+    if (![58, 80].includes(Number(b.billPaper))) throw new HttpError(400, 'Paper width is 58 or 80 mm');
+    v.bill_paper = Number(b.billPaper);
+  }
   if (b.taxPercent !== undefined) {
     const t = Number(b.taxPercent);
     if (!Number.isFinite(t) || t < 0 || t > 40) throw new HttpError(400, 'Tax must be between 0 and 40%');
@@ -614,15 +634,31 @@ api.put('/admin/settings', requireRole(ROLES.manager), wrap(async (req) => {
   return { ok: true };
 }));
 
-// print a test slip with the printer details typed in Settings (saved or not)
+// print a test slip on the kitchen or bill printer, with the details typed in Settings (saved or not)
 api.post('/admin/printer/test', requireRole(ROLES.manager), wrap(async (req) => {
   const st = await getSettings();
-  const host = String(req.body?.host ?? st.printer_host ?? '').trim();
-  const port = Number(req.body?.port || st.printer_port || 9100);
-  const cols = paperCols(req.body?.paper ?? st.printer_paper);
-  await sendToPrinter(host, port, testSlip(st.restaurant_name, cols));
-  return { ok: true };
+  const b = req.body || {};
+  const bill = b.target === 'bill';
+  const cols = paperCols(b.paper ?? (bill ? st.bill_paper : st.printer_paper));
+  const dest = bill ? String(b.printer ?? st.bill_printer ?? '').trim().slice(0, 120) : kitchenDest(st, b.host ?? st.printer_host, b.port ?? st.printer_port);
+  const id = await queueJob({ target: bill ? 'bill' : 'kitchen', dest, label: `Test slip (${bill ? 'bill' : 'kitchen'} printer)`,
+    bytes: testSlip(st.restaurant_name, cols), by: req.user.id });
+  return waitForJob(id);
 }));
+
+// the print agent: status for Settings, and downloading it (a new key each time: an older copy stops working)
+api.get('/admin/print-agent', requireRole(ROLES.manager), wrap(async () => {
+  const jobs = await db.many(`SELECT id, target, label, status, error, created_at FROM print_jobs ORDER BY id DESC LIMIT 8`);
+  return { ...(await agentStatus()), jobs };
+}));
+api.post('/admin/print-agent/download', requireRole(ROLES.manager), wrap(async (req) => {
+  const local = /localhost|127\.0\.0\.1/.test(config.publicUrl);
+  const server = local ? `${req.get('x-forwarded-proto') || req.protocol}://${req.get('host')}` : config.publicUrl;
+  return { filename: 'EuphoriaPrintAgent.ps1', script: await newAgentScript(server) };
+}));
+// the agent's own calls (its key, not a staff login)
+api.post('/print-agent/poll', requireAgent, wrap((req) => agentPoll(req)));
+api.post('/print-agent/jobs/:id/result', requireAgent, wrap((req) => agentResult(req.params.id, req.body)));
 
 // ---- offers ----
 const offersChanged = () => emit('menu.changed', {}, ['admin', 'customers']);
@@ -794,5 +830,6 @@ api.delete('/admin/menu/:id', requireRole(ROLES.manager), wrap(async (req) => {
 api.use((err, req, res, _next) => {
   const status = err.status || 500;
   if (status === 500) console.error(err);
-  res.status(status).json({ error: status === 500 ? 'Something went wrong' : err.message });
+  res.status(status).json({ error: status === 500 ? 'Something went wrong' : err.message,
+    ...(status < 500 && err instanceof HttpError && err.code ? { code: err.code } : {}) });
 });

@@ -170,6 +170,7 @@ database/schema.sql   MySQL schema, status transition trigger, 17 tables
 - **Ratings**: after the table closes, the thank-you screen asks for 1–5 stars and a comment. Low ratings alert the manager.
 - **Languages**: the guest screens are in English, Hindi, Telugu and Tamil (picker in the header). Dish names stay as typed in the menu.
 - **Reports**: Admin → Reports shows sales by day and hour, payments, best and slowest dishes, staff performance and guest comments, with a CSV download for Excel.
+- **Bills and kitchen slips, one click**: install the print agent once on the restaurant PC (Admin → Settings → Printers → Download print agent, then right-click it → Run with PowerShell). It runs in the background, starts with Windows and fetches print jobs from the site: **Print** sends the bill to the thermal printer wired to that PC, **Kitchen slip** sends the slip to the kitchen (KOT) printer at its IP address on the same network. Without the agent both buttons open the print window instead. Script: `server/print-agent/EuphoriaPrintAgent.ps1`.
 - **Kitchen tickets**: Print on each kitchen card, or turn on Auto-print to print when a waiter confirms. To print without the print dialog, open the kitchen screen in Chrome started with `--kiosk-printing` and set the ticket printer as default.
 
 ## Not built yet

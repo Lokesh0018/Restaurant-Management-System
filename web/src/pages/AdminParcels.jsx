@@ -7,7 +7,8 @@ import { Icon, PageHead, Empty, ymd } from './AdminCharts.jsx';
 import { AddItemsDialog } from './AdminTableOrder.jsx';
 import { BillDialog } from './AdminBills.jsx';
 import { BillDiscountDialog } from './AdminBillDiscount.jsx';
-import { printUnservedSlip } from '../receiptPdf.js';
+import { unservedSlip } from '../receiptPdf.js';
+import { printKitchen } from '../printing.js'; // straight to the kitchen printer through the print agent
 import './admin-bills.css';
 import './admin-parcels.css';
 
@@ -72,7 +73,7 @@ function ParcelForm({ initial, onClose, onSave, title, saveLabel }) {
   );
 }
 
-function ParcelDetail({ p, cur, now, run, setAsk, onAdd, onBill, onEdit, token }) {
+function ParcelDetail({ p, cur, now, run, setAsk, onAdd, onBill, onEdit, token, push }) {
   const [disc, setDisc] = useState(false);
   const m = (n) => money(n, cur);
   const live = p.orders.filter((o) => !DEAD.includes(o.status));
@@ -135,8 +136,8 @@ function ParcelDetail({ p, cur, now, run, setAsk, onAdd, onBill, onEdit, token }
       )}
 
       {open.length > 0 && (
-        <button type="button" className="btn btn-sm btn-ghost adm-outline adm-parcel-kslip" title="Parcel number and the dishes not handed over yet, no prices: choose the kitchen printer in the print window"
-          onClick={() => printUnservedSlip({ parcelNo: p.parcel_no, customer: [p.customer_name, p.customer_phone].filter(Boolean).join(' · '), orders: p.orders })}>
+        <button type="button" className="btn btn-sm btn-ghost adm-outline adm-parcel-kslip" title="Parcel number and the dishes not handed over yet, no prices: prints on the kitchen printer"
+          onClick={() => printKitchen(unservedSlip({ parcelNo: p.parcel_no, customer: [p.customer_name, p.customer_phone].filter(Boolean).join(' · '), orders: p.orders }), { token, push })}>
           <Icon name="chef" size={16} />Kitchen slip · not handed over ({open.reduce((n, o) => n + o.items.reduce((a, i) => a + Number(i.qty), 0), 0)})
         </button>
       )}
@@ -278,7 +279,7 @@ export function ParcelsTab({ token, cur, push, setAsk, refreshKey }) {
         </section>
         {current && (
           <ParcelDetail p={current} cur={cur} now={now} run={run} setAsk={setAsk}
-            onAdd={() => setAdding(current)} onBill={() => setBillFor(current.id)} onEdit={() => setForm('edit')} token={token} />
+            onAdd={() => setAdding(current)} onBill={() => setBillFor(current.id)} onEdit={() => setForm('edit')} token={token} push={push} />
         )}
       </div>
 

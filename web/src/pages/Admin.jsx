@@ -16,7 +16,8 @@ import './admin-frame.css'; // reference frame: grey canvas, bare rail, white st
 import './admin-tables.css';
 import { ManageTablesButton } from './AdminTablesManage.jsx'; // add, edit and remove tables
 import { AddItemsDialog } from './AdminTableOrder.jsx'; // manager adds dishes to a table, straight to the kitchen
-import { downloadReceiptPdf, printReceiptHere, printKitchenSlip, printUnservedSlip, unservedOrders } from '../receiptPdf.js'; // the bill as a PDF / printed slip
+import { downloadReceiptPdf, kitchenSlipFromReceipt, unservedSlip, unservedOrders } from '../receiptPdf.js'; // the bill as a PDF / slips
+import { printBill, printKitchen } from '../printing.js'; // straight to the bill / kitchen printer through the print agent
 import { WaiterDialog, askRemoveWaiter, waiterCode } from './AdminWaitersManage.jsx'; // add, edit and remove waiters
 import { WaiterPerformance } from './AdminWaiterPerformance.jsx'; // per-waiter time worked, orders served, ratings
 import './admin-menu.css'; // Menu tab: quick filters, grouped dish list
@@ -166,7 +167,7 @@ export default function Admin({ auth, logout }) {
             ? <OverviewTab data={data} token={auth.token} push={push} cur={cur} now={now} onTab={setTab} onOpenTable={openTable} userName={auth?.user?.name} />
             : <><PageHead title="Service overview" sub="Real-time restaurant performance at a glance." />{loading}</>)}
           {tab === 'floor' && (data
-            ? <FloorTab data={data} now={now} cur={cur} selected={selected} setSelected={setSelected} call={call} setAsk={setAsk} token={auth.token} />
+            ? <FloorTab data={data} now={now} cur={cur} selected={selected} setSelected={setSelected} call={call} setAsk={setAsk} token={auth.token} push={push} />
             : <><PageHead title="Tables" sub="Manage tables, check status and take quick actions for a smooth service." />{loading}</>)}
           {tab === 'waiters' && (data
             ? <WaitersTab data={data} call={call} now={now} setAsk={setAsk} token={auth.token} cur={cur} />
@@ -336,7 +337,7 @@ function AlertsBell({ alerts, unread, onOpen, onOpenTable }) {
 }
 
 // ---------------------------------------------------------------- floor
-function FloorTab({ data, now, cur, selected, setSelected, call, setAsk, token }) {
+function FloorTab({ data, now, cur, selected, setSelected, call, setAsk, token, push }) {
   const [status, setStatus] = useState('all');
   const [waiter, setWaiter] = useState('all');
   const [paying, setPaying] = useState(null);
@@ -409,7 +410,7 @@ function FloorTab({ data, now, cur, selected, setSelected, call, setAsk, token }
         </section>
         <aside className="adm-card adm-detail" aria-live="polite">
           {!sel ? <Empty icon="tables" text="Select a table to see its orders, waiter and bill." />
-            : <TableDetail key={sel.table_no} t={sel} data={data} now={now} cur={cur} call={call} setAsk={setAsk} token={token} onPay={() => setPaying(sel)} />}
+            : <TableDetail key={sel.table_no} t={sel} data={data} now={now} cur={cur} call={call} setAsk={setAsk} token={token} push={push} onPay={() => setPaying(sel)} />}
         </aside>
       </div>
       {paying?.session && <PayDialog t={paying} cur={cur} onClose={() => setPaying(null)}
@@ -418,7 +419,7 @@ function FloorTab({ data, now, cur, selected, setSelected, call, setAsk, token }
   );
 }
 
-function TableDetail({ t, data, now, cur, call, setAsk, token, onPay }) {
+function TableDetail({ t, data, now, cur, call, setAsk, token, push, onPay }) {
   const s = t.session;
   const [adding, setAdding] = useState(false);
   const [disc, setDisc] = useState(null); // 'new' | 'edit': the Generate-bill / discount dialog
@@ -483,8 +484,8 @@ function TableDetail({ t, data, now, cur, call, setAsk, token, onPay }) {
             {addBtn && <div className="adm-add-row">{addBtn}{s.status === 'BILL_REQUESTED' && <span className="muted small">Adding items drops the unpaid bill; update it after serving.</span>}</div>}
             {waitingQty > 0 && (
               <div className="adm-unserved-row">
-                <button type="button" className="btn btn-sm btn-ghost adm-outline" title="Table number and the dishes not served yet, no prices: choose the kitchen printer in the print window"
-                  onClick={() => printUnservedSlip({ tableNo: t.table_no, orders: s.orders, waiterName: s.waiter_name })}>
+                <button type="button" className="btn btn-sm btn-ghost adm-outline" title="Table number and the dishes not served yet, no prices: prints on the kitchen printer"
+                  onClick={() => printKitchen(unservedSlip({ tableNo: t.table_no, orders: s.orders, waiterName: s.waiter_name }), { token, push })}>
                   <Icon name="chef" size={16} />Kitchen slip · not served ({waitingQty})
                 </button>
               </div>
@@ -583,13 +584,12 @@ function TableDetail({ t, data, now, cur, call, setAsk, token, onPay }) {
                   const r = await call(`/sessions/${s.id}/receipt`, null, null, 'GET');
                   if (r) downloadReceiptPdf(r);
                 }}><Icon name="download" size={16} />PDF</button>
-                <button type="button" className="btn btn-sm btn-ghost adm-outline" title="Print on a printer installed on this device" onClick={async () => {
+                <button type="button" className="btn btn-sm btn-ghost adm-outline" title="Prints on the bill printer" onClick={() => (
+                  printBill(s.id, () => call(`/sessions/${s.id}/receipt`, null, null, 'GET'), { token, push, cur })
+                )}><Icon name="printer" size={16} />Print</button>
+                <button type="button" className="btn btn-sm btn-ghost adm-outline" title="Table and dishes only, no prices: prints on the kitchen printer" onClick={async () => {
                   const r = await call(`/sessions/${s.id}/receipt`, null, null, 'GET');
-                  if (r) printReceiptHere(r, cur);
-                }}><Icon name="printer" size={16} />Print here</button>
-                <button type="button" className="btn btn-sm btn-ghost adm-outline" title="Table and dishes only, no prices: choose the kitchen printer in the print window" onClick={async () => {
-                  const r = await call(`/sessions/${s.id}/receipt`, null, null, 'GET');
-                  if (r) printKitchenSlip(r);
+                  if (r) printKitchen(kitchenSlipFromReceipt(r), { token, push });
                 }}><Icon name="chef" size={16} />Kitchen slip</button>
               </div>
             </div>

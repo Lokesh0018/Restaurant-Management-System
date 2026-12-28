@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { api, money } from '../lib.js';
 import { Icon, PageHead, Empty, ymd, daysAgo } from './AdminCharts.jsx';
-import { downloadReceiptPdf, printReceiptHere, printKitchenSlip } from '../receiptPdf.js';
+import { downloadReceiptPdf, kitchenSlipFromReceipt } from '../receiptPdf.js';
+import { printBill, printKitchen } from '../printing.js'; // straight to the bill / kitchen printer through the print agent
 import { BillDiscountDialog } from './AdminBillDiscount.jsx';
 import payQrUrl from '../assets/pay-qr.png';
 import billLogoUrl from '../assets/bill-logo.webp';
@@ -130,8 +131,8 @@ export function BillDialog({ sessionId, token, cur, printer, onClose, onChanged,
           <div className="adm-billdlg-actions">
             <div className="adm-billdlg-row">
               <button type="button" className="btn btn-ghost adm-outline" onClick={() => downloadReceiptPdf(r)}><Icon name="download" size={17} />PDF</button>
-              <button type="button" className="btn btn-ghost adm-outline" onClick={() => printReceiptHere(r, cur)} title="Print on a printer installed on this device"><Icon name="printer" size={17} />Print</button>
-              <button type="button" className="btn btn-ghost adm-outline" onClick={() => printKitchenSlip(r)} title="Table and dishes only, no prices: choose the kitchen printer in the print window"><Icon name="chef" size={17} />Kitchen slip</button>
+              <button type="button" className="btn btn-ghost adm-outline" onClick={() => printBill(sessionId, r, { token, push, cur })} title="Prints on the bill printer"><Icon name="printer" size={17} />Print</button>
+              <button type="button" className="btn btn-ghost adm-outline" onClick={() => printKitchen(kitchenSlipFromReceipt(r), { token, push })} title="Table and dishes only, no prices: prints on the kitchen printer"><Icon name="chef" size={17} />Kitchen slip</button>
               {r.status === 'ISSUED' && open && (
                 <button type="button" className="btn btn-ghost adm-outline" disabled={busy === 'upd'} title="Recalculate after more food was served"
                   onClick={() => act('upd', `/sessions/${sessionId}/bill`, null, 'Bill updated')}><Icon name="refresh" size={17} />Update</button>
