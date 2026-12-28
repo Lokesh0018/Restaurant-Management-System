@@ -14,7 +14,7 @@ param([switch]$Here)
 
 $Server = '__SERVER__'
 $Key = '__KEY__'
-$Version = '1.1'
+$Version = '1.2'
 
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -181,6 +181,57 @@ public static class EuphoriaDriverPrint {
     };
     try { pd.Print(); } finally { if (bmp != null) bmp.Dispose(); }
   }
+
+  // Print a picture of the bill (from Edge) through the printer's driver: blank space below it trimmed, as wide as the
+  // receipt paper (never wider than 72 mm / 48 mm printable), split over pages if the printer's page is shorter.
+  public static void PrintImage(string printer, string docName, string pngPath, int paperMm, string outFile) {
+    System.Drawing.Bitmap full;
+    using (System.Drawing.Image loaded = System.Drawing.Image.FromFile(pngPath)) full = new System.Drawing.Bitmap(loaded);
+    int bottom = LastInkRow(full);
+    System.Drawing.Bitmap bmp = full.Clone(new System.Drawing.Rectangle(0, 0, full.Width, Math.Min(full.Height, bottom + 24)), full.PixelFormat);
+    full.Dispose();
+    System.Drawing.Printing.PrintDocument pd = new System.Drawing.Printing.PrintDocument();
+    pd.DocumentName = docName;
+    if (!String.IsNullOrEmpty(printer)) pd.PrinterSettings.PrinterName = printer;
+    if (!String.IsNullOrEmpty(outFile)) { pd.PrinterSettings.PrintToFile = true; pd.PrinterSettings.PrintFileName = outFile; }
+    if (!pd.PrinterSettings.IsValid) throw new Exception("Cannot find the printer '" + printer + "' on this PC");
+    pd.PrintController = new System.Drawing.Printing.StandardPrintController();
+    pd.DefaultPageSettings.Margins = new System.Drawing.Printing.Margins(0, 0, 0, 0);
+    int done = 0;
+    pd.PrintPage += delegate(object sender, System.Drawing.Printing.PrintPageEventArgs e) {
+      System.Drawing.RectangleF area = e.PageSettings.PrintableArea;
+      bool turned = e.PageSettings.Landscape;
+      float pageW = (turned ? area.Height : area.Width) - 2;
+      float pageH = turned ? area.Width : area.Height;
+      float w = Math.Min(pageW, paperMm <= 58 ? 189f : 283f);
+      float scale = w / bmp.Width; // hundredths of an inch per picture pixel
+      int rows = Math.Max(1, (int)(pageH / scale));
+      int take = Math.Min(rows, bmp.Height - done);
+      e.Graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+      e.Graphics.DrawImage(bmp, new System.Drawing.RectangleF((pageW - w) / 2, 0, w, take * scale),
+        new System.Drawing.RectangleF(0, done, bmp.Width, take), System.Drawing.GraphicsUnit.Pixel);
+      done += take;
+      e.HasMorePages = done < bmp.Height;
+    };
+    try { pd.Print(); } finally { bmp.Dispose(); }
+  }
+
+  // The last row of the picture with anything darker than near-white on it.
+  static int LastInkRow(System.Drawing.Bitmap b) {
+    System.Drawing.Imaging.BitmapData d = b.LockBits(new System.Drawing.Rectangle(0, 0, b.Width, b.Height),
+      System.Drawing.Imaging.ImageLockMode.ReadOnly, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+    try {
+      int[] px = new int[d.Stride / 4 * d.Height];
+      Marshal.Copy(d.Scan0, px, 0, px.Length);
+      int per = d.Stride / 4;
+      for (int y = b.Height - 1; y >= 0; y--)
+        for (int x = 0; x < b.Width; x++) {
+          int c = px[y * per + x];
+          if (((c >> 16) & 255) < 200 || ((c >> 8) & 255) < 200 || (c & 255) < 200) return y;
+        }
+      return b.Height - 1;
+    } finally { b.UnlockBits(d); }
+  }
 }
 '@ -ReferencedAssemblies System.Drawing
 
@@ -197,8 +248,7 @@ function Get-PrinterDetails {
 }
 
 # A bill laid out as receipt rows (format 'layout'): print it through the Windows driver.
-function Send-Layout([string]$printer, [string]$label, [byte[]]$data) {
-  $layout = [Text.Encoding]::UTF8.GetString($data) | ConvertFrom-Json
+function Send-Layout([string]$printer, [string]$label, $layout) {
   $rows = @($layout.rows)
   $kinds = [string[]]($rows | ForEach-Object { [string]$_.kind })
   $texts = [string[]]($rows | ForEach-Object { if ($_.kind -eq 'total') { [string]$_.l } else { [string]$_.s } })
@@ -207,6 +257,35 @@ function Send-Layout([string]$printer, [string]$label, [byte[]]$data) {
   $img = $null; $imgW = 0; $imgH = 0
   if ($layout.image) { $img = [Convert]::FromBase64String($layout.image.data); $imgW = [int]$layout.image.width; $imgH = [int]$layout.image.height }
   [EuphoriaDriverPrint]::Print($printer, $label, [int]$layout.cols, $kinds, $texts, $rights, $flags, $imgW, $imgH, $img)
+}
+
+# Microsoft Edge (on every Windows 10/11 PC) turns the bill page into a picture, exactly as the browser prints it.
+function Find-Edge {
+  foreach ($p in @("${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe", "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe", "$env:LOCALAPPDATA\Microsoft\Edge\Application\msedge.exe")) {
+    if ($p -and (Test-Path $p)) { return $p }
+  }
+  $null
+}
+
+# A bill as the browser's bill page (format 'html'): picture from Edge, printed through the driver.
+function Send-Html([string]$printer, [string]$label, [string]$html, [int]$paperMm) {
+  $edge = Find-Edge
+  if (-not $edge) { throw 'Microsoft Edge was not found on this PC' }
+  $work = Join-Path $env:TEMP 'EuphoriaPrintAgent'
+  New-Item -ItemType Directory -Force -Path $work | Out-Null
+  $page = Join-Path $work 'bill.html'
+  $shot = Join-Path $work 'bill.png'
+  [IO.File]::WriteAllText($page, $html, (New-Object Text.UTF8Encoding($false)))
+  Remove-Item $shot -ErrorAction SilentlyContinue
+  # 80 mm is 303 CSS pixels; 2.5x gives about 240 dots per inch, sharper than a thermal printer prints
+  $edgeArgs = @('--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run', '--no-default-browser-check',
+    "--user-data-dir=`"$(Join-Path $work 'edge')`"", '--force-device-scale-factor=2.5', '--window-size=303,5000',
+    '--virtual-time-budget=3000', "--screenshot=`"$shot`"", ('"file:///' + ($page -replace '\\', '/') + '"'))
+  $proc = Start-Process -FilePath $edge -ArgumentList $edgeArgs -WindowStyle Hidden -PassThru
+  if (-not $proc.WaitForExit(40000)) { try { $proc.Kill() } catch { }; throw 'Edge took too long to draw the bill' }
+  for ($i = 0; $i -lt 20 -and -not (Test-Path $shot); $i++) { Start-Sleep -Milliseconds 250 }
+  if (-not (Test-Path $shot)) { throw 'Edge did not draw the bill' }
+  [EuphoriaDriverPrint]::PrintImage($printer, $label, $shot, $paperMm, $null)
 }
 function Get-DefaultPrinter {
   try { (Get-CimInstance Win32_Printer -Filter 'Default=TRUE' | Select-Object -First 1).Name } catch { $null }
@@ -262,7 +341,17 @@ while ($true) {
         } else {
           $name = if ($job.dest) { $job.dest } else { $defaultPrinter }
           if (-not $name) { throw 'This PC has no default printer. Pick the bill printer in Admin > Settings > Printers.' }
-          if ($job.format -eq 'layout') { Send-Layout $name $job.label $bytes }
+          if ($job.format -eq 'html') {
+            $doc = [Text.Encoding]::UTF8.GetString($bytes) | ConvertFrom-Json
+            $paper = if ([int]$doc.layout.cols -le 32) { 58 } else { 80 }
+            try { Send-Html $name $job.label ([string]$doc.html) $paper }
+            catch {
+              # the bill page could not be drawn: print the plain receipt instead, so the bill still comes out
+              Write-Log "bill page not drawn ($($_.Exception.Message)); printing the plain receipt"
+              Send-Layout $name $job.label $doc.layout
+            }
+          }
+          elseif ($job.format -eq 'layout') { Send-Layout $name $job.label ([Text.Encoding]::UTF8.GetString($bytes) | ConvertFrom-Json) }
           else { [EuphoriaRawPrint]::Send($name, $job.label, $bytes) }
         }
         Write-Log "printed #$($job.id) $($job.label)"

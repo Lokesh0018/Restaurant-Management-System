@@ -255,14 +255,14 @@ async function queueBill(sessionId, by) {
   const st = await getSettings();
   const cols = paperCols(st.bill_paper);
   const r = await billReceipt(sessionId);
-  const job = await billJob(receiptRows(r, cols), cols, st);
+  const job = await billJob(receiptRows(r, cols), cols, st, r);
   const id = await queueJob({ target: 'bill', dest: st.bill_printer || '', label: `Bill #${r.billNo}`, ...job, by });
   return { id, billNo: r.billNo };
 }
 // the Print button: the bill goes straight to the bill printer (409 PRINT_OFFLINE: the page opens the print window)
 api.post('/sessions/:id/print-bill', requireRole(ROLES.waiter), wrap(async (req) => {
   const { id, billNo } = await queueBill(req.params.id, req.user.id);
-  return { billNo, ...(await waitForJob(id)) };
+  return { billNo, ...(await waitForJob(id, 15000)) }; // drawing the bill page takes a few seconds on the PC
 }));
 // the Kitchen slip buttons: the slip goes straight to the kitchen (KOT) printer
 api.post('/print/kitchen', requireRole(ROLES.waiter), wrap(async (req) => {
@@ -650,7 +650,7 @@ api.post('/admin/printer/test', requireRole(ROLES.manager), wrap(async (req) => 
   let job = { bytes: testSlip(st.restaurant_name, cols) };
   if (bill) job = await billJob(testRows(st.restaurant_name, cols), cols, { ...st, bill_mode: b.mode ?? st.bill_mode });
   const id = await queueJob({ target: bill ? 'bill' : 'kitchen', dest, label, ...job, by: req.user.id });
-  return waitForJob(id);
+  return waitForJob(id, bill ? 15000 : 9000);
 }));
 
 // the print agent: status for Settings, and downloading it (a new key each time: an older copy stops working)

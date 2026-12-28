@@ -11,6 +11,7 @@ import { ROOT } from '../config.js';
 import { HttpError, getSettings } from './common.js';
 import { emit } from '../realtime.js';
 import { ascii, escpos, paperCols, isLanAddress, payQrBitmap } from './receipt.js';
+import { billHtml } from '../../../web/src/billHtml.js'; // the same bill page the browser prints
 
 const ONLINE_MS = 45000; // the agent asks at least every ~25 s
 const JOB_TTL_S = 120; // a slip the agent did not pick up within 2 minutes is dropped, never printed late
@@ -246,20 +247,50 @@ export async function kitchenSlipBytes(slip) {
 }
 
 // ---------------------------------------------------------------- bills for the wired printer
+// The logo and pay QR, inlined into the bill page so the agent needs nothing else to draw it.
+let images = null;
+function billImages() {
+  if (!images) {
+    const file = (name) => fs.readFileSync(path.join(ROOT, 'web', 'src', 'assets', name)).toString('base64');
+    images = { logoSrc: `data:image/webp;base64,${file('bill-logo.webp')}`, qrSrc: `data:image/png;base64,${file('pay-qr.png')}` };
+  }
+  return images;
+}
+const agentAtLeast = (v, want) => {
+  const [a, b] = String(v || '0').split('.').map(Number);
+  const [x, y] = want.split('.').map(Number);
+  return a > x || (a === x && (b || 0) >= y);
+};
+
 /**
- * A bill job for the wired printer, in the way Settings asks: 'raw' sends ESC/POS bytes (thermal printers only),
- * 'driver' sends the receipt rows for the agent to draw through the printer's Windows driver (any printer).
- * Agents older than 1.1 cannot draw, so they always get ESC/POS.
+ * A bill job for the wired printer, in the way Settings asks:
+ * - 'raw': ESC/POS bytes (thermal printers that take them);
+ * - 'driver': the same bill page the browser prints (format 'html', agent 1.2+ turns it into a picture with Edge and
+ *   prints it through the printer's Windows driver), with the receipt rows as a fallback if that fails;
+ *   agent 1.1 gets just the rows to draw (format 'layout'), agent 1.0 ESC/POS.
+ * `r` is the receipt data (none for a test slip: then a sample bill is printed).
  */
-export async function billJob(rows, cols, st) {
+export async function billJob(rows, cols, st, r = null) {
   const agent = await agentStatus();
-  const canDraw = agent.version && agent.version !== '1.0';
-  if (st.bill_mode === 'raw' || !canDraw) return { format: 'escpos', bytes: escpos(rows, cols) };
-  const qr = rows.some((r) => r.kind === 'image') ? payQrBitmap(cols) : null;
+  if (st.bill_mode === 'raw' || !agentAtLeast(agent.version, '1.1')) return { format: 'escpos', bytes: escpos(rows, cols) };
+  const qr = rows.some((x) => x.kind === 'image') ? payQrBitmap(cols) : null;
   const layout = {
     cols,
-    rows: rows.map((r) => (r.kind === 'image' ? { kind: 'image' } : r)),
+    rows: rows.map((x) => (x.kind === 'image' ? { kind: 'image' } : x)),
     image: qr ? { width: qr.width, height: qr.height, data: qr.data.toString('base64') } : null,
   };
-  return { format: 'layout', bytes: Buffer.from(JSON.stringify(layout), 'utf8') };
+  if (!agentAtLeast(agent.version, '1.2')) return { format: 'layout', bytes: Buffer.from(JSON.stringify(layout), 'utf8') };
+  const html = billHtml(r || sampleBill(st), { cur: st.currency || '₹', ...billImages() });
+  return { format: 'html', bytes: Buffer.from(JSON.stringify({ html, layout }), 'utf8') };
+}
+
+/** A made-up bill for the test slip, with the restaurant's real details. */
+function sampleBill(st) {
+  return {
+    restaurant: { name: st.restaurant_name, tagline: st.tagline, address: st.address, phone: st.phone, gstin: st.gstin, fssai: st.fssai },
+    billNo: 0, place: 'Test print', issuedAt: new Date().toLocaleString('en-IN', { timeZone: st.timezone || 'Asia/Kolkata' }),
+    lines: [{ name: 'Sample dish', qty: 2, rate: 100, amount: 200 }, { name: 'Another dish', qty: 1, rate: 150, amount: 150 }],
+    subtotal: 350, offerDiscount: 0, extraDiscount: 0, taxPercent: Number(st.tax_percent) || 5, taxable: null,
+    tax: Math.round(350 * (Number(st.tax_percent) || 5)) / 100, total: Math.round(350 * (1 + (Number(st.tax_percent) || 5) / 100)),
+  };
 }
