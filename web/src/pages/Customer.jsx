@@ -6,6 +6,7 @@ import { useLang, LANGS } from '../i18n.js';
 import ThankYou from '../ThankYou.jsx';
 import '../guest-theme.css'; // logo theme for the guest pages (after styles.css and bento.css)
 import '../guest-menu.css'; // menu tab polish: dish cards, section heads, offer coupon, search focus
+import '../guest-hero.css'; // the hero's cross-fade, slow zoom and timer dots (after the other guest styles)
 
 // The cart is kept on the phone (per table) so it survives leaving the page and scanning again.
 // It is cleared once the order is placed or the table closes, and forgotten after 3 hours.
@@ -573,24 +574,53 @@ const CAT_ICONS = [
 ];
 const catIcon = (name = '') => (CAT_ICONS.find(([re]) => re.test(name)) || [null, 'utensils'])[1];
 
-// The big "chef's pick" cards at the top of the menu: swipe sideways, or tap a dot.
+// The big "chef's pick" cards at the top of the menu. One dish at a time: the next one cross-fades in while its photo
+// slowly zooms out and its words rise in, every few seconds; the lit dot fills up as a timer. Swipe or tap a dot to
+// change it; touching, hovering or focusing the card pauses it. With reduced motion it only changes when asked.
+const HERO_MS = 5500;
 function Hero({ slides, cur, t, canOrder, qtyOf, addDish, roomFor }) {
-  const track = useRef(null);
   const [at, setAt] = useState(0);
-  const onScroll = () => {
-    const el = track.current;
-    if (el) setAt(Math.round(el.scrollLeft / Math.max(1, el.clientWidth)));
+  const [paused, setPaused] = useState(false);
+  const [cycle, setCycle] = useState(0); // restarts the dot timer when the dish is changed by hand
+  const start = useRef(null);
+  const still = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const count = slides.length;
+  const go = useCallback((n) => { setAt(((n % count) + count) % count); setCycle((c) => c + 1); }, [count]);
+
+  useEffect(() => { if (at >= count) setAt(0); }, [at, count]);
+  useEffect(() => {
+    if (count < 2 || paused || still) return undefined;
+    const timer = setTimeout(() => setAt((n) => (n + 1) % count), HERO_MS);
+    return () => clearTimeout(timer);
+  }, [at, count, paused, still, cycle]);
+  useEffect(() => { // no turning while the guest is on another tab
+    const vis = () => setPaused(document.hidden);
+    document.addEventListener('visibilitychange', vis);
+    return () => document.removeEventListener('visibilitychange', vis);
+  }, []);
+
+  const down = (e) => { start.current = { x: e.clientX, y: e.clientY }; };
+  const up = (e) => {
+    const s0 = start.current; start.current = null;
+    if (!s0) return;
+    const dx = e.clientX - s0.x;
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(e.clientY - s0.y)) go(at + (dx < 0 ? 1 : -1));
   };
-  const show = (n) => track.current?.scrollTo({ left: n * track.current.clientWidth, behavior: smooth() });
+
   return (
-    <section className="g-hero rise" aria-roledescription="carousel" aria-label={t('popular')}>
-      <div className="g-hero-track" ref={track} onScroll={onScroll}>
+    <section className={`g-hero rise${paused ? ' paused' : ''}`} aria-roledescription="carousel" aria-label={t('popular')}
+      onPointerEnter={(e) => e.pointerType === 'mouse' && setPaused(true)} onPointerLeave={() => setPaused(document.hidden)}
+      onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}>
+      <div className="g-hero-stage" onPointerDown={down} onPointerUp={up} onPointerCancel={() => { start.current = null; }}
+        onKeyDown={(e) => { if (e.key === 'ArrowRight') go(at + 1); if (e.key === 'ArrowLeft') go(at - 1); }}>
         {slides.map((i, n) => {
           const src = menuImageUrl(i);
           const qty = qtyOf(i.id);
+          const on = n === at;
           return (
-            <article key={i.id} className="g-hero-slide" aria-roledescription="slide" aria-label={`${n + 1} / ${slides.length}`}>
-              {src && <img className="g-hero-img" src={src} alt="" onLoad={(e) => e.currentTarget.classList.add('in')} />}
+            <article key={i.id} className={`g-hero-slide${on ? ' on' : ''}`} aria-roledescription="slide"
+              aria-label={`${n + 1} / ${count}`} aria-hidden={on ? undefined : 'true'} inert={on ? undefined : ''}>
+              {src && <img className="g-hero-img" src={src} alt="" loading={n === 0 ? 'eager' : 'lazy'} onLoad={(e) => e.currentTarget.classList.add('in')} />}
               <div className="g-hero-text">
                 <span className="g-hero-kicker">{i.ordered > 0 ? t('mostLoved') : t('chefsPick')}</span>
                 <h2>{i.name}</h2>
@@ -608,10 +638,11 @@ function Hero({ slides, cur, t, canOrder, qtyOf, addDish, roomFor }) {
           );
         })}
       </div>
-      {slides.length > 1 && (
+      {count > 1 && (
         <div className="g-hero-dots">
           {slides.map((i, n) => (
-            <button key={i.id} type="button" className={n === at ? 'on' : ''} aria-label={i.name} aria-current={n === at ? 'true' : undefined} onClick={() => show(n)} />
+            <button key={`${i.id}-${n === at ? cycle : 0}`} type="button" className={n === at ? 'on' : ''} style={{ '--hero-ms': `${HERO_MS}ms` }}
+              aria-label={i.name} aria-current={n === at ? 'true' : undefined} onClick={() => go(n)} />
           ))}
         </div>
       )}
