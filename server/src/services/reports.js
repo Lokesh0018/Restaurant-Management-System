@@ -97,5 +97,21 @@ export async function buildReport({ from, to }) {
      FROM feedback f LEFT JOIN staff s ON s.id = f.waiter_id
      WHERE ${inRange('f.created_at')} ORDER BY f.created_at DESC LIMIT 50`, p);
 
-  return { from, to, currency: st.currency, summary: { ...summary, ...orderStats }, payments, days, hours, dishes, waiters, kitchen, ratings, comments };
+  // what was spent in the same dates (expense dates are already the restaurant's local dates)
+  const expenseCats = await db.many(
+    `SELECT category, COUNT(*) AS entries, SUM(amount) AS amount FROM expenses WHERE spent_on BETWEEN $1 AND $2
+     GROUP BY category ORDER BY amount DESC`, p);
+  const expenseDays = await db.many(
+    `SELECT DATE_FORMAT(spent_on, '%Y-%m-%d') AS "day", SUM(amount) AS amount FROM expenses WHERE spent_on BETWEEN $1 AND $2
+     GROUP BY 1 ORDER BY 1`, p);
+  const spent = Math.round(expenseCats.reduce((n, c) => n + Number(c.amount), 0) * 100) / 100;
+  const expenses = {
+    total: spent,
+    entries: expenseCats.reduce((n, c) => n + Number(c.entries), 0),
+    categories: expenseCats.map((c) => ({ category: c.category, entries: Number(c.entries), amount: Number(c.amount) })),
+    days: expenseDays.map((d) => ({ day: d.day, amount: Number(d.amount) })),
+    profit: Math.round((Number(summary.revenue) - spent) * 100) / 100,
+  };
+
+  return { from, to, currency: st.currency, summary: { ...summary, ...orderStats }, payments, days, hours, dishes, waiters, kitchen, ratings, comments, expenses };
 }

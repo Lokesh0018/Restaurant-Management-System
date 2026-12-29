@@ -12,6 +12,8 @@ import { emit, kickStaff } from '../realtime.js';
 import { requireRole, ROLES, ALL_ROLES, setCutoff } from '../auth.js';
 import { HttpError } from '../services/common.js';
 import { logActivity } from '../audit.js';
+import { getSettings } from '../services/common.js';
+import { billEditPreview, changeBillDiscount, setBillPayment, unpayBill, deleteBill } from '../services/bill-admin.js';
 
 export const superApi = express.Router();
 superApi.use(requireRole(ROLES.super));
@@ -220,3 +222,27 @@ superApi.get('/backup', async (req, res, next) => {
     next(e);
   }
 });
+
+// ---------------------------------------------------------------- bills: change any bill after the fact
+const taxNow = async () => Number((await getSettings()).tax_percent);
+superApi.get('/bills/:sessionId/preview', wrap(async (req) => billEditPreview(req.params.sessionId, await taxNow())));
+superApi.patch('/bills/:sessionId', wrap(async (req) => {
+  const r = await changeBillDiscount(req.params.sessionId, req.body?.discount ?? null, await taxNow());
+  audit(req, 'bill_edit', `Changed the discount on bill #${r.billNo}: total ${r.before} → ${r.after}`);
+  return r;
+}));
+superApi.post('/bills/:sessionId/payment', wrap(async (req) => {
+  const r = await setBillPayment(req.params.sessionId, req.body || {}, req.user);
+  audit(req, 'bill_payment', `Set the payment of bill #${r.billNo} to ${r.method}`);
+  return r;
+}));
+superApi.post('/bills/:sessionId/unpay', wrap(async (req) => {
+  const r = await unpayBill(req.params.sessionId);
+  audit(req, 'bill_unpaid', `Marked bill #${r.billNo} as unpaid`);
+  return r;
+}));
+superApi.delete('/bills/:sessionId', wrap(async (req) => {
+  const r = await deleteBill(req.params.sessionId);
+  audit(req, 'bill_delete', `Deleted bill #${r.billNo} (${r.place}, ${r.total}, ${r.status === 'PAID' ? 'paid' : 'unpaid'})`);
+  return r;
+}));

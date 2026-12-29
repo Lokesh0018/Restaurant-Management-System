@@ -1,0 +1,168 @@
+/* Expenses page (reuses the Bills page filter bar, KPI tiles and table) */
+.admin .adm-exp-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
+.admin .adm-exp-top { font-size: 18px !important; line-height: 1.25; }
+.admin .adm-exp-table tbody tr { cursor: pointer; }
+.admin .adm-exp-table tfoot td { padding: 12px 16px; font-weight: 600; color: var(--ink-2); border-top: 1px solid #eef0f0; }
+.admin .adm-exp-cat {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 8px; font-size: 13px; font-weight: 600; white-space: nowrap;
+  color: var(--ink); background: color-mix(in srgb, var(--c) 14%, #fff); border-radius: 999px;
+}
+.admin .adm-exp-cat .ico { color: var(--c); }
+.admin .adm-exp-detail { display: grid; gap: 2px; min-width: 0; max-width: 340px; }
+.admin .adm-exp-detail small { overflow: hidden; text-overflow: ellipsis; }
+.admin .adm-exp-acts { white-space: nowrap; text-align: right; }
+
+.admin .adm-exp-bars { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.admin .adm-exp-bars button {
+  display: grid; gap: 6px; width: 100%; padding: 10px 12px; font: inherit; text-align: left; color: var(--ink);
+  background: transparent; border: 0; border-radius: 14px; cursor: pointer; transition: background-color .18s;
+}
+.admin .adm-exp-bars button:hover { background: #f4f5f4; }
+.admin .adm-exp-bars button[aria-pressed='true'] { background: #f1f2f1; box-shadow: inset 0 0 0 2px #141516; }
+.admin .adm-exp-bars button:focus-visible { outline: 2px solid #141516; outline-offset: 2px; }
+.admin .adm-exp-bar-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.admin .adm-exp-bar-name { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; min-width: 0; }
+.admin .adm-exp-bar-top b { font-variant-numeric: tabular-nums; }
+.admin .adm-exp-bar { display: block; height: 8px; background: #eef0ee; border-radius: 999px; overflow: hidden; }
+.admin .adm-exp-bar i { display: block; height: 100%; border-radius: inherit; }
+.admin .adm-exp-bars small { color: var(--ink-2); font-size: 12.5px; }
+
+/* add / edit dialog: sticky header and footer, scrolling body */
+.admin .adm-xd-bg { padding: 16px; }
+.admin .adm-xd {
+  display: grid; grid-template-rows: auto minmax(0, 1fr) auto; width: min(660px, 100%); max-height: calc(100dvh - 32px);
+  background: #fff; border-radius: 28px; box-shadow: 0 24px 60px rgb(20 21 22 / .22), 0 2px 6px rgb(20 21 22 / .08); overflow: hidden;
+  animation: adm-xd-in .2s ease-out;
+}
+@keyframes adm-xd-in { from { opacity: 0; transform: translateY(8px) scale(.985); } to { opacity: 1; transform: none; } }
+.admin .adm-xd-head { display: flex; align-items: flex-start; gap: 14px; padding: 22px 24px 16px; border-bottom: 1px solid #eef0ee; }
+.admin .adm-xd-badge { flex: none; display: grid; place-items: center; width: 44px; height: 44px; color: #141516; background: #fde24a; border-radius: 14px; }
+.admin .adm-xd-head h2 { margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -.01em; }
+.admin .adm-xd-head p { margin: 2px 0 0; font-size: 14px; color: var(--ink-2); }
+.admin .adm-xd-close { margin-left: auto; flex: none; width: 44px; height: 44px; }
+.admin .adm-xd-body { display: grid; gap: 18px; padding: 18px 24px 20px; overflow: auto; overscroll-behavior: contain; }
+
+.admin .adm-xd-label { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; padding: 0; font-size: 13px; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; color: var(--ink-2); }
+.admin .adm-xd-label em { font-style: normal; font-weight: 600; text-transform: none; letter-spacing: 0; color: #8b9089; }
+.admin .adm-xd-sec { display: grid; min-width: 0; margin: 0; padding: 0; border: 0; }
+.admin .adm-xd-err { display: inline-flex; align-items: center; gap: 5px; margin: 6px 0 0; font-size: 13px; font-weight: 600; color: #a3261c; text-transform: none; letter-spacing: 0; }
+.admin .adm-xd-err.inline { margin: 0; }
+
+/* amount hero, tinted with the chosen category's colour */
+.admin .adm-xd-hero {
+  display: grid; gap: 4px; padding: 16px 18px; border-radius: 22px;
+  background: color-mix(in srgb, var(--c) 9%, #f6f7f6); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 22%, transparent);
+  transition: background-color .2s, box-shadow .2s;
+}
+.admin .adm-xd-hero.bad { box-shadow: inset 0 0 0 2px #d9534a; }
+.admin .adm-xd-hero .adm-xd-label { margin-bottom: 0; }
+.admin .adm-xd-amount { display: flex; align-items: baseline; gap: 6px; }
+.admin .adm-xd-amount span { font-size: 30px; font-weight: 600; color: var(--ink-2); }
+.admin .adm-xd-amount input {
+  flex: 1; min-width: 0; padding: 0; font: inherit; font-size: 44px; font-weight: 800; letter-spacing: -.02em; line-height: 1.15;
+  color: var(--ink); background: none; border: 0; outline: 0; font-variant-numeric: tabular-nums;
+}
+.admin .adm-xd-amount input::placeholder { color: #c3c7c1; }
+.admin .adm-xd-amount:focus-within { box-shadow: 0 2px 0 #141516; }
+.admin .adm-xd-date { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
+.admin .adm-xd-chips { display: flex; gap: 6px; }
+.admin .adm-xd-chips button {
+  min-height: 36px; padding: 0 14px; font: inherit; font-size: 14px; font-weight: 600; color: var(--ink);
+  background: #fff; border: 1px solid #e2e5e1; border-radius: 999px; cursor: pointer; transition: background-color .18s, border-color .18s, color .18s;
+}
+.admin .adm-xd-chips button:hover { border-color: #141516; }
+.admin .adm-xd-chips button[aria-pressed='true'] { color: #fff; background: #141516; border-color: #141516; }
+.admin .adm-xd-datefield {
+  display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; color: var(--ink-2);
+  background: #fff; border: 1px solid #e2e5e1; border-radius: 999px;
+}
+.admin .adm-xd-datefield input { font: inherit; font-size: 14px; font-weight: 600; color: var(--ink); background: none; border: 0; outline: 0; }
+.admin .adm-xd-datefield:focus-within { border-color: #141516; }
+
+/* category tiles */
+.admin .adm-xd-cats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.admin .adm-xd-cats[aria-invalid='true'] button { border-color: #e7a19b; }
+.admin .adm-xd-cats button {
+  position: relative; display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 8px 12px 8px 8px; font: inherit; text-align: left;
+  color: var(--ink); background: #fff; border: 1px solid #e4e6e3; border-radius: 16px; cursor: pointer;
+  transition: border-color .18s, background-color .18s, box-shadow .18s;
+}
+.admin .adm-xd-cats button:hover { border-color: color-mix(in srgb, var(--c) 55%, #e4e6e3); background: color-mix(in srgb, var(--c) 5%, #fff); }
+.admin .adm-xd-cats button.on { border-color: var(--c); background: color-mix(in srgb, var(--c) 10%, #fff); box-shadow: inset 0 0 0 1px var(--c); }
+.admin .adm-xd-cat-ico {
+  flex: none; display: grid; place-items: center; width: 38px; height: 38px; color: var(--c);
+  background: color-mix(in srgb, var(--c) 14%, #fff); border-radius: 12px;
+}
+.admin .adm-xd-cats button.on .adm-xd-cat-ico { color: #fff; background: var(--c); }
+.admin .adm-xd-cat-name { font-size: 13.5px; font-weight: 600; line-height: 1.25; }
+.admin .adm-xd-cat-tick {
+  position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 18px; height: 18px; color: #fff;
+  background: var(--c); border-radius: 50%; opacity: 0; transform: scale(.6); transition: opacity .18s, transform .18s;
+}
+.admin .adm-xd-cats button.on .adm-xd-cat-tick { opacity: 1; transform: none; }
+
+/* payment method */
+.admin .adm-xd-methods { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 4px; background: #f1f2f1; border-radius: 16px; }
+.admin .adm-xd-methods button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; font: inherit; font-weight: 600;
+  color: var(--ink-2); background: transparent; border: 0; border-radius: 12px; cursor: pointer; transition: background-color .18s, color .18s;
+}
+.admin .adm-xd-methods button:hover { color: var(--ink); }
+.admin .adm-xd-methods button.on { color: var(--ink); background: #fff; box-shadow: 0 1px 3px rgb(20 21 22 / .14); }
+
+/* text fields */
+.admin .adm-xd-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.admin .adm-xd-input {
+  display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 14px; color: #8b9089;
+  background: #fff; border: 1px solid #e2e5e1; border-radius: 14px; transition: border-color .18s, box-shadow .18s;
+}
+.admin .adm-xd-input input { flex: 1; min-width: 0; height: 100%; font: inherit; font-weight: 500; color: var(--ink); background: none; border: 0; outline: 0; }
+.admin .adm-xd-input:focus-within, .admin .adm-xd-note:focus { border-color: #141516; box-shadow: 0 0 0 3px rgb(20 21 22 / .08); outline: 0; }
+.admin .adm-xd-note {
+  width: 100%; padding: 12px 14px; font: inherit; font-weight: 500; color: var(--ink); background: #fff;
+  border: 1px solid #e2e5e1; border-radius: 14px; resize: vertical; transition: border-color .18s, box-shadow .18s;
+}
+.admin .adm-xd-count { justify-self: end; margin-top: 4px; font-size: 12px; color: #8b9089; }
+
+/* sticky footer with a live summary */
+.admin .adm-xd-foot {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 24px;
+  background: #fafbfa; border-top: 1px solid #eef0ee;
+}
+.admin .adm-xd-sum { display: flex; align-items: center; gap: 10px; min-width: 0; margin: 0; }
+.admin .adm-xd-sum-ico { flex: none; display: grid; place-items: center; width: 34px; height: 34px; color: #fff; background: var(--c); border-radius: 11px; }
+.admin .adm-xd-sum > span:last-child { display: grid; min-width: 0; }
+.admin .adm-xd-sum b { font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.admin .adm-xd-sum small { overflow: hidden; font-size: 12.5px; color: var(--ink-2); white-space: nowrap; text-overflow: ellipsis; }
+.admin .adm-xd-btns { display: flex; flex: none; gap: 8px; }
+.admin .adm-xd-btns .btn { min-height: 46px; }
+.admin .adm-xd-btns .btn-primary { display: inline-flex; align-items: center; gap: 7px; padding: 0 20px; }
+
+.admin .adm-xd button:focus-visible, .admin .adm-xd-datefield:focus-within { outline: 2px solid #141516; outline-offset: 2px; }
+
+/* Reports: expenses & profit */
+.admin .adm-pl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0 0 18px; }
+.admin .adm-pl > div { display: grid; gap: 4px; padding: 14px 16px; background: #f6f7f6; border-radius: 16px; }
+.admin .adm-pl dt { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.admin .adm-pl dd { margin: 0; font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.admin .adm-pl dd small { display: block; font-size: 12.5px; font-weight: 500; color: var(--ink-2); }
+.admin .adm-pl .good dd { color: #1d6b3f; }
+.admin .adm-pl .bad dd { color: #a3261c; }
+
+@media (max-width: 1100px) { .admin .adm-exp-grid { grid-template-columns: 1fr; } }
+@media (max-width: 640px) {
+  .admin .adm-pl, .admin .adm-xd-two { grid-template-columns: 1fr; }
+  .admin .adm-xd-bg { padding: 0; align-items: end; }
+  .admin .adm-xd { width: 100%; max-height: 94dvh; border-radius: 26px 26px 0 0; }
+  .admin .adm-xd-head, .admin .adm-xd-body, .admin .adm-xd-foot { padding-left: 16px; padding-right: 16px; }
+  .admin .adm-xd-cats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .admin .adm-xd-methods { grid-template-columns: repeat(2, 1fr); }
+  .admin .adm-xd-amount input { font-size: 38px; }
+  .admin .adm-xd-foot { flex-direction: column; align-items: stretch; }
+  .admin .adm-xd-btns .btn { flex: 1; justify-content: center; }
+  .admin .adm-exp-table td:nth-child(3), .admin .adm-exp-table td:nth-child(4) { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .admin .adm-exp-bars button, .admin .adm-xd *, .admin .adm-xd-hero { transition: none !important; }
+  .admin .adm-xd { animation: none; }
+}

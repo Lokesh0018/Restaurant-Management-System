@@ -8,9 +8,11 @@ import { Switch } from '../components.jsx';
 import './admin-settings.css';
 import './admin-offers.css';
 import { SalesTrends } from './AdminSales.jsx'; // daily / weekly / monthly / yearly sales
+import { catInfo } from './AdminExpenses.jsx'; // expense categories: label, icon, colour
 import {
   Icon, PageHead, Panel, StatTile, AreaChart, ColumnChart, PairColumns, PaymentBreakdown, TableView, CellBar, Empty, Delta, Legend,
   change, fillDays, fillHours, ymd, addDays, daysBetween, shortDay, longDay, fullDate, hourLabel, tickMoney, plural, pctText, initials,
+  Donut, PartList, compactMoney,
 } from './AdminCharts.jsx';
 
 // ---------------------------------------------------------------- settings
@@ -586,6 +588,37 @@ export function OptionsEditor({ value, onChange, cur }) {
 }
 
 // ---------------------------------------------------------------- reports
+/** Sales against what was spent in the same dates (Admin → Expenses), and where the money went. */
+function ExpensesPanel({ r, prev, m, cur, vs, rangeText }) {
+  const ex = r.expenses;
+  if (!ex) return null;
+  const sales = Number(r.summary.revenue);
+  const margin = sales ? ex.profit / sales : null;
+  const pex = prev?.expenses;
+  const parts = ex.categories.map((c) => ({ key: c.category, label: catInfo(c.category)[0], value: c.amount, color: catInfo(c.category)[2], sub: plural(c.entries, 'entry', 'entries') }));
+  return (
+    <Panel title="Expenses & profit" sub={`Sales from paid bills against money spent, ${rangeText}. Add expenses under Expenses.`}>
+      <dl className="adm-pl">
+        <div><dt><Icon name="wallet" size={17} />Sales</dt><dd>{m(sales)}<small>{plural(r.summary.bills, 'paid bill')}</small></dd></div>
+        <div><dt><Icon name="receipt" size={17} />Expenses</dt><dd>{m(ex.total)}
+          <small>{pex ? <Delta value={change(ex.total, pex.total)} goodWhenUp={false} vs={vs} /> : plural(ex.entries, 'entry', 'entries')}</small></dd></div>
+        <div className={ex.profit >= 0 ? 'good' : 'bad'}><dt><Icon name={ex.profit >= 0 ? 'trendUp' : 'trendDown'} size={17} />{ex.profit >= 0 ? 'Money left' : 'Loss'}</dt>
+          <dd>{m(Math.abs(ex.profit))}<small>{margin == null ? 'no sales in this period' : ex.profit >= 0 ? `${Math.round(margin * 100)}% of sales` : 'Spent more than sales'}</small></dd></div>
+      </dl>
+      {!parts.length ? <Empty icon="wallet" text="No expenses added for these dates." /> : (
+        <>
+          <div className="viz-split">
+            <Donut parts={parts} label="Money spent by category" fmt={m} center={{ value: compactMoney(cur)(ex.total), caption: 'Spent' }} />
+            <PartList parts={parts} fmt={m} shares />
+          </div>
+          <TableView caption="Expenses by category" cols={[{ label: 'Category' }, { label: 'Entries', num: true }, { label: 'Amount', num: true }]}
+            rows={ex.categories.map((c) => [catInfo(c.category)[0], c.entries, m(c.amount)])} />
+        </>
+      )}
+    </Panel>
+  );
+}
+
 function rangeFor(kind) {
   const end = new Date();
   const start = new Date();
@@ -680,6 +713,8 @@ export function ReportsTab({ token, push, cur, tableCount }) {
           </div>
 
           <SalesTrends token={token} cur={cur} push={push} />
+
+          <ExpensesPanel r={r} prev={prev} m={m} cur={cur} vs={vs} rangeText={rangeText} />
 
           <div className="adm-rep-grid a">
             <Panel title="Revenue by day" sub={`Daily sales revenue, ${rangeText}.`}
@@ -824,6 +859,11 @@ export function downloadExcel(r) {
   r.days.forEach((d) => add(d.day, d.bills, d.revenue));
   add(); add('Payments'); add('Method', 'Bills', 'Amount');
   r.payments.forEach((p) => add(p.method, p.bills, p.amount));
+  if (r.expenses) {
+    add(); add('Expenses'); add('Total spent', r.expenses.total); add('Sales', r.summary.revenue); add('Money left (sales minus expenses)', r.expenses.profit);
+    add('Category', 'Entries', 'Amount');
+    r.expenses.categories.forEach((c) => add(catInfo(c.category)[0], c.entries, c.amount));
+  }
   add(); add('Orders by hour'); add('Hour', 'Orders', 'Sales');
   r.hours.forEach((h) => add(`${String(h.hour).padStart(2, '0')}:00`, h.orders, h.sales));
   add(); add('Dishes'); add('Dish', 'Category', 'Sold', 'Sales', 'Average cook time (min)');

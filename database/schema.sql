@@ -343,3 +343,20 @@ FOR EACH ROW
 INSERT INTO restaurant_tables(table_no, seats) VALUES
   (1, 4), (2, 4), (3, 4), (4, 4), (5, 4), (6, 4), (7, 4), (8, 4), (9, 4),
   (10, 4), (11, 4), (12, 4), (13, 4), (14, 4), (15, 4), (16, 4), (17, 4);
+
+-- what the restaurant spends (Admin → Expenses); Reports subtract it from sales
+CREATE TABLE expenses (
+  id          int AUTO_INCREMENT PRIMARY KEY,
+  spent_on    date NOT NULL,
+  category    varchar(30) NOT NULL,            -- ingredients / salaries / rent / utilities / gas / maintenance / packaging / marketing / other
+  amount      decimal(12,2) NOT NULL,
+  method      varchar(10) NOT NULL DEFAULT 'cash', -- cash / upi / card / bank
+  paid_by     varchar(100),                    -- who paid it (owner, manager…)
+  paid_to     varchar(100),
+  note        varchar(300),
+  created_by  int NULL,
+  updated_by  int NULL,
+  created_at  datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  updated_at  datetime(6) NULL ON UPDATE CURRENT_TIMESTAMP(6),
+  INDEX (spent_on), INDEX (category)
+);

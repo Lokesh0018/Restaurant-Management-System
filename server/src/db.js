@@ -230,6 +230,16 @@ export async function initDb() {
     id bigint AUTO_INCREMENT PRIMARY KEY, at datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6), staff_id int NULL,
     email varchar(190), action varchar(40) NOT NULL, detail varchar(300), method varchar(8), path varchar(200), status smallint,
     ip varchar(64), INDEX (at), INDEX (staff_id), INDEX (action))`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS expenses (
+    id int AUTO_INCREMENT PRIMARY KEY, spent_on date NOT NULL, category varchar(30) NOT NULL, amount decimal(12,2) NOT NULL,
+    method varchar(10) NOT NULL DEFAULT 'cash', paid_to varchar(100), note varchar(300),
+    created_by int NULL, updated_by int NULL,
+    created_at datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6), updated_at datetime(6) NULL ON UPDATE CURRENT_TIMESTAMP(6),
+    INDEX (spent_on), INDEX (category))`);
+  // who paid it (the owner, a manager…), as typed; added after the table first shipped
+  const { rows: hasPaidBy } = await db.query(
+    "SELECT COUNT(*) AS n FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'expenses' AND column_name = 'paid_by'");
+  if (!hasPaidBy[0].n) await pool.query('ALTER TABLE expenses ADD COLUMN paid_by varchar(100) NULL AFTER method');
   console.log(`[db] connected (mysql ${url.hostname}:${base.port}/${database})`);
 }
 

@@ -176,7 +176,7 @@ function ParcelDetail({ p, cur, now, run, setAsk, onAdd, onBill, onEdit, token, 
   );
 }
 
-export function ParcelsTab({ token, cur, push, setAsk, refreshKey }) {
+export function ParcelsTab({ token, cur, push, setAsk, refreshKey, role }) {
   const [view, setView] = useState('open'); // open | done
   const [day, setDay] = useState(() => ymd(new Date()));
   const [res, setRes] = useState(null);
@@ -301,7 +301,7 @@ export function ParcelsTab({ token, cur, push, setAsk, refreshKey }) {
           onClose={() => setAdding(null)}
           onSend={(body) => run(`/admin/parcels/${adding.id}/orders`, body, `Parcel #${adding.parcel_no}: sent to the kitchen`).then((r) => !!r)} />
       )}
-      {billFor && <BillDialog sessionId={billFor} token={token} cur={cur} printer={res?.printer} push={push} setAsk={setAsk}
+      {billFor && <BillDialog sessionId={billFor} token={token} cur={cur} printer={res?.printer} push={push} setAsk={setAsk} role={role}
         onClose={() => setBillFor(null)} onChanged={load} />}
     </div>
   );

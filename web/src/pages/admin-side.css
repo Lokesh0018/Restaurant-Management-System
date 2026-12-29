@@ -92,3 +92,29 @@
 @media (prefers-reduced-motion: reduce) {
   .admin .adm-side, .admin .adm-main, .admin .adm-brand-btn .adm-emblem { transition: none; }
 }
+
+/* Long menus (Expenses, Super admin…): the list scrolls inside the sidebar instead of running under the account
+   card, and the labels no longer keep the tooltip's z-index, so the account menu always sits on top. */
+@media (min-width: 768px) {
+  .admin.adm .adm-user { flex: none; }
+  .admin.adm .adm-user-menu { z-index: 60; }
+  .admin.adm.side-open .adm-side { overflow: hidden; }
+  .admin.adm.side-open .adm-nav {
+    flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain;
+    align-content: start; margin: 0 -4px; padding: 0 4px 8px; scrollbar-width: thin;
+  }
+  .admin.adm.side-open .adm-nav button { flex: none; }
+  .admin.adm.side-open .adm-nav button > span { z-index: auto; }
+  .admin.adm.side-open .adm-user { padding-top: 10px; border-top: 1px solid #eceeee; }
+
+  /* icon rail on shorter screens: smaller steps so every icon fits above the avatar */
+  .admin.adm:not(.side-open) .adm-nav { flex: none; }
+}
+@media (min-width: 768px) and (max-height: 860px) {
+  .admin.adm:not(.side-open) .adm-brand { padding-bottom: 12px; }
+  .admin.adm:not(.side-open) .adm-nav { gap: 3px; }
+  .admin.adm:not(.side-open) .adm-nav button { width: 40px; height: 40px; }
+  .admin.adm.side-open .adm-brand { padding-bottom: 14px; }
+  .admin.adm.side-open .adm-nav { gap: 2px; }
+  .admin.adm.side-open .adm-nav button { height: 40px; }
+}

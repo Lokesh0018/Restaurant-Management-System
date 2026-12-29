@@ -83,12 +83,15 @@ export function ThanksNote() {
 }
 
 /** One bill in a pop-up with everything that can be done to it. onChanged refreshes the list behind it. */
-export function BillDialog({ sessionId, token, cur, printer, onClose, onChanged, push, setAsk }) {
+export function BillDialog({ sessionId, token, cur, printer, onClose, onChanged, push, setAsk, role }) {
+  const owner = role === 'SUPER_ADMIN'; // the super admin can change, un-pay or delete any bill, even a closed table's
   const [r, setR] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState('');
   const [paying, setPaying] = useState(false);
   const [disc, setDisc] = useState(false);
+  const [ownerDisc, setOwnerDisc] = useState(false);
+  const [ownerPay, setOwnerPay] = useState(false);
   const load = useCallback(() => api(`/sessions/${sessionId}/receipt`, { token }).then(setR).catch((e) => setError(e.message)), [sessionId, token]);
   useEffect(() => { load(); }, [load]);
   useEffect(() => {
@@ -104,6 +107,22 @@ export function BillDialog({ sessionId, token, cur, printer, onClose, onChanged,
       push(okText, 'ok');
       await load();
       onChanged?.();
+      return true;
+    } catch (e) {
+      push(e.message, 'error', 9000);
+      return false;
+    } finally {
+      setBusy('');
+    }
+  }
+  // super admin actions (routes/super.js): any HTTP method, same toasts and refresh as act()
+  async function ownerAct(key, method, path, body, okText) {
+    setBusy(key);
+    try {
+      await api(`/super/bills/${sessionId}${path}`, { method, token, body });
+      push(okText, 'ok');
+      onChanged?.();
+      if (method !== 'DELETE') await load();
       return true;
     } catch (e) {
       push(e.message, 'error', 9000);
@@ -161,7 +180,47 @@ export function BillDialog({ sessionId, token, cur, printer, onClose, onChanged,
                 onConfirm: () => act('close', `/sessions/${sessionId}/close`, null, r.isParcel ? `${r.place} closed` : `Table ${r.tableNo} is free again`),
               })}><Icon name="check" size={18} />{r.isParcel ? 'Close parcel' : 'Close table'}</button>
             )}
-            {!open && <p className="muted small adm-billdlg-note"><Icon name="info" size={15} />{r.isParcel ? 'Parcel closed' : 'Table closed'}: this bill can be viewed and printed only.</p>}
+            {owner && (
+              <div className="adm-billdlg-owner" role="group" aria-label="Super admin">
+                <p className="adm-billdlg-owner-head"><Icon name="crown" size={15} />Super admin</p>
+                {!ownerPay ? (
+                  <div className="adm-billdlg-row">
+                    <button type="button" className="btn btn-ghost adm-outline" onClick={() => setOwnerDisc(true)}><Icon name="tag" size={17} />Change discount</button>
+                    <button type="button" className="btn btn-ghost adm-outline" onClick={() => setOwnerPay(true)}>
+                      <Icon name="wallet" size={17} />{r.status === 'PAID' ? 'Change payment' : 'Record payment'}
+                    </button>
+                    {r.status === 'PAID' && (
+                      <button type="button" className="btn btn-ghost adm-outline" disabled={busy === 'unpay'} onClick={() => setAsk({
+                        icon: 'wallet',
+                        title: `Mark bill #${r.billNo} as unpaid?`,
+                        text: open ? 'The payment is cleared and the table waits for payment again.' : 'The payment is cleared. It leaves the sales figures until a payment is recorded again.',
+                        keepLabel: 'No, keep it paid',
+                        confirmLabel: 'Yes, mark unpaid',
+                        onConfirm: () => ownerAct('unpay', 'POST', '/unpay', null, `Bill #${r.billNo} is unpaid again`),
+                      })}><Icon name="refresh" size={17} />Mark unpaid</button>
+                    )}
+                    <button type="button" className="btn btn-ghost adm-outline danger" disabled={busy === 'del'} onClick={() => setAsk({
+                      icon: 'trash',
+                      title: `Delete bill #${r.billNo}?`,
+                      text: `${r.place}, ${money(r.total, cur)}${r.status === 'PAID' ? ', paid' : ''}. ${open ? 'The table goes back to ordering and a new bill can be made.' : 'It leaves the bills list, sales and reports.'} This can't be undone.`,
+                      keepLabel: 'No, keep it',
+                      confirmLabel: 'Yes, delete bill',
+                      onConfirm: async () => { if (await ownerAct('del', 'DELETE', '', null, `Bill #${r.billNo} deleted`)) onClose(); },
+                    })}><Icon name="trash" size={17} />Delete bill</button>
+                  </div>
+                ) : (
+                  <PaymentForm total={r.total} cur={cur} busy={busy === 'opay'} submitLabel={r.status === 'PAID' ? 'Save payment' : 'Confirm payment'}
+                    initialMethod={r.paymentMethod && r.paymentMethod !== 'split' ? r.paymentMethod : 'cash'} onCancel={() => setOwnerPay(false)}
+                    onSubmit={async (body) => { if (await ownerAct('opay', 'POST', '/payment', body, `Payment of bill #${r.billNo} saved`)) setOwnerPay(false); }} />
+                )}
+                {ownerDisc && (
+                  <BillDiscountDialog sessionId={sessionId} token={token} cur={cur} editing previewPath={`/super/bills/${sessionId}/preview`}
+                    onClose={() => setOwnerDisc(false)}
+                    onSubmit={(body) => ownerAct('odisc', 'PATCH', '', body, `Bill #${r.billNo} updated`)} />
+                )}
+              </div>
+            )}
+            {!open && <p className="muted small adm-billdlg-note"><Icon name="info" size={15} />{r.isParcel ? 'Parcel closed' : 'Table closed'}: {owner ? 'only the super admin can change this bill.' : 'this bill can be viewed and printed only.'}</p>}
           </div>
         )}
       </div>
@@ -179,7 +238,7 @@ const rangeFor = (k) => {
   return { from: today, to: today };
 };
 
-export function BillsTab({ token, cur, push, setAsk, refreshKey }) {
+export function BillsTab({ token, cur, push, setAsk, refreshKey, role }) {
   // opens on the last 7 days, so yesterday's bills are in view the morning after
   const [range, setRange] = useState('7d');
   const [dates, setDates] = useState(rangeFor('7d'));
@@ -277,7 +336,7 @@ export function BillsTab({ token, cur, push, setAsk, refreshKey }) {
               </table>
             )}
       </section>
-      {open && <BillDialog sessionId={open} token={token} cur={cur} printer={res?.printer} push={push} setAsk={setAsk}
+      {open && <BillDialog sessionId={open} token={token} cur={cur} printer={res?.printer} push={push} setAsk={setAsk} role={role}
         onClose={() => setOpen(null)} onChanged={load} />}
     </div>
   );

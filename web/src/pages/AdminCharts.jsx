@@ -8,6 +8,7 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   TrendingUp, TrendingDown, Table2, TriangleAlert, Download, ExternalLink, Link2, Copy, ArrowLeftRight, UserRound, Bell, House, Rows3,
+  Zap, Fuel, Wrench, Megaphone, Ellipsis, Landmark,
 } from 'lucide-react';
 import { Icon as BaseIcon } from '../icons.jsx';
 
@@ -15,6 +16,7 @@ import { Icon as BaseIcon } from '../icons.jsx';
 const EXTRA = {
   trendUp: TrendingUp, trendDown: TrendingDown, table: Table2, warn: TriangleAlert, download: Download,
   external: ExternalLink, link: Link2, copy: Copy, swap: ArrowLeftRight, waiter: UserRound, bellOutline: Bell, home: House, rows: Rows3,
+  zap: Zap, fuel: Fuel, wrench: Wrench, megaphone: Megaphone, more: Ellipsis, bank: Landmark,
 };
 export function Icon({ name, size = 22, className = '', title, strokeWidth = 1.8 }) {
   const C = EXTRA[name];

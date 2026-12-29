@@ -6,6 +6,7 @@ import { db, txAs } from '../db.js';
 import { emit } from '../realtime.js';
 import { requireRole, requireTable, signStaff, tableUrl, ROLES, setCutoff } from '../auth.js';
 import { superApi } from './super.js';
+import { expensesApi } from './expenses.js';
 import { logActivity } from '../audit.js';
 import {
   HttpError, getSettings, ordersWhere, orderById, sessionsWhere, sessionById, openSessionForTable, ACTIVE_STATUSES, tzOffsetMinutes, isLocalToday, paymentSplit,
@@ -875,6 +876,8 @@ api.delete('/admin/menu/:id', requireRole(ROLES.manager), wrap(async (req) => {
 // ================= errors =================
 // ================= super admin (owner only) =================
 api.use('/super', superApi);
+// ================= expenses (admin, manager, super admin) =================
+api.use('/admin/expenses', expensesApi);
 
 api.use((err, req, res, _next) => {
   const status = err.status || 500;

@@ -62,6 +62,9 @@ const ROUTES = [
   ['PUT', '/admin/menu/:id/image', 'Changed the photo of dish #:id'],
   ['DELETE', '/admin/menu/:id/image', 'Removed the photo of dish #:id'],
   ['DELETE', '/admin/menu/:id', 'Removed dish #:id'],
+  ['POST', '/admin/expenses', 'Added an expense'],
+  ['PATCH', '/admin/expenses/:id', 'Edited expense #:id'],
+  ['DELETE', '/admin/expenses/:id', 'Removed expense #:id'],
 ].map(([method, pattern, text]) => {
   const names = [];
   const re = new RegExp('^' + pattern.replace(/:(\w+)/g, (_, n) => { names.push(n); return '([^/]+)'; }) + '/?$');

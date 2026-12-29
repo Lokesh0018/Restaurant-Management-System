@@ -12,7 +12,8 @@ const PCT = [5, 10, 15, 20, 25];
 const AMT = [50, 100, 200, 500];
 const r2 = (n) => Math.round(n * 100) / 100;
 
-export function BillDiscountDialog({ sessionId, token, cur, editing = false, onClose, onSubmit }) {
+/** previewPath: where the starting figures come from (the super admin edits any bill through /super/bills/…). */
+export function BillDiscountDialog({ sessionId, token, cur, editing = false, onClose, onSubmit, previewPath }) {
   const [p, setP] = useState(null);
   const [error, setError] = useState('');
   const [kind, setKind] = useState('none');
@@ -24,11 +25,11 @@ export function BillDiscountDialog({ sessionId, token, cur, editing = false, onC
   const sym = money(0, cur).replace(/[\d.,\s]/g, '') || '₹';
 
   useEffect(() => {
-    api(`/sessions/${sessionId}/bill-preview`, { token }).then((r) => {
+    api(previewPath || `/sessions/${sessionId}/bill-preview`, { token }).then((r) => {
       setP(r);
       if (r.extra) { setKind(r.extra.kind); setValue(String(+r.extra.value)); setNote(r.extra.note || ''); }
     }).catch((e) => setError(e.message));
-  }, [sessionId, token]);
+  }, [sessionId, token, previewPath]);
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') onClose(); };
     document.addEventListener('keydown', onKey);

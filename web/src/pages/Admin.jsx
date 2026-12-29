@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   api, useInfo, useSocket, useToasts, useNow, minutesSince, money, clock, menuImageUrl, shrinkImage, uploadMenuImage,
 } from '../lib.js';
@@ -6,6 +6,7 @@ import { Brand, Logo, TableIcon, Sprig } from '../icons.jsx';
 import { Toasts, StatusPill, ConfirmDialog, Switch } from '../components.jsx';
 import { SettingsTab, OffersTab, ReportsTab, OptionsEditor } from './AdminExtras.jsx';
 import { PaymentForm, payLabel } from './AdminPay.jsx';
+import { ExpensesTab } from './AdminExpenses.jsx'; // what the restaurant spends; Reports subtract it from sales
 import { BillsTab } from './AdminBills.jsx'; // every bill made: view, PDF, print, record payment
 import { BillDiscountDialog } from './AdminBillDiscount.jsx';
 import { ParcelsTab } from './AdminParcels.jsx'; // takeaway orders: add dishes, hand over, bill
@@ -24,17 +25,20 @@ import { WaiterPerformance } from './AdminWaiterPerformance.jsx'; // per-waiter 
 import './admin-menu.css'; // Menu tab: quick filters, grouped dish list
 import './admin-confirm.css'; // the Are you sure? pop-up
 import './admin-user.css'; // sidebar account button and its menu
+import './admin-nav.css'; // sidebar look: groups, active marker, hover and scroll polish
 import './admin-mobile.css'; // phone fixes: one-column Menu and QR, waiter cards
 import { SuperAdminTab } from './AdminSuper.jsx'; // owner only: every staff account, activity log, system and backup
 
 const TABS = [
   ['overview', 'Overview', 'home'], ['floor', 'Tables', 'grid'], ['waiters', 'Waiters', 'person'], ['menu', 'Menu', 'concierge'],
-  ['parcels', 'Parcels', 'bag'], ['offers', 'Offers', 'tag'], ['reports', 'Reports', 'chart'], ['bills', 'Bills', 'receipt'], ['settings', 'Settings', 'settings'], ['qr', 'QR codes', 'qr'],
+  ['parcels', 'Parcels', 'bag'], ['offers', 'Offers', 'tag'], ['reports', 'Reports', 'chart'], ['bills', 'Bills', 'receipt'], ['expenses', 'Expenses', 'wallet'], ['settings', 'Settings', 'settings'], ['qr', 'QR codes', 'qr'],
 ];
 // Only the SUPER_ADMIN account sees this section (the server checks the role too).
 const SUPER_TAB = ['super', 'Super admin', 'crown'];
 const tabsFor = (role) => (role === 'SUPER_ADMIN' ? [...TABS, SUPER_TAB] : TABS);
 const TAB_KEY = 'rms.admin.tab';
+// sidebar groups: a small heading when the sidebar is open, a thin divider on the icon rail
+const NAV_GROUPS = { overview: 'Service', offers: 'Business', settings: 'Setup' };
 const MAIN_TABS = 4; // on phones the bottom bar shows the first four; the rest open from the More sheet
 
 /** Closes an open <details> popover on a click outside it or on Escape. */
@@ -127,6 +131,15 @@ export default function Admin({ auth, logout }) {
 
   const cur = data?.currency || '₹';
   const openTable = (no) => { setSelected(no); setTab('floor'); };
+  // keep the current section in view when the (scrolling) sidebar opens or the section changes
+  useEffect(() => {
+    const nav = document.querySelector('.adm-nav');
+    const on = nav?.querySelector('button.on');
+    if (!on || nav.scrollHeight <= nav.clientHeight) return; // only the list itself scrolls, never the page
+    const top = on.offsetTop - nav.offsetTop;
+    if (top < nav.scrollTop) nav.scrollTop = top - 8;
+    else if (top + on.offsetHeight > nav.scrollTop + nav.clientHeight) nav.scrollTop = top + on.offsetHeight - nav.clientHeight + 8;
+  }, [sideOpen, tab]);
   const billWaiting = data ? data.tables.filter((t) => t.session?.status === 'BILL_REQUESTED').length : 0;
   const loading = <div className="adm-loading" aria-busy="true"><span className="skel skel-kpis" /><span className="skel skel-chart" /></div>;
 
@@ -146,10 +159,13 @@ export default function Admin({ auth, logout }) {
         </div>
         <nav className="adm-nav" aria-label="Admin sections">
           {tabs.map(([k, l, ic], i) => (
-            <button key={k} type="button" className={`${tab === k ? 'on' : ''}${i >= MAIN_TABS ? ' extra' : ''}`} aria-current={tab === k ? 'page' : undefined} onClick={() => { setTab(k); if (overlaySide()) setSideOpen(false); }}>
+            <Fragment key={k}>
+            {NAV_GROUPS[k] && <p className="adm-nav-group">{NAV_GROUPS[k]}</p>}
+            <button type="button" className={`${tab === k ? 'on' : ''}${i >= MAIN_TABS ? ' extra' : ''}`} aria-current={tab === k ? 'page' : undefined} onClick={() => { setTab(k); if (overlaySide()) setSideOpen(false); }}>
               <Icon name={ic} size={22} strokeWidth={1.6} /><span>{l}</span>
               {k === 'floor' && billWaiting > 0 && <em className="adm-nav-badge" title={`${plural(billWaiting, 'table')} waiting for the bill`}>{billWaiting}</em>}
             </button>
+            </Fragment>
           ))}
           <MoreTabs tabs={tabs} tab={tab} setTab={setTab} />
         </nav>
@@ -181,8 +197,9 @@ export default function Admin({ auth, logout }) {
           {tab === 'menu' && <MenuTab role={auth.user.role} token={auth.token} cur={cur} push={push} tick={menuTick} setAsk={setAsk} />}
           {tab === 'offers' && <OffersTab token={auth.token} push={push} cur={cur} setAsk={setAsk} />}
           {tab === 'reports' && <ReportsTab token={auth.token} push={push} cur={cur} tableCount={data?.tables.length || 0} />}
-          {tab === 'parcels' && <ParcelsTab token={auth.token} cur={cur} push={push} setAsk={setAsk} refreshKey={data} />}
-          {tab === 'bills' && <BillsTab token={auth.token} cur={cur} push={push} setAsk={setAsk} refreshKey={data} />}
+          {tab === 'parcels' && <ParcelsTab token={auth.token} cur={cur} push={push} setAsk={setAsk} refreshKey={data} role={auth.user.role} />}
+          {tab === 'bills' && <BillsTab token={auth.token} cur={cur} push={push} setAsk={setAsk} refreshKey={data} role={auth.user.role} />}
+          {tab === 'expenses' && <ExpensesTab token={auth.token} cur={cur} push={push} setAsk={setAsk} me={auth.user} />}
           {tab === 'settings' && <SettingsTab token={auth.token} push={push} role={auth.user.role} />}
           {tab === 'super' && auth.user.role === 'SUPER_ADMIN' && <SuperAdminTab token={auth.token} me={auth.user} push={push} setAsk={setAsk} logout={logout} />}
           {tab === 'qr' && <QrTab token={auth.token} tables={data?.tables || []} brandName={info.restaurantName} />}
