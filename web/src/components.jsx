@@ -51,7 +51,7 @@ export function SoundButton() {
   );
 }
 
-const ROLE_NAME = { ADMIN: 'Admin', MANAGER: 'Manager', CHEF: 'Chef', EXPO: 'Expo', WAITER: 'Waiter', CASHIER: 'Cashier' };
+const ROLE_NAME = { SUPER_ADMIN: 'Super admin', ADMIN: 'Admin', MANAGER: 'Manager', CHEF: 'Chef', EXPO: 'Expo', WAITER: 'Waiter', CASHIER: 'Cashier' };
 export const initials = (name) => String(name || '?').trim().split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
 
 /** Avatar button with the signed-in name; opens a small menu with Log out. Closes on outside click or Escape. */

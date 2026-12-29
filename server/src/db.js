@@ -209,6 +209,20 @@ export async function initDb() {
     await pool.query('UPDATE settings SET handover_reset_at = UTC_TIMESTAMP() WHERE id = 1');
     console.log('[db] handover: bills and orders cleared; sales start from zero; bill numbers restart at 1');
   }
+  // super admin: the SUPER_ADMIN role, remote sign-out and the activity log
+  const { rows: roleCol } = await db.query(
+    "SELECT column_type AS t FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'staff' AND column_name = 'role'");
+  if (!String(roleCol[0]?.t || '').includes('SUPER_ADMIN')) {
+    await pool.query("ALTER TABLE staff MODIFY role enum('SUPER_ADMIN','ADMIN','MANAGER','CHEF','EXPO','WAITER','CASHIER') NOT NULL");
+    console.log('[db] staff: SUPER_ADMIN role added');
+  }
+  const { rows: hasTokensAfter } = await db.query(
+    "SELECT COUNT(*) AS n FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'staff' AND column_name = 'tokens_after'");
+  if (!hasTokensAfter[0].n) await pool.query('ALTER TABLE staff ADD COLUMN tokens_after datetime NULL AFTER is_active');
+  await pool.query(`CREATE TABLE IF NOT EXISTS activity_log (
+    id bigint AUTO_INCREMENT PRIMARY KEY, at datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6), staff_id int NULL,
+    email varchar(190), action varchar(40) NOT NULL, detail varchar(300), method varchar(8), path varchar(200), status smallint,
+    ip varchar(64), INDEX (at), INDEX (staff_id), INDEX (action))`);
   console.log(`[db] connected (mysql ${url.hostname}:${base.port}/${database})`);
 }
 

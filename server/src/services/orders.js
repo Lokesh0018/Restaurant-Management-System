@@ -130,7 +130,7 @@ export async function placeOrder(tableNo, { items, note } = {}, by = null, opts 
 
 function checkPermission(user, to, order) {
   const r = user.role;
-  const boss = r === 'MANAGER' || r === 'ADMIN';
+  const boss = r === 'MANAGER' || r === 'ADMIN' || r === 'SUPER_ADMIN';
   if (WAITER_STEPS.includes(to)) {
     if (boss) return;
     if (r !== 'WAITER') throw new HttpError(403, 'Only the waiter can do this');

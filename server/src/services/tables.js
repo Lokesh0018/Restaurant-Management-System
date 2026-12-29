@@ -5,7 +5,7 @@ import { HttpError, getSettings, sessionById, openSessionForTable, broadcastTabl
 import { runningOffers, bestDiscount } from './offers.js';
 
 function assertOwner(session, user) {
-  if (user.role === 'MANAGER' || user.role === 'ADMIN') return;
+  if (user.role === 'MANAGER' || user.role === 'ADMIN' || user.role === 'SUPER_ADMIN') return;
   if (!session.waiter_id) throw new HttpError(403, `Accept Table ${session.table_no} first`);
   if (session.waiter_id !== user.id) throw new HttpError(403, `Table ${session.table_no} is served by ${session.waiter_name || 'another waiter'}`);
 }
@@ -97,7 +97,7 @@ export async function issueBill(sessionId, user, opts = {}) {
   assertBillable(s, user);
   let extra = storedExtra(s.bill);
   if (opts.discount !== undefined) {
-    if (user.role !== 'MANAGER' && user.role !== 'ADMIN') throw new HttpError(403, 'Only a manager can give a discount');
+    if (!['MANAGER', 'ADMIN', 'SUPER_ADMIN'].includes(user.role)) throw new HttpError(403, 'Only a manager can give a discount');
     extra = discountInput(opts.discount);
   }
   const c = await computeBill(s, extra);

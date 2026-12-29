@@ -4,7 +4,9 @@ import bcrypt from 'bcryptjs';
 import QRCode from 'qrcode';
 import { db, txAs } from '../db.js';
 import { emit } from '../realtime.js';
-import { requireRole, requireTable, signStaff, tableUrl, ROLES } from '../auth.js';
+import { requireRole, requireTable, signStaff, tableUrl, ROLES, setCutoff } from '../auth.js';
+import { superApi } from './super.js';
+import { logActivity } from '../audit.js';
 import {
   HttpError, getSettings, ordersWhere, orderById, sessionsWhere, sessionById, openSessionForTable, ACTIVE_STATUSES, tzOffsetMinutes, isLocalToday,
 } from '../services/common.js';import { placeOrder, changeStatus, tickItem, cancelByCustomer, editOrderItem } from '../services/orders.js';
@@ -158,6 +160,16 @@ function failed(key, max) {
   if (failures.size > 10000) failures.clear();
 }
 
+/** "Edge on Windows", "Euphoria app on Android"… from the browser's user agent, for the activity log. */
+function deviceName(ua = '') {
+  const app = /EuphoriaDesktop\//.test(ua) ? 'Euphoria Windows app' : /EuphoriaApp\//.test(ua) ? 'Euphoria app'
+    : /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome'
+      : /Safari\//.test(ua) ? 'Safari' : /curl\//.test(ua) ? 'curl' : 'a browser';
+  const os = /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iPhone/iPad' : /Windows/.test(ua) ? 'Windows'
+    : /Mac OS X/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : '';
+  return os ? `${app} on ${os}` : app;
+}
+
 api.post('/auth/login', wrap(async (req) => {
   const email = String(req.body?.email || '').trim().toLowerCase().slice(0, 190);
   const password = String(req.body?.password || '');
@@ -168,9 +180,11 @@ api.post('/auth/login', wrap(async (req) => {
   const s = await db.one('SELECT * FROM staff WHERE email = $1 AND is_active', [email]);
   if (!s || !bcrypt.compareSync(password, s.password_hash || '')) {
     for (const [key, max] of keys) failed(key, max);
+    logActivity({ staffId: s?.id ?? null, email, action: 'login_failed', detail: s ? 'Wrong password' : 'No active account with this email', ip: req.ip, method: 'POST', path: '/api/auth/login', status: 401 });
     throw new HttpError(401, 'Wrong email or password');
   }
   failures.delete(`email:${email}`);
+  logActivity({ staffId: s.id, email, action: 'login', detail: `Signed in on ${deviceName(req.headers['user-agent'])}`, ip: req.ip, method: 'POST', path: '/api/auth/login', status: 200 });
   return { token: signStaff(s), user: { id: s.id, name: s.name, role: s.role } };
 }));
 
@@ -563,6 +577,7 @@ api.delete('/admin/waiters/:id', requireRole(ROLES.manager), wrap(async (req) =>
   if (n) throw new HttpError(409, `${w.name} still serves ${n} open table${n > 1 ? 's' : ''}. Move ${n > 1 ? 'them' : 'it'} with Reassign waiter on the Tables tab first.`);
   await db.query('UPDATE shifts SET clock_out_at = now() WHERE staff_id = $1 AND clock_out_at IS NULL', [w.id]);
   await db.query('UPDATE staff SET is_active = false WHERE id = $1', [w.id]);
+  setCutoff(w.id, Infinity); // their signed-in phone stops working now
   staffChanged();
   return { id: w.id };
 }));
@@ -834,6 +849,9 @@ api.delete('/admin/menu/:id', requireRole(ROLES.manager), wrap(async (req) => {
 }));
 
 // ================= errors =================
+// ================= super admin (owner only) =================
+api.use('/super', superApi);
+
 api.use((err, req, res, _next) => {
   const status = err.status || 500;
   if (status === 500) console.error(err);

@@ -24,11 +24,15 @@ import './admin-menu.css'; // Menu tab: quick filters, grouped dish list
 import './admin-confirm.css'; // the Are you sure? pop-up
 import './admin-user.css'; // sidebar account button and its menu
 import './admin-mobile.css'; // phone fixes: one-column Menu and QR, waiter cards
+import { SuperAdminTab } from './AdminSuper.jsx'; // owner only: every staff account, activity log, system and backup
 
 const TABS = [
   ['overview', 'Overview', 'home'], ['floor', 'Tables', 'grid'], ['waiters', 'Waiters', 'person'], ['menu', 'Menu', 'concierge'],
   ['parcels', 'Parcels', 'bag'], ['offers', 'Offers', 'tag'], ['reports', 'Reports', 'chart'], ['bills', 'Bills', 'receipt'], ['settings', 'Settings', 'settings'], ['qr', 'QR codes', 'qr'],
 ];
+// Only the SUPER_ADMIN account sees this section (the server checks the role too).
+const SUPER_TAB = ['super', 'Super admin', 'crown'];
+const tabsFor = (role) => (role === 'SUPER_ADMIN' ? [...TABS, SUPER_TAB] : TABS);
 const TAB_KEY = 'rms.admin.tab';
 const MAIN_TABS = 4; // on phones the bottom bar shows the first four; the rest open from the More sheet
 
@@ -51,8 +55,9 @@ const overlaySide = () => typeof window !== 'undefined' && window.matchMedia('(m
 
 export default function Admin({ auth, logout }) {
   const info = useInfo();
+  const tabs = tabsFor(auth?.user?.role);
   const [tab, setTabState] = useState(() => {
-    try { const t = localStorage.getItem(TAB_KEY); return TABS.some(([k]) => k === t) ? t : 'overview'; } catch { return 'overview'; }
+    try { const t = localStorage.getItem(TAB_KEY); return tabs.some(([k]) => k === t) ? t : 'overview'; } catch { return 'overview'; }
   });
   const setTab = useCallback((k) => {
     setTabState(k);
@@ -139,20 +144,20 @@ export default function Admin({ auth, logout }) {
           </button>
         </div>
         <nav className="adm-nav" aria-label="Admin sections">
-          {TABS.map(([k, l, ic], i) => (
+          {tabs.map(([k, l, ic], i) => (
             <button key={k} type="button" className={`${tab === k ? 'on' : ''}${i >= MAIN_TABS ? ' extra' : ''}`} aria-current={tab === k ? 'page' : undefined} onClick={() => { setTab(k); if (overlaySide()) setSideOpen(false); }}>
               <Icon name={ic} size={22} strokeWidth={1.6} /><span>{l}</span>
               {k === 'floor' && billWaiting > 0 && <em className="adm-nav-badge" title={`${plural(billWaiting, 'table')} waiting for the bill`}>{billWaiting}</em>}
             </button>
           ))}
-          <MoreTabs tab={tab} setTab={setTab} />
+          <MoreTabs tabs={tabs} tab={tab} setTab={setTab} />
         </nav>
         <UserCard user={auth.user} onLogout={logout} onSettings={() => { setTab('settings'); if (overlaySide()) setSideOpen(false); }} />
       </aside>
 
       <div className="adm-main">
         <div className="adm-topbar">
-          <TopSearch tables={data?.tables || []} waiters={data?.waiters || []} onTab={setTab} onOpenTable={openTable} />
+          <TopSearch tabs={tabs} tables={data?.tables || []} waiters={data?.waiters || []} onTab={setTab} onOpenTable={openTable} />
           <div className="grow" />
           <span className={`adm-live ${connected ? 'on' : 'off'}`} title={connected ? 'Updates arrive as they happen' : 'Re-checking every 20 s until the live connection is back'}>
             {connected ? 'Live service' : 'Reconnecting…'}
@@ -178,6 +183,7 @@ export default function Admin({ auth, logout }) {
           {tab === 'parcels' && <ParcelsTab token={auth.token} cur={cur} push={push} setAsk={setAsk} refreshKey={data} />}
           {tab === 'bills' && <BillsTab token={auth.token} cur={cur} push={push} setAsk={setAsk} refreshKey={data} />}
           {tab === 'settings' && <SettingsTab token={auth.token} push={push} />}
+          {tab === 'super' && auth.user.role === 'SUPER_ADMIN' && <SuperAdminTab token={auth.token} me={auth.user} push={push} setAsk={setAsk} logout={logout} />}
           {tab === 'qr' && <QrTab token={auth.token} tables={data?.tables || []} brandName={info.restaurantName} />}
         </main>
       </div>
@@ -189,10 +195,10 @@ export default function Admin({ auth, logout }) {
 
 // ---------------------------------------------------------------- phone tab bar: More sheet
 /** Only shown on phones: the sections that don't fit in the bottom bar, in a sheet above it. */
-function MoreTabs({ tab, setTab }) {
+function MoreTabs({ tabs, tab, setTab }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
-  const extra = TABS.slice(MAIN_TABS);
+  const extra = tabs.slice(MAIN_TABS);
   const current = extra.find(([k]) => k === tab);
   useEffect(() => {
     if (!open) return undefined;
@@ -224,7 +230,7 @@ function MoreTabs({ tab, setTab }) {
 function UserCard({ user, onLogout, onSettings }) {
   const ref = useRef(null);
   useDismiss(ref);
-  const role = user.role === 'ADMIN' ? 'Admin' : user.role === 'MANAGER' ? 'Manager' : user.role;
+  const role = { SUPER_ADMIN: 'Super admin', ADMIN: 'Admin', MANAGER: 'Manager' }[user.role] || user.role;
   const close = () => { if (ref.current) ref.current.open = false; };
   return (
     <details className="adm-user" ref={ref}>
@@ -252,7 +258,7 @@ function UserCard({ user, onLogout, onSettings }) {
 }
 
 /** Top-bar search: jump to a section, a table (by number or its waiter) or the waiters page. */
-function TopSearch({ tables, waiters, onTab, onOpenTable }) {
+function TopSearch({ tabs, tables, waiters, onTab, onOpenTable }) {
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
@@ -262,7 +268,7 @@ function TopSearch({ tables, waiters, onTab, onOpenTable }) {
     if (!query) return [];
     const num = query.replace(/^(table|t)\s*/, '');
     const out = [];
-    for (const [k, l, ic] of TABS) if (l.toLowerCase().includes(query)) out.push({ id: `tab-${k}`, icon: ic, text: l, sub: 'Section', go: () => onTab(k) });
+    for (const [k, l, ic] of tabs) if (l.toLowerCase().includes(query)) out.push({ id: `tab-${k}`, icon: ic, text: l, sub: 'Section', go: () => onTab(k) });
     for (const t of tables) {
       const who = t.session?.waiter_name || '';
       if (String(t.table_no).startsWith(num) || (query.length > 1 && who.toLowerCase().includes(query))) {

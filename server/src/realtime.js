@@ -49,6 +49,7 @@ export async function initRealtime(httpServer) {
   io.on('connection', (socket) => {
     const { user, tableNo } = socket.data;
     if (user) {
+      socket.join(`staff:${user.id}`);
       if (ROLES.kitchen.includes(user.role)) socket.join('kitchen');
       if (user.role === 'WAITER') socket.join([`waiter:${user.id}`, 'waiters']);
       if (ROLES.manager.includes(user.role)) socket.join('admin');
@@ -56,6 +57,15 @@ export async function initRealtime(httpServer) {
       socket.join([`table:${tableNo}`, 'customers']);
     }
   });
+}
+
+/** Signed out by the super admin: tell their open screens, then drop the live connections. ids = staff ids. */
+export function kickStaff(ids) {
+  if (!io) return;
+  const rooms = ids.map((id) => `staff:${id}`);
+  if (!rooms.length) return;
+  io.to(rooms).emit('auth_error', {});
+  setTimeout(() => io.in(rooms).disconnectSockets(true), 500);
 }
 
 /** emit(event, payload, rooms[]) — rooms like 'kitchen', 'admin', 'table:7', 'waiter:3' */

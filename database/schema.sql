@@ -40,12 +40,28 @@ INSERT INTO settings () VALUES ();
 CREATE TABLE staff (
   id          int AUTO_INCREMENT PRIMARY KEY,
   name        varchar(100) NOT NULL,
-  role        enum('ADMIN','MANAGER','CHEF','EXPO','WAITER','CASHIER') NOT NULL,
+  role        enum('SUPER_ADMIN','ADMIN','MANAGER','CHEF','EXPO','WAITER','CASHIER') NOT NULL,
   email       varchar(190) UNIQUE,         -- login (stored lower-case)
   phone       varchar(40),
   password_hash varchar(100) NOT NULL,     -- bcrypt
   is_active   boolean NOT NULL DEFAULT true,
+  tokens_after datetime NULL,              -- sign-ins from before this time no longer work (super admin "sign out")
   created_at  datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)
+);
+
+-- activity log: every sign-in (good and wrong passwords) and every change by staff or guests (super admin reads it)
+CREATE TABLE activity_log (
+  id        bigint AUTO_INCREMENT PRIMARY KEY,
+  at        datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  staff_id  int NULL,
+  email     varchar(190),
+  action    varchar(40) NOT NULL,         -- login, login_failed, change, guest, staff.add, staff.edit, signout, backup
+  detail    varchar(300),                 -- what was done, in words
+  method    varchar(8),
+  path      varchar(200),
+  status    smallint,                     -- the answer's HTTP status (400+ = refused)
+  ip        varchar(64),
+  INDEX (at), INDEX (staff_id), INDEX (action)
 );
 
 CREATE TABLE shifts (

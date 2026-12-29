@@ -27,7 +27,7 @@ function App() {
 
 const workspaces = { admin: Admin, kds: Kitchen, waiter: Waiter };
 const byRole = new Map([
-  ['ADMIN', 'admin'], ['MANAGER', 'admin'], ['CHEF', 'kds'], ['EXPO', 'kds'], ['WAITER', 'waiter'],
+  ['SUPER_ADMIN', 'admin'], ['ADMIN', 'admin'], ['MANAGER', 'admin'], ['CHEF', 'kds'], ['EXPO', 'kds'], ['WAITER', 'waiter'],
 ]);
 
 function StaffApp() {

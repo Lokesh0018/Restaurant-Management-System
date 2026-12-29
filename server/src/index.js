@@ -4,10 +4,12 @@ import path from 'node:path';
 import express from 'express';
 import { config } from './config.js';
 import { initDb, db } from './db.js';
-import { seedIfEmpty } from './seed.js';
+import { seedIfEmpty, ensureSuperAdmin } from './seed.js';
+import { startCutoffRefresh } from './auth.js';
 import { initRealtime } from './realtime.js';
 import { initScheduler, schedule } from './scheduler.js';
 import { api } from './routes/api.js';
+import { auditTrail } from './audit.js';
 import { getSettings } from './services/common.js';
 import { sweepEmptyTables } from './services/tables.js';
 import { importMenuPhotos } from './import-menu-photos.js';
@@ -18,6 +20,8 @@ import { securityHeaders, noStore, apiRateLimit, staticCacheHeaders } from './se
 await initDb();
 await ensurePrintTables(); // print jobs for the print agent on the restaurant PC
 await seedIfEmpty();
+await ensureSuperAdmin(); // the owner's super admin login
+await startCutoffRefresh(db); // remote sign-outs and removed staff
 const catalogImport = await installEuphoriaMenu(db);
 if (!catalogImport.skipped) console.log('[euphoria] PDF menu imported:', catalogImport);
 // Fallback for installations that have no photos: load bundled Euphoria photos.
@@ -33,7 +37,7 @@ if (config.trustProxy) app.set('trust proxy', config.trustProxy);
 app.use(securityHeaders);
 app.use(express.json({ limit: '100kb' }));
 app.get('/health', (req, res) => res.json({ ok: true }));
-app.use('/api', apiRateLimit, noStore, api);
+app.use('/api', apiRateLimit, noStore, auditTrail, api);
 
 // serve the built web apps (customer /t/:no, /kds, /waiter, /admin)
 if (fs.existsSync(config.webDist)) {

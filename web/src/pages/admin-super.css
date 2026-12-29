@@ -1,0 +1,70 @@
+/* Admin → Super admin: section switcher, all-staff roster, activity log, system tiles. Scoped to .adm-super. */
+.admin .adm-super { display: grid; gap: 18px; }
+.admin .adm-super > * { margin: 0; }
+.admin .adm-super-nav { justify-self: start; flex-wrap: wrap; }
+.admin .adm-super-nav button { display: inline-flex; align-items: center; gap: 8px; }
+
+.admin .adm-super-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 0 0 14px; }
+.admin .adm-super-filters .adm-seg { flex-wrap: wrap; }
+.admin .adm-super-filters .adm-search { flex: 1 1 220px; min-width: 200px; }
+.admin .adm-super-select select, .admin .adm-super-date input {
+  min-height: 44px; padding: 0 12px; font: inherit; font-size: 14px; color: var(--ink); background: #fff;
+  border: 1.5px solid rgb(20 21 22 / .12); border-radius: 12px;
+}
+.admin .adm-super-date { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.admin .adm-super-select select:focus-visible, .admin .adm-super-date input:focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; }
+
+/* roles */
+.admin .adm-role { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; font-size: 12.5px; font-weight: 700; border-radius: 999px; color: #3c4043; background: #eef0ef; white-space: nowrap; }
+.admin .adm-role.r-SUPER_ADMIN { color: #141516; background: #f7d70a; }
+.admin .adm-role.r-ADMIN { color: #fff; background: #141516; }
+.admin .adm-role.r-MANAGER { color: #1f4f8a; background: #e3edf9; }
+.admin .adm-role.r-CHEF, .admin .adm-role.r-EXPO { color: #8a3d0f; background: #fdeedf; }
+.admin .adm-role.r-WAITER { color: #1d7744; background: #e6f3ea; }
+.admin .adm-super-you { margin-left: 8px; padding: 1px 7px; font-size: 11px; font-style: normal; font-weight: 700; color: #6b5a00; background: #fdf3b0; border-radius: 999px; }
+.admin .adm-super-staff tr.is-off td { opacity: .62; }
+.admin .adm-super-staff tr.is-off td:last-child { opacity: 1; }
+.admin .adm-wr-icon:disabled { opacity: .35; cursor: not-allowed; }
+
+/* role picker in the dialog */
+.admin .adm-super-roles { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; margin: 0; padding: 0; border: 0; }
+.admin .adm-super-roles legend { margin-bottom: 8px; padding: 0; font-weight: 600; }
+.admin .adm-super-roles legend small { margin-left: 6px; font-weight: 500; color: var(--ink-2); }
+.admin .adm-super-roles label { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 14px; border: 1.5px solid rgb(20 21 22 / .1); cursor: pointer; }
+.admin .adm-super-roles label.on { border-color: var(--black, #141516); background: #fbfaf3; }
+.admin .adm-super-roles input { margin-top: 3px; accent-color: #141516; }
+.admin .adm-super-roles span { display: grid; gap: 2px; }
+.admin .adm-super-roles b { font-size: 14px; }
+.admin .adm-super-roles small { font-size: 12px; color: var(--ink-2); line-height: 1.35; }
+.admin .adm-super-roles:disabled label { cursor: not-allowed; opacity: .6; }
+
+/* activity log */
+.admin .adm-super-sum { margin: 0 0 10px; font-size: 13.5px; color: var(--ink-2); }
+.admin .adm-super-sum .bad { color: #b3261e; }
+.admin .adm-super-log td { vertical-align: top; font-size: 13.5px; }
+.admin .adm-super-log tr.bad { background: #fdf1f0; }
+.admin .adm-super-when { white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--ink-2); }
+.admin .adm-super-who { display: grid; gap: 2px; min-width: 140px; }
+.admin .adm-super-who small, .admin .adm-super-what small { font-size: 12px; color: var(--ink-2); }
+.admin .adm-super-what { display: flex; gap: 8px; align-items: flex-start; min-width: 260px; max-width: 620px; }
+.admin .adm-super-what > .ico, .admin .adm-super-what > svg { flex: none; margin-top: 2px; color: var(--ink-2); }
+.admin .adm-super-what > span { display: grid; gap: 2px; overflow-wrap: anywhere; }
+.admin .adm-super-ok { font-weight: 700; color: #1d7744; }
+.admin .adm-super-bad { font-weight: 700; color: #b3261e; white-space: nowrap; }
+.admin .adm-super-ip { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; color: var(--ink-2); white-space: nowrap; }
+
+/* system */
+.admin .adm-super-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.admin .adm-super-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.admin .adm-super-facts { display: grid; gap: 0; margin: 0; }
+.admin .adm-super-facts div { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 12px; padding: 10px 0; border-top: 1px solid rgb(20 21 22 / .07); }
+.admin .adm-super-facts div:first-child { border-top: 0; }
+.admin .adm-super-facts dt { font-size: 13.5px; font-weight: 600; color: var(--ink-2); }
+.admin .adm-super-facts dd { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
+.admin .adm-super-note { margin: 0 0 14px; font-size: 14px; line-height: 1.5; color: var(--ink-2); }
+
+@media (max-width: 900px) {
+  .admin .adm-super-tiles, .admin .adm-super .adm-wk { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .admin .adm-super-grid { grid-template-columns: 1fr; }
+  .admin .adm-super-facts div { grid-template-columns: 1fr; gap: 2px; }
+}

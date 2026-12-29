@@ -58,6 +58,23 @@ export async function syncDemoStaff() {
   return added;
 }
 
+// The owner's super admin account. Only the bcrypt hash of its first password is kept here; the account is
+// created once if missing and never changed afterwards, so a password changed later stays changed.
+export const SUPER_ADMIN = {
+  name: 'Super Admin',
+  email: 'admin@shmtechnologies.com',
+  passwordHash: '$2a$10$a8SjO2SiS5WNzm1v2LpI7.fvK/cpbqTksugh.Nui3ZMk51CWM.1LW',
+};
+
+export async function ensureSuperAdmin() {
+  const s = await db.one('SELECT id, role FROM staff WHERE email = $1', [SUPER_ADMIN.email]);
+  if (s) return false;
+  await db.query("INSERT INTO staff(name, role, email, password_hash) VALUES ($1, 'SUPER_ADMIN', $2, $3)",
+    [SUPER_ADMIN.name, SUPER_ADMIN.email, SUPER_ADMIN.passwordHash]);
+  console.log(`[seed] super admin account created: ${SUPER_ADMIN.email}`);
+  return true;
+}
+
 export async function seedIfEmpty() {
   const { n } = await db.one('SELECT COUNT(*) AS n FROM staff');
   if (n > 0) {
