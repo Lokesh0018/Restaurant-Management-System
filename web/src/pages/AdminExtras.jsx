@@ -36,18 +36,21 @@ const SETTINGS_SECTIONS = [
   ['reviews', 'star', 'Google reviews', 'Invite guests to review you on Google after they rate their visit.'],
   ['printer', 'printer', 'Printers', 'Bills print on the printer wired to the restaurant PC, kitchen slips on the kitchen (KOT) printer.'],
 ];
-function Sec({ id, children }) {
+/** A settings card. locked: shown read-only (only the super admin can change it). */
+function Sec({ id, locked = false, children }) {
   const [, icon, title, sub] = SETTINGS_SECTIONS.find((s) => s[0] === id);
   return (
-    <section className="adm-st-sec" id={`adm-st-${id}`} aria-labelledby={`adm-st-${id}-h`}>
+    <section className={`adm-st-sec${locked ? ' locked' : ''}`} id={`adm-st-${id}`} aria-labelledby={`adm-st-${id}-h`}>
       <header>
         <span className="adm-st-ico" aria-hidden="true"><Icon name={icon} size={20} /></span>
         <div><h2 id={`adm-st-${id}-h`}>{title}</h2><p>{sub}</p></div>
+        {locked && <span className="adm-st-lockbadge" title="Only the super admin can change this"><Icon name="lock" size={14} />Super admin only</span>}
       </header>
-      {children}
+      {locked ? <fieldset className="adm-st-lockset" disabled>{children}</fieldset> : children}
     </section>
   );
 }
+const PRINTER_KEYS = ['printerHost', 'printerPort', 'printerPaper', 'printerAuto', 'billPrinter', 'billPaper', 'billMode'];
 
 const JOB_STATE = { pending: 'Waiting', sent: 'Printing', done: 'Printed', failed: 'Failed', expired: 'Not picked up' };
 const ago = (t) => {
@@ -121,7 +124,8 @@ function PrintAgentPanel({ agent, token, push, onChanged }) {
   );
 }
 
-export function SettingsTab({ token, push }) {
+export function SettingsTab({ token, push, role }) {
+  const owner = role === 'SUPER_ADMIN'; // everyone else changes only the printer settings
   const [f, setF] = useState(null);
   const [saved, setSaved] = useState(null); // what the server has, for Discard and the unsaved-changes check
   const [busy, setBusy] = useState(false);
@@ -156,6 +160,7 @@ export function SettingsTab({ token, push }) {
   const head = <PageHead title="Restaurant settings" sub="Your details on the menu and the bill, tax, UPI payments and Google reviews." />;
   if (!f) return <>{head}<div className="adm-loading" aria-busy="true"><span className="skel skel-chart" /></div></>;
   const dirty = Object.keys(f).some((k) => String(f[k] ?? '') !== String(saved[k] ?? ''));
+  const locked = !owner;
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
   const field = (k, { required, area, icon } = {}) => {
     const [label, ph, max] = F[k];
@@ -188,7 +193,8 @@ export function SettingsTab({ token, push }) {
     e.preventDefault();
     setBusy(true);
     try {
-      await api('/admin/settings', { method: 'PUT', token, body: f });
+      const body = owner ? f : Object.fromEntries(PRINTER_KEYS.filter((k) => k in f).map((k) => [k, f[k]]));
+      await api('/admin/settings', { method: 'PUT', token, body });
       push('Settings saved', 'ok');
       setSaved(f);
     } catch (err) {
@@ -212,7 +218,12 @@ export function SettingsTab({ token, push }) {
             ))}
           </nav>
 
-          <Sec id="restaurant">
+          {locked && (
+            <p className="adm-st-note adm-st-locknote"><Icon name="lock" size={17} />
+              <span>Only the super admin can change the restaurant details, tax, UPI and Google review link. You can update the <b>printer settings</b> below.</span>
+            </p>
+          )}
+          <Sec id="restaurant" locked={locked}>
             <div className="adm-st-fields two">
               {field('restaurantName', { required: true, icon: 'store' })}
               {field('tagline', { icon: 'sparkles' })}
@@ -220,7 +231,7 @@ export function SettingsTab({ token, push }) {
             <div className="adm-st-fields">{field('address', { area: true, icon: 'pin' })}</div>
           </Sec>
 
-          <Sec id="billing">
+          <Sec id="billing" locked={locked}>
             <div className="adm-st-fields two">
               {field('phone', { icon: 'phone' })}
               <label className="adm-st-field"><span>Tax rate (GST)</span>
@@ -235,7 +246,7 @@ export function SettingsTab({ token, push }) {
             <p className="adm-st-note"><Icon name="info" size={17} />Tax is added to every bill. Leave GSTIN or FSSAI empty to hide them on the bill.</p>
           </Sec>
 
-          <Sec id="upi">
+          <Sec id="upi" locked={locked}>
             <div className="adm-st-fields two">
               {field('upiId', { icon: 'wallet' })}
               {field('upiName', { icon: 'person' })}
@@ -246,7 +257,7 @@ export function SettingsTab({ token, push }) {
             </p>
           </Sec>
 
-          <Sec id="reviews">
+          <Sec id="reviews" locked={locked}>
             <div className="adm-st-fields">{field('googleReviewUrl', { icon: 'globe' })}</div>
             <p className="adm-st-note"><Icon name="info" size={17} />
               In your Google Business Profile choose Ask for reviews and copy the link. Guests see a Review us on Google button

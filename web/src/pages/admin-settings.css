@@ -152,3 +152,13 @@
 .admin .adm-st-pinfo .ico, .admin .adm-st-pinfo svg { flex: none; margin-top: 2px; }
 .admin .adm-st-pinfo b { color: var(--ink); }
 .admin .adm-st-pinfo.off { color: #8a1c12; background: #fdecea; }
+
+/* sections only the super admin can change: read-only for admins and managers */
+.admin .adm-st-lockset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.admin .adm-st-sec.locked .adm-st-input { background: #f4f5f4; }
+.admin .adm-st-sec.locked input, .admin .adm-st-sec.locked textarea, .admin .adm-st-sec.locked select { cursor: not-allowed; color: var(--ink-2); }
+.admin .adm-st-lockbadge {
+  display: inline-flex; align-items: center; gap: 5px; margin-left: auto; align-self: center; padding: 4px 10px;
+  font-size: 12px; font-weight: 700; color: #6b5a00; background: #fdf3b0; border-radius: 999px; white-space: nowrap;
+}
+.admin .adm-st-locknote { margin: 0; }

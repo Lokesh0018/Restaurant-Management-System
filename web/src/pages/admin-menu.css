@@ -83,3 +83,7 @@
 @media (prefers-reduced-motion: reduce) {
   .admin .adm-mk button, .admin .adm-cats button, .admin .adm-dishes td { transition: none; }
 }
+
+/* admins and managers: dish editing and photo changes are for the super admin */
+.admin .adm-photo-btn.locked:disabled { cursor: default; opacity: 1; }
+.admin .adm-locked-ico { display: inline-grid; place-items: center; color: var(--muted, #9a9f94); cursor: help; }

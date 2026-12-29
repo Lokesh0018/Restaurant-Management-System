@@ -177,12 +177,12 @@ export default function Admin({ auth, logout }) {
           {tab === 'waiters' && (data
             ? <WaitersTab data={data} call={call} now={now} setAsk={setAsk} token={auth.token} cur={cur} />
             : <><PageHead title="Waiter management" sub="Track shifts and keep service running smoothly." />{loading}</>)}
-          {tab === 'menu' && <MenuTab token={auth.token} cur={cur} push={push} tick={menuTick} setAsk={setAsk} />}
+          {tab === 'menu' && <MenuTab role={auth.user.role} token={auth.token} cur={cur} push={push} tick={menuTick} setAsk={setAsk} />}
           {tab === 'offers' && <OffersTab token={auth.token} push={push} cur={cur} setAsk={setAsk} />}
           {tab === 'reports' && <ReportsTab token={auth.token} push={push} cur={cur} tableCount={data?.tables.length || 0} />}
           {tab === 'parcels' && <ParcelsTab token={auth.token} cur={cur} push={push} setAsk={setAsk} refreshKey={data} />}
           {tab === 'bills' && <BillsTab token={auth.token} cur={cur} push={push} setAsk={setAsk} refreshKey={data} />}
-          {tab === 'settings' && <SettingsTab token={auth.token} push={push} />}
+          {tab === 'settings' && <SettingsTab token={auth.token} push={push} role={auth.user.role} />}
           {tab === 'super' && auth.user.role === 'SUPER_ADMIN' && <SuperAdminTab token={auth.token} me={auth.user} push={push} setAsk={setAsk} logout={logout} />}
           {tab === 'qr' && <QrTab token={auth.token} tables={data?.tables || []} brandName={info.restaurantName} />}
         </main>
@@ -798,7 +798,10 @@ const CAT_ICONS = [
 ];
 const catIcon = (name) => (CAT_ICONS.find(([re]) => re.test(name)) || [null, 'utensils'])[1];
 
-function MenuTab({ token, cur, push, tick, setAsk }) {
+function MenuTab({ role, token, cur, push, tick, setAsk }) {
+  // Admins and managers add dishes, give a dish its first photo, mark sold out and remove dishes;
+  // editing a dish and changing or removing a photo is for the super admin (the server checks this too).
+  const owner = role === 'SUPER_ADMIN';
   const [items, setItems] = useState([]);
   const [cats, setCats] = useState([]);
   const [editing, setEditing] = useState(null); // null | {} (new) | item
@@ -869,7 +872,8 @@ function MenuTab({ token, cur, push, tick, setAsk }) {
 
   return (
     <div className="adm-menu-page">
-      <PageHead title="Menu management" sub="Create, update and organise your restaurant menu.">
+      <PageHead title="Menu management" sub={owner ? 'Create, update and organise your restaurant menu.'
+        : 'Add dishes, give a dish its first photo, mark dishes sold out or remove them. Only the super admin can edit a dish or change a photo.'}>
         <label className="search-field adm-search wide"><Icon name="search" size={20} /><span className="sr-only">Search dishes</span>
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search dishes…" />
         </label>
@@ -945,7 +949,7 @@ function MenuTab({ token, cur, push, tick, setAsk }) {
                       <tr key={i.id} className={i.is_available ? '' : 'off'}>
                       <td>
                         <div className="adm-dish">
-                          <PhotoCell item={i} token={token} push={push} onChanged={load} setAsk={setAsk} />
+                          <PhotoCell item={i} owner={owner} token={token} push={push} onChanged={load} setAsk={setAsk} />
                           <div className="adm-dish-txt">
                             <b><span className={`veg ${i.is_veg ? 'v' : 'nv'}`} title={i.is_veg ? 'Veg' : 'Non-veg'} />{i.name}</b>
                             {!i.is_available && <span className="adm-soldout">Sold out</span>}
@@ -963,7 +967,9 @@ function MenuTab({ token, cur, push, tick, setAsk }) {
                       <td className="center"><StockCell item={i} onSave={(v) => run(`/admin/menu/${i.id}`, { method: 'PATCH', body: { stockLeft: v } }, v === null ? `${i.name}: no limit` : `${i.name}: ${v} left`)} /></td>
                       <td className="center"><Switch on={!!i.is_available} onChange={() => toggle(i)} ariaLabel={`${i.name} available to order`} /></td>
                       <td className="center nowrap">
-                        <button type="button" className="icon-btn adm-icon-btn adm-wr-icon" title="Edit" aria-label={`Edit ${i.name}`} onClick={() => setEditing(i)}><Icon name="edit" size={18} /></button>
+                        {owner
+                          ? <button type="button" className="icon-btn adm-icon-btn adm-wr-icon" title="Edit" aria-label={`Edit ${i.name}`} onClick={() => setEditing(i)}><Icon name="edit" size={18} /></button>
+                          : <span className="icon-btn adm-icon-btn adm-wr-icon adm-locked-ico" title="Only the super admin can edit a dish" role="img" aria-label={`Editing ${i.name} is for the super admin only`}><Icon name="lock" size={17} /></span>}
                         <button type="button" className="icon-btn adm-icon-btn adm-wr-icon danger" title="Remove" aria-label={`Remove ${i.name}`} onClick={() => remove(i)}><Icon name="trash" size={18} /></button>
                       </td>
                     </tr>
@@ -1002,10 +1008,11 @@ export function StockCell({ item, onSave }) {
 }
 
 // Dish photo: tap the square to add or change it, ✕ to remove. Stored in the database.
-function PhotoCell({ item, token, push, onChanged, setAsk }) {
+function PhotoCell({ item, owner, token, push, onChanged, setAsk }) {
   const input = useRef(null);
   const [busy, setBusy] = useState(false);
   const src = menuImageUrl(item);
+  const locked = !!src && !owner; // the photo is set: only the super admin can change or remove it
 
   async function pick(e) {
     const file = e.target.files?.[0];
@@ -1043,11 +1050,12 @@ function PhotoCell({ item, token, push, onChanged, setAsk }) {
 
   return (
     <div className="adm-photo">
-      <button type="button" className={`adm-photo-btn ${src ? '' : 'empty'}`} disabled={busy}
-        title={src ? 'Change photo' : 'Add photo'} aria-label={src ? `Change photo of ${item.name}` : `Add a photo of ${item.name}`} onClick={() => input.current?.click()}>
+      <button type="button" className={`adm-photo-btn ${src ? '' : 'empty'}${locked ? ' locked' : ''}`} disabled={busy || locked}
+        title={locked ? 'Only the super admin can change this photo' : src ? 'Change photo' : 'Add photo'}
+        aria-label={locked ? `Photo of ${item.name} (only the super admin can change it)` : src ? `Change photo of ${item.name}` : `Add a photo of ${item.name}`} onClick={() => input.current?.click()}>
         {busy ? <span className="adm-photo-busy" /> : src ? <img src={src} alt="" loading="lazy" /> : <><Icon name="photo" size={22} strokeWidth={1.6} /><span>Add photo</span></>}
       </button>
-      {src && !busy && <button type="button" className="adm-photo-x" title="Remove photo" aria-label={`Remove photo of ${item.name}`} onClick={remove}><Icon name="x" size={13} strokeWidth={2.6} /></button>}
+      {src && !busy && owner && <button type="button" className="adm-photo-x" title="Remove photo" aria-label={`Remove photo of ${item.name}`} onClick={remove}><Icon name="x" size={13} strokeWidth={2.6} /></button>}
       <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={pick} />
     </div>
   );

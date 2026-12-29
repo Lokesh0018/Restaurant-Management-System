@@ -593,9 +593,13 @@ api.get('/admin/settings', requireRole(ROLES.manager), wrap(async () => {
   out.printerAuto = !!s.printer_auto;
   return out;
 }));
+// Printer settings are the only ones an admin or manager may change; the rest (name, address, tax, GSTIN, UPI,
+// review link) only the super admin.
+const PRINTER_SETTINGS = ['printerHost', 'printerPort', 'printerPaper', 'printerAuto', 'billPrinter', 'billPaper', 'billMode'];
 api.put('/admin/settings', requireRole(ROLES.manager), wrap(async (req) => {
   const b = req.body || {};
   const v = {};
+  const owner = req.user.role === 'SUPER_ADMIN';
   const text = (k, max) => { if (b[k] !== undefined) v[SETTING_FIELDS[k]] = String(b[k] || '').trim().slice(0, max) || null; };
   text('tagline', 150); text('address', 200); text('phone', 40); text('gstin', 20); text('fssai', 20); text('upiId', 80); text('upiName', 60); text('googleReviewUrl', 300);
   if (b.restaurantName !== undefined) {
@@ -647,6 +651,15 @@ api.put('/admin/settings', requireRole(ROLES.manager), wrap(async (req) => {
     const t = Number(b.taxPercent);
     if (!Number.isFinite(t) || t < 0 || t > 40) throw new HttpError(400, 'Tax must be between 0 and 40%');
     v.tax_percent = t;
+  }
+  if (!owner) {
+    // Values sent unchanged are fine (the page sends the whole form); a real change outside the printer settings is refused.
+    const s = await getSettings();
+    const printerCols = new Set(PRINTER_SETTINGS.map((k) => SETTING_FIELDS[k]));
+    const same = (col) => (typeof v[col] === 'number' ? Number(s[col]) === v[col] : String(v[col] ?? '') === String(s[col] ?? ''));
+    const changed = Object.keys(v).filter((col) => !printerCols.has(col) && !same(col));
+    if (changed.length) throw new HttpError(403, 'Only the super admin can change the restaurant details, tax, UPI and review link. You can change the printer settings.');
+    for (const col of Object.keys(v)) if (!printerCols.has(col)) delete v[col];
   }
   const cols = Object.keys(v);
   if (cols.length) await db.query(`UPDATE settings SET ${cols.map((c, i) => `${c} = $${i + 1}`).join(', ')} WHERE id = 1`, cols.map((c) => v[c]));
@@ -806,9 +819,16 @@ api.post('/admin/menu', requireRole(ROLES.manager), wrap(async (req) => {
   return m;
 }));
 
+// Editing a dish (name, price, category, options…) is for the super admin only. Admins, managers and chefs may only
+// mark it sold out / back on and set the portions left, which service needs all day.
+const SERVICE_FIELDS = ['isAvailable', 'stockLeft'];
 api.patch('/admin/menu/:id', requireRole([...ROLES.manager, 'CHEF']), wrap(async (req) => {
-  const isChef = req.user.role === 'CHEF';
-  const f = menuItemInput(isChef ? { isAvailable: req.body?.isAvailable, stockLeft: req.body?.stockLeft } : req.body, true);
+  const b = req.body || {};
+  const limited = req.user.role !== 'SUPER_ADMIN';
+  if (limited && req.user.role !== 'CHEF' && Object.keys(b).some((k) => !SERVICE_FIELDS.includes(k))) {
+    throw new HttpError(403, 'Only the super admin can edit a dish. You can mark it sold out or set the portions left.');
+  }
+  const f = menuItemInput(limited ? { isAvailable: b.isAvailable, stockLeft: b.stockLeft } : b, true);
   if (!Object.keys(f).length) throw new HttpError(400, 'Nothing to change');
   await assertCategory(f.category_id);
   if (f.name && await db.one('SELECT 1 FROM menu_items WHERE lower(name) = lower($1) AND id <> $2 AND NOT is_archived', [f.name, Number(req.params.id)])) {
@@ -828,12 +848,16 @@ api.patch('/admin/menu/:id', requireRole([...ROLES.manager, 'CHEF']), wrap(async
 api.put('/admin/menu/:id/image', requireRole(ROLES.manager),
   express.raw({ type: ['image/jpeg', 'image/png', 'image/webp'], limit: MAX_IMAGE_BYTES }),
   wrap(async (req) => {
+    // a dish's first photo can be added by an admin or manager; changing an existing one is for the super admin
+    if (req.user.role !== 'SUPER_ADMIN' && await db.one('SELECT 1 FROM menu_images WHERE menu_item_id = $1', [Number(req.params.id)])) {
+      throw new HttpError(403, 'This dish already has a photo. Only the super admin can change it.');
+    }
     const r = await saveMenuImage(Number(req.params.id), req.body);
     menuChanged();
     return r;
   }));
 
-api.delete('/admin/menu/:id/image', requireRole(ROLES.manager), wrap(async (req) => {
+api.delete('/admin/menu/:id/image', requireRole(ROLES.super), wrap(async (req) => {
   const r = await deleteMenuImage(Number(req.params.id));
   menuChanged();
   return r;
