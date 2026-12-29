@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Euphoria</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #141516; color: #fff; font-family: "Segoe UI", system-ui, sans-serif; }
+  main { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 32px; box-sizing: border-box; text-align: center; }
+  img { width: 180px; height: 180px; object-fit: contain; }
+  h1 { font-size: 22px; font-weight: 700; margin: 24px 0 0; }
+  p { color: #c9cbcd; font-size: 16px; line-height: 24px; max-width: 340px; margin: 8px 0 0; }
+  button { margin-top: 28px; background: #f7d70a; color: #141516; border: 0; border-radius: 999px; padding: 0 32px; min-height: 48px; font: 700 16px "Segoe UI", system-ui, sans-serif; cursor: pointer; }
+  button:hover { opacity: .9; }
+  button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+</style>
+</head>
+<body>
+<main>
+  <img src="assets/logo.png" alt="Euphoria Fine Dine">
+  <h1>You're offline</h1>
+  <p>Euphoria needs the internet. Check the Wi-Fi or network cable, then try again.</p>
+  <button id="retry" type="button" autofocus>Try again</button>
+</main>
+<script>
+  const go = () => window.euphoriaDesktop && window.euphoriaDesktop.retry();
+  document.getElementById('retry').addEventListener('click', go);
+  // Try again by itself once the network is back.
+  window.addEventListener('online', () => setTimeout(go, 1500));
+</script>
+</body>
+</html>

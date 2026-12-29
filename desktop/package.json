@@ -1,0 +1,51 @@
+{
+  "name": "euphoria-desktop",
+  "productName": "Euphoria",
+  "version": "1.0.0",
+  "description": "Euphoria Fine Dine for Windows: a desktop window onto the live website",
+  "main": "main.js",
+  "author": "SHM Tech",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "build:exe": "electron-builder --win nsis portable --x64"
+  },
+  "devDependencies": {
+    "electron": "^39.8.10",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "in.shmtech.euphoria",
+    "productName": "Euphoria",
+    "copyright": "SHM Tech",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "offline.html",
+      "assets/**"
+    ],
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Euphoria",
+      "artifactName": "Euphoria-Setup-${version}.exe"
+    },
+    "portable": {
+      "artifactName": "Euphoria-Portable-${version}.exe"
+    }
+  }
+}

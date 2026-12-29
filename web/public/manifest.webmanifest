@@ -3,7 +3,7 @@
   "short_name": "Euphoria",
   "start_url": "/waiter",
   "display": "standalone",
-  "background_color": "#060b1f",
+  "background_color": "#000000",
   "theme_color": "#0a1330",
   "icons": [
     {
