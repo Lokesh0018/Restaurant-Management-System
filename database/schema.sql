@@ -255,6 +255,7 @@ CREATE TABLE bills (
   issued_at        datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
   payment_method   varchar(20),                -- cash / upi / card
   payment_ref      varchar(80),
+  payment_split    text,                       -- split payment: JSON [{method, amount, ref}], payment_method = 'split'
   paid_at          datetime(6),
   paid_recorded_by int,
   FOREIGN KEY (table_session_id) REFERENCES table_sessions(id),

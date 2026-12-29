@@ -219,6 +219,13 @@ export async function initDb() {
   const { rows: hasTokensAfter } = await db.query(
     "SELECT COUNT(*) AS n FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'staff' AND column_name = 'tokens_after'");
   if (!hasTokensAfter[0].n) await pool.query('ALTER TABLE staff ADD COLUMN tokens_after datetime NULL AFTER is_active');
+  // a bill paid partly by cash, partly by UPI or card: [{ method, amount, ref }]; payment_method is then 'split'
+  const { rows: hasSplit } = await db.query(
+    "SELECT COUNT(*) AS n FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'bills' AND column_name = 'payment_split'");
+  if (!hasSplit[0].n) {
+    await pool.query('ALTER TABLE bills ADD COLUMN payment_split text NULL AFTER payment_ref');
+    console.log('[db] bills: payment_split added');
+  }
   await pool.query(`CREATE TABLE IF NOT EXISTS activity_log (
     id bigint AUTO_INCREMENT PRIMARY KEY, at datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6), staff_id int NULL,
     email varchar(190), action varchar(40) NOT NULL, detail varchar(300), method varchar(8), path varchar(200), status smallint,

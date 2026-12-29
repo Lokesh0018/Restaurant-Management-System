@@ -5,6 +5,7 @@ import {
 import { Brand, Logo, TableIcon, Sprig } from '../icons.jsx';
 import { Toasts, StatusPill, ConfirmDialog, Switch } from '../components.jsx';
 import { SettingsTab, OffersTab, ReportsTab, OptionsEditor } from './AdminExtras.jsx';
+import { PaymentForm, payLabel } from './AdminPay.jsx';
 import { BillsTab } from './AdminBills.jsx'; // every bill made: view, PDF, print, record payment
 import { BillDiscountDialog } from './AdminBillDiscount.jsx';
 import { ParcelsTab } from './AdminParcels.jsx'; // takeaway orders: add dishes, hand over, bill
@@ -577,7 +578,7 @@ function TableDetail({ t, data, now, cur, call, setAsk, token, push, onPay }) {
           {s.bill && (
             <div className="adm-bill">
               <div className="row between"><h3>Bill #{s.bill.bill_no}</h3>
-                <span className={`adm-state s-${s.bill.status === 'PAID' ? 'PAID' : 'BILL_REQUESTED'}`}><i />{s.bill.status === 'PAID' ? `Paid${s.bill.payment_method ? ` · ${String(s.bill.payment_method).toUpperCase()}` : ''}` : 'Issued'}</span>
+                <span className={`adm-state s-${s.bill.status === 'PAID' ? 'PAID' : 'BILL_REQUESTED'}`}><i />{s.bill.status === 'PAID' ? `Paid${payLabel(s.bill, cur) ? ` · ${payLabel(s.bill, cur)}` : ''}` : 'Issued'}</span>
               </div>
               <dl>
                 <div><dt>Food</dt><dd>{m(s.bill.subtotal)}</dd></div>
@@ -643,28 +644,17 @@ function TableDetail({ t, data, now, cur, call, setAsk, token, push, onPay }) {
 
 const LINE_EDITABLE = ['PENDING', 'ACCEPTED', 'PREPARING']; // dishes not finished yet can still be changed
 
-const PAY_METHODS = [['cash', 'Cash', 'cash'], ['upi', 'UPI', 'mobile'], ['card', 'Card', 'card']];
-
+// the whole bill by one method, or split across cash / UPI / card (see AdminPay.jsx)
 function PayDialog({ t, cur, onClose, onPay }) {
-  const [method, setMethod] = useState(t.session.upi_claimed_at ? 'upi' : 'cash');
-  const [ref, setRef] = useState('');
   const [busy, setBusy] = useState(false);
   return (
     <div className="modal-bg" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <form className="modal adm-modal" onSubmit={async (e) => { e.preventDefault(); setBusy(true); await onPay({ method, ref: ref.trim() || undefined }); setBusy(false); }}>
+      <div className="modal adm-modal" role="dialog" aria-modal="true" aria-label={`Mark Table ${t.table_no} as paid`}>
         <div className="adm-modal-head"><h2>Mark Table {t.table_no} as paid</h2><button type="button" className="icon-btn" aria-label="Close" onClick={onClose}><Icon name="x" size={20} /></button></div>
-        <p className="adm-pay-total">{money(t.session.bill.total, cur)}<span className="muted small">Bill #{t.session.bill.bill_no}</span></p>
-        <div className="seg" role="radiogroup" aria-label="Payment method">
-          {PAY_METHODS.map(([k, l, ic]) => (
-            <button key={k} type="button" role="radio" aria-checked={method === k} className={method === k ? 'on' : ''} onClick={() => setMethod(k)}><Icon name={ic} size={18} />{l}</button>
-          ))}
-        </div>
-        {method !== 'cash' && <label>Reference <span className="muted small">(optional: UPI or card slip number)</span><input value={ref} onChange={(e) => setRef(e.target.value)} maxLength={80} /></label>}
-        <div className="row gap end">
-          <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
-          <button className="btn btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Mark as paid'}</button>
-        </div>
-      </form>
+        <p className="adm-pay-total">{money(Math.round(Number(t.session.bill.total)), cur)}<span className="muted small">Bill #{t.session.bill.bill_no}</span></p>
+        <PaymentForm total={t.session.bill.total} cur={cur} initialMethod={t.session.upi_claimed_at ? 'upi' : 'cash'} busy={busy} onCancel={onClose}
+          onSubmit={async (body) => { setBusy(true); await onPay(body); setBusy(false); }} />
+      </div>
     </div>
   );
 }

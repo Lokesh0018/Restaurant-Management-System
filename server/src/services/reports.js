@@ -1,6 +1,6 @@
 // Sales, dish, staff and kitchen reports for a date range (dates in the restaurant's time zone).
 import { db } from '../db.js';
-import { HttpError, getSettings, tzOffsetMinutes } from './common.js';
+import { HttpError, getSettings, tzOffsetMinutes, paymentSplit } from './common.js';
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -32,9 +32,22 @@ export async function buildReport({ from, to }) {
             SUM(JSON_LENGTH(sla_alerted) > 0) AS late,
             COALESCE(SUM(CASE WHEN status = 'SERVED' THEN (SELECT SUM(qty) FROM order_items oi WHERE oi.order_id = o.id) END), 0) AS items_sold
      FROM orders o WHERE ${inRange('created_at')}`, p);
-  const payments = await db.many(
+  // money taken by each method; a split bill counts once under every method it used, with that part's amount
+  const byMethod = await db.many(
     `SELECT COALESCE(payment_method, 'other') AS method, COUNT(*) AS bills, SUM(total) AS amount
-     FROM bills WHERE status = 'PAID' AND ${inRange('paid_at')} GROUP BY 1 ORDER BY amount DESC`, p);
+     FROM bills WHERE status = 'PAID' AND payment_method <> 'split' AND ${inRange('paid_at')} GROUP BY 1`, p);
+  const splitBills = await db.many(
+    `SELECT payment_split FROM bills WHERE status = 'PAID' AND payment_method = 'split' AND ${inRange('paid_at')}`, p);
+  const pay = new Map(byMethod.map((x) => [x.method, { method: x.method, bills: Number(x.bills), amount: Number(x.amount) }]));
+  for (const b of splitBills) {
+    const parts = paymentSplit(b.payment_split) || [];
+    for (const m of new Set(parts.map((x) => x.method))) {
+      const row = pay.get(m) || pay.set(m, { method: m, bills: 0, amount: 0 }).get(m);
+      row.bills += 1;
+      row.amount = Math.round((row.amount + parts.filter((x) => x.method === m).reduce((n, x) => n + Number(x.amount), 0)) * 100) / 100;
+    }
+  }
+  const payments = [...pay.values()].sort((x, y) => y.amount - x.amount);
   const days = await db.many(
     `SELECT DATE_FORMAT(${local('paid_at')}, '%Y-%m-%d') AS "day", COUNT(*) AS bills, SUM(total) AS revenue
      FROM bills WHERE status = 'PAID' AND ${inRange('paid_at')} GROUP BY 1 ORDER BY 1`, p);

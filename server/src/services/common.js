@@ -69,6 +69,12 @@ const SESSION_SELECT = `
   JOIN restaurant_tables t ON t.id = ts.table_id
   LEFT JOIN staff w ON w.id = ts.waiter_id`;
 
+/** A bill paid by more than one method: [{ method, amount, ref }] (null for one method). MariaDB hands JSON back as text. */
+export function paymentSplit(v) {
+  if (v == null || v === '') return null;
+  try { const a = typeof v === 'string' ? JSON.parse(v) : v; return Array.isArray(a) && a.length ? a : null; } catch { return null; }
+}
+
 export async function sessionsWhere(where, params, q = db) {
   const sessions = (await q.query(`${SESSION_SELECT} WHERE ${where} ORDER BY t.table_no`, params)).rows;
   if (!sessions.length) return [];
@@ -82,6 +88,7 @@ export async function sessionsWhere(where, params, q = db) {
   for (const s of sessions) {
     s.orders = orders.filter((o) => o.table_session_id === s.id);
     s.bill = bills.find((b) => b.table_session_id === s.id) || null;
+    if (s.bill) s.bill.payment_split = paymentSplit(s.bill.payment_split);
     const a = assignments.find((x) => x.table_session_id === s.id);
     s.assignment = a ? { id: a.id, waiter_id: a.waiter_id, acknowledged_at: a.acknowledged_at, assigned_at: a.assigned_at } : null;
   }

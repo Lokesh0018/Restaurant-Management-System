@@ -1,0 +1,44 @@
+/* Recording a payment: one method, or split across cash / UPI / card */
+.admin .adm-payform { display: grid; gap: 12px; }
+.admin .adm-pay-mode { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; background: #f1f2f1; border-radius: 16px; }
+.admin .adm-pay-mode button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; font: inherit; font-weight: 600;
+  color: var(--ink-2); background: transparent; border: 0; border-radius: 12px; cursor: pointer; transition: background-color .18s, color .18s;
+}
+.admin .adm-pay-mode button.on { color: var(--ink); background: #fff; box-shadow: 0 1px 3px rgba(20, 21, 22, .12); }
+.admin .adm-pay-methods { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.admin .adm-pay-methods button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; font: inherit; font-weight: 600;
+  color: var(--ink); background: #f1f2f1; border: 0; border-radius: 14px; cursor: pointer; transition: background-color .18s, color .18s;
+}
+.admin .adm-pay-methods button:hover { background: #e7e9e6; }
+.admin .adm-pay-methods button.on { color: #fff; background: #141516; }
+.admin .adm-pay-methods.compact { flex: 1; }
+.admin .adm-pay-methods.compact button { min-height: 38px; font-size: 14px; border-radius: 12px; }
+.admin .adm-pay-mode button:focus-visible, .admin .adm-pay-methods button:focus-visible { outline: 2px solid #141516; outline-offset: 2px; }
+.admin .adm-pay-field { display: grid; gap: 6px; font-weight: 600; }
+.admin .adm-pay-field input, .admin .adm-pay-ref, .admin .adm-pay-amount {
+  height: 44px; padding: 0 14px; font: inherit; color: var(--ink); background: #f1f2f1; border: 0; border-radius: 14px;
+}
+.admin .adm-pay-parts { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; max-height: 46vh; overflow: auto; }
+.admin .adm-pay-part { display: grid; gap: 8px; padding: 10px; border: 1px solid #e4e6e3; border-radius: 16px; background: #fff; }
+.admin .adm-pay-part-top { display: flex; align-items: center; gap: 8px; }
+.admin .adm-pay-part-no {
+  flex: none; display: grid; place-items: center; width: 26px; height: 26px; font-size: 13px; font-weight: 700;
+  color: var(--ink); background: #fdf3b0; border-radius: 50%;
+}
+.admin .adm-pay-x { flex: none; width: 36px; height: 36px; }
+.admin .adm-pay-part-row { display: flex; gap: 8px; }
+.admin .adm-pay-amount { flex: 1; display: flex; align-items: center; gap: 6px; min-width: 0; }
+.admin .adm-pay-amount b { color: var(--ink-2); font-weight: 600; }
+.admin .adm-pay-amount input { flex: 1; min-width: 0; height: 100%; font: inherit; font-size: 18px; font-weight: 600; color: var(--ink); background: none; border: 0; outline: 0; }
+.admin .adm-pay-amount:focus-within, .admin .adm-pay-ref:focus, .admin .adm-pay-field input:focus { outline: 2px solid #141516; outline-offset: 1px; }
+.admin .adm-pay-rest { flex: none; min-height: 44px; padding: 0 12px; font-size: 14px; white-space: nowrap; }
+.admin .adm-pay-add { justify-self: start; min-height: 40px; }
+.admin .adm-pay-left {
+  display: flex; align-items: center; gap: 8px; margin: 0; padding: 10px 12px; font-size: 14px; font-weight: 600;
+  color: #7a5a00; background: #fdf6d3; border-radius: 12px;
+}
+.admin .adm-pay-left.ok { color: #1d6b3f; background: #e5f4ea; }
+.admin .adm-pay-left.over { color: #a3261c; background: #fde8e6; }
+@media (prefers-reduced-motion: reduce) { .admin .adm-pay-mode button, .admin .adm-pay-methods button { transition: none; } }

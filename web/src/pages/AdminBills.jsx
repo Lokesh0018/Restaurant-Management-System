@@ -7,13 +7,13 @@ import { Icon, PageHead, Empty, ymd, daysAgo } from './AdminCharts.jsx';
 import { downloadReceiptPdf, kitchenSlipFromReceipt } from '../receiptPdf.js';
 import { printBill, printKitchen } from '../printing.js'; // straight to the bill / kitchen printer through the print agent
 import { BillDiscountDialog } from './AdminBillDiscount.jsx';
+import { PaymentForm, payLabel } from './AdminPay.jsx';
 import payQrUrl from '../assets/pay-qr.png';
 import billLogoUrl from '../assets/bill-logo.webp';
 import './admin-settings.css';
 import './admin-bills.css';
 
 const when = (d) => new Date(d).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
-const PAY = [['cash', 'Cash', 'cash'], ['upi', 'UPI', 'mobile'], ['card', 'Card', 'card']];
 
 /** The bill as guests see it: dark header with the logo, details, dishes, tax and total (Settings preview look). */
 export function BillCard({ r, cur }) {
@@ -89,8 +89,6 @@ export function BillDialog({ sessionId, token, cur, printer, onClose, onChanged,
   const [busy, setBusy] = useState('');
   const [paying, setPaying] = useState(false);
   const [disc, setDisc] = useState(false);
-  const [method, setMethod] = useState('cash');
-  const [ref, setRef] = useState('');
   const load = useCallback(() => api(`/sessions/${sessionId}/receipt`, { token }).then(setR).catch((e) => setError(e.message)), [sessionId, token]);
   useEffect(() => { load(); }, [load]);
   useEffect(() => {
@@ -151,21 +149,8 @@ export function BillDialog({ sessionId, token, cur, printer, onClose, onChanged,
               <button type="button" className="btn btn-primary adm-billdlg-main" onClick={() => setPaying(true)}><Icon name="tick" size={18} />Mark as paid · {money(r.total, cur)}</button>
             )}
             {paying && (
-              <form className="adm-billdlg-pay" onSubmit={async (e) => {
-                e.preventDefault();
-                if (await act('pay', `/sessions/${sessionId}/payment`, { method, ref: ref.trim() || undefined }, `Bill #${r.billNo} marked as paid`)) setPaying(false);
-              }}>
-                <div className="seg" role="radiogroup" aria-label="Payment method">
-                  {PAY.map(([k, l, ic]) => (
-                    <button key={k} type="button" role="radio" aria-checked={method === k} className={method === k ? 'on' : ''} onClick={() => setMethod(k)}><Icon name={ic} size={18} />{l}</button>
-                  ))}
-                </div>
-                {method !== 'cash' && <label className="adm-billdlg-ref">Reference <span className="muted small">(optional)</span><input value={ref} maxLength={80} onChange={(e) => setRef(e.target.value)} /></label>}
-                <div className="row gap end">
-                  <button type="button" className="btn btn-ghost" onClick={() => setPaying(false)}>Cancel</button>
-                  <button className="btn btn-primary" disabled={busy === 'pay'}>{busy === 'pay' ? 'Saving…' : 'Confirm payment'}</button>
-                </div>
-              </form>
+              <PaymentForm total={r.total} cur={cur} busy={busy === 'pay'} submitLabel="Confirm payment" onCancel={() => setPaying(false)}
+                onSubmit={async (body) => { if (await act('pay', `/sessions/${sessionId}/payment`, body, `Bill #${r.billNo} marked as paid`)) setPaying(false); }} />
             )}
             {r.status === 'PAID' && open && (
               <button type="button" className="btn btn-primary adm-billdlg-main" disabled={busy === 'close'} onClick={() => setAsk({
@@ -278,7 +263,7 @@ export function BillsTab({ token, cur, push, setAsk, refreshKey }) {
                       <td className="num"><b>{m(Math.round(Number(b.total)))}</b>{Number(b.discount) > 0 && <small>−{m(b.discount)} {Number(b.extra_discount) > 0 ? 'discount' : 'offer'}</small>}</td>
                       <td>
                         <span className={`adm-bill-status ${b.status === 'PAID' ? 'paid' : 'due'}`}>
-                          <i />{b.status === 'PAID' ? `Paid${b.payment_method ? ` · ${String(b.payment_method).toUpperCase()}` : ''}` : 'Unpaid'}
+                          <i />{b.status === 'PAID' ? `Paid${payLabel(b, cur) ? ` · ${payLabel(b, cur)}` : ''}` : 'Unpaid'}
                         </span>
                         {b.status === 'PAID' && b.paid_at && <small>{when(b.paid_at)}</small>}
                       </td>

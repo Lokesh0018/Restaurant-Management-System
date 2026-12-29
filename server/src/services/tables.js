@@ -123,18 +123,41 @@ export async function issueBill(sessionId, user, opts = {}) {
   return sessionById(sessionId);
 }
 
-/** Waiter records the payment (cash / UPI / card). */
-export async function recordPayment(sessionId, { method, ref }, user) {
+const PAY_METHODS = ['cash', 'upi', 'card'];
+/**
+ * Waiter records the payment: one method ({ method, ref }) or split across several
+ * ({ splits: [{ method, amount, ref }] }, e.g. part cash, part UPI). Split amounts must add up to the bill total.
+ */
+export async function recordPayment(sessionId, { method, ref, splits }, user) {
   const s = await sessionById(sessionId);
   if (!s || s.closed_at) throw new HttpError(404, 'Table session not found');
   assertOwner(s, user);
   if (!s.bill) throw new HttpError(409, 'Generate the bill first');
   if (s.bill.status === 'PAID') return s;
-  if (!['cash', 'upi', 'card'].includes(method)) throw new HttpError(400, 'Payment method must be cash, upi or card');
+  let split = null;
+  if (Array.isArray(splits) && splits.length) {
+    if (splits.length > 6) throw new HttpError(400, 'Split the payment across at most 6 parts');
+    split = splits.map((p) => ({
+      method: String(p?.method || ''),
+      amount: round2(Number(p?.amount)),
+      ref: p?.ref && p.method !== 'cash' ? String(p.ref).trim().slice(0, 80) || null : null,
+    }));
+    if (split.some((p) => !PAY_METHODS.includes(p.method))) throw new HttpError(400, 'Each part must be cash, upi or card');
+    if (split.some((p) => !(p.amount > 0))) throw new HttpError(400, 'Each part needs an amount above zero');
+    const total = Number(s.bill.total);
+    const paid = round2(split.reduce((n, p) => n + p.amount, 0));
+    // guests pay the rounded total printed on the bill; the exact figure is fine too
+    if (Math.abs(paid - Math.round(total)) > 0.009 && Math.abs(paid - total) > 0.009) {
+      throw new HttpError(400, `The parts add up to ${paid}, but the bill is ${Math.round(total)}`);
+    }
+    if (split.length === 1) { method = split[0].method; ref = split[0].ref; split = null; }
+  }
+  if (!split && !PAY_METHODS.includes(method)) throw new HttpError(400, 'Payment method must be cash, upi or card');
   await db.tx(async (q) => {
     await q.query(
-      `UPDATE bills SET status = 'PAID', payment_method = $2, payment_ref = $3, paid_at = now(), paid_recorded_by = $4
-       WHERE table_session_id = $1`, [sessionId, method, ref ? String(ref).slice(0, 80) : null, user.id]);
+      `UPDATE bills SET status = 'PAID', payment_method = $2, payment_ref = $3, payment_split = $5, paid_at = now(), paid_recorded_by = $4
+       WHERE table_session_id = $1`,
+      [sessionId, split ? 'split' : method, split ? null : (ref ? String(ref).slice(0, 80) : null), user.id, split ? JSON.stringify(split) : null]);
     await q.query(`UPDATE table_sessions SET status = 'PAID', paid_at = now(), upi_claimed_at = NULL WHERE id = $1`, [sessionId]);
   });
   broadcastTable(s.table_no, s.waiter_id);
@@ -285,6 +308,7 @@ export async function billReceipt(sessionId) {
     issuedAt: `${parts.day}-${parts.month}-${parts.year} ${parts.hour}:${parts.minute}:${parts.second}`,
     status: s.bill.status,
     paymentMethod: s.bill.payment_method,
+    paymentSplit: s.bill.payment_split || null,
     lines,
     itemCount: lines.length,
     qtyCount: lines.reduce((n, l) => n + l.qty, 0),

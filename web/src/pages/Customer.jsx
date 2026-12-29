@@ -890,7 +890,7 @@ export function BillView({ bill, orders, cur, taxPercent, details = {}, restaura
           <h2>{heading}</h2>
           <span className={`bill-stamp ${paid ? 'paid' : 'due'}`}>
             <Icon name={paid ? 'check' : 'clock'} size={15} strokeWidth={2.2} />
-            {paid ? `Paid${bill.payment_method ? ` · ${PAY_LABEL[bill.payment_method] || bill.payment_method}` : ''}` : 'Payment due'}
+            {paid ? `Paid${bill.payment_split?.length ? ` · ${bill.payment_split.map((p) => PAY_LABEL[p.method] || p.method).join(' + ')}` : bill.payment_method ? ` · ${PAY_LABEL[bill.payment_method] || bill.payment_method}` : ''}` : 'Payment due'}
           </span>
         </div>
         {lead && <p className="bill-lead">{lead}</p>}

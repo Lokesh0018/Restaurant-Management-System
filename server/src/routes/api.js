@@ -8,7 +8,7 @@ import { requireRole, requireTable, signStaff, tableUrl, ROLES, setCutoff } from
 import { superApi } from './super.js';
 import { logActivity } from '../audit.js';
 import {
-  HttpError, getSettings, ordersWhere, orderById, sessionsWhere, sessionById, openSessionForTable, ACTIVE_STATUSES, tzOffsetMinutes, isLocalToday,
+  HttpError, getSettings, ordersWhere, orderById, sessionsWhere, sessionById, openSessionForTable, ACTIVE_STATUSES, tzOffsetMinutes, isLocalToday, paymentSplit,
 } from '../services/common.js';import { placeOrder, changeStatus, tickItem, cancelByCustomer, editOrderItem } from '../services/orders.js';
 import { requestBill, issueBill, billPreview, recordPayment, closeTable, reassignManually, unlockOrdering, claimUpiPaid, billReceipt } from '../services/tables.js';
 import { cleanOptions } from '../services/menu-rules.js';
@@ -249,7 +249,7 @@ api.get('/admin/bills', requireRole(ROLES.manager), wrap(async (req) => {
   const to = day(req.query.to, from);
   const bills = await db.many(
     `SELECT b.id, b.bill_no, b.table_session_id AS session_id, b.status, b.subtotal, b.discount, b.offer_text, b.extra_discount, b.tax, b.total,
-            b.issued_at, b.paid_at, b.payment_method, b.payment_ref, t.table_no, ts.status AS session_status,
+            b.issued_at, b.paid_at, b.payment_method, b.payment_ref, b.payment_split, t.table_no, ts.status AS session_status,
             ts.kind, ts.parcel_no, ts.customer_name, ts.customer_phone,
             ts.closed_at IS NULL AS table_open, ib.name AS issued_by, pb.name AS paid_by,
             (SELECT COALESCE(SUM(oi.qty), 0) FROM order_items oi JOIN orders o ON o.id = oi.order_id
@@ -261,7 +261,7 @@ api.get('/admin/bills', requireRole(ROLES.manager), wrap(async (req) => {
      LEFT JOIN staff pb ON pb.id = b.paid_recorded_by
      WHERE DATE(b.issued_at + INTERVAL $1 MINUTE) BETWEEN $2 AND $3
      ORDER BY b.issued_at DESC LIMIT 1000`, [tz, from, to]);
-  for (const b of bills) b.table_open = !!b.table_open;
+  for (const b of bills) { b.table_open = !!b.table_open; b.payment_split = paymentSplit(b.payment_split); }
   return { from, to, currency: st.currency, printer: !!st.printer_host, bills };
 }));
 // ---- printing through the print agent on the restaurant PC (bill printer wired to it, kitchen printer on its network) ----
