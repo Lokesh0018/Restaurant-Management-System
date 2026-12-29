@@ -36,6 +36,7 @@ const dayText = (d) => new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { w
 const daysIn = ({ from, to }) => Math.round((new Date(to) - new Date(from)) / 86400000) + 1;
 
 export function ExpensesTab({ token, cur, push, setAsk, me }) {
+  const canChange = ['ADMIN', 'SUPER_ADMIN'].includes(me?.role); // managers add and view; the server checks too
   const [range, setRange] = useState('month');
   const [dates, setDates] = useState(rangeFor('month'));
   const [cat, setCat] = useState('all');
@@ -136,7 +137,7 @@ export function ExpensesTab({ token, cur, push, setAsk, me }) {
                   {shown.map((e) => {
                     const [label, icon, color] = catInfo(e.category);
                     return (
-                      <tr key={e.id} onClick={() => setEditing(e)}>
+                      <tr key={e.id} className={canChange ? '' : 'locked'} onClick={canChange ? () => setEditing(e) : undefined}>
                         <td className="nowrap">{dayText(e.spent_on)}</td>
                         <td><span className="adm-exp-cat" style={{ '--c': color }}><Icon name={icon} size={16} />{label}</span></td>
                         <td className="adm-exp-detail">
@@ -147,8 +148,14 @@ export function ExpensesTab({ token, cur, push, setAsk, me }) {
                         <td className="adm-exp-detail">{e.paid_by ? <b>{e.paid_by}</b> : <span className="muted">–</span>}<small>{METHOD_NAME[e.method] || e.method}</small></td>
                         <td className="num"><b>{m(e.amount)}</b></td>
                         <td className="adm-exp-acts" onClick={(ev) => ev.stopPropagation()}>
-                          <button type="button" className="icon-btn adm-icon-btn adm-wr-icon" title="Edit" aria-label={`Edit ${label}, ${m(e.amount)}`} onClick={() => setEditing(e)}><Icon name="edit" size={17} /></button>
-                          <button type="button" className="icon-btn adm-icon-btn adm-wr-icon danger" title="Remove" aria-label={`Remove ${label}, ${m(e.amount)}`} onClick={() => remove(e)}><Icon name="trash" size={17} /></button>
+                          {canChange ? (
+                            <>
+                              <button type="button" className="icon-btn adm-icon-btn adm-wr-icon" title="Edit" aria-label={`Edit ${label}, ${m(e.amount)}`} onClick={() => setEditing(e)}><Icon name="edit" size={17} /></button>
+                              <button type="button" className="icon-btn adm-icon-btn adm-wr-icon danger" title="Remove" aria-label={`Remove ${label}, ${m(e.amount)}`} onClick={() => remove(e)}><Icon name="trash" size={17} /></button>
+                            </>
+                          ) : (
+                            <span className="adm-exp-lock" title="Only an admin can edit or remove an expense" aria-label="Only an admin can edit or remove this expense"><Icon name="lock" size={16} /></span>
+                          )}
                         </td>
                       </tr>
                     );

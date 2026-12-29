@@ -166,3 +166,7 @@
   .admin .adm-exp-bars button, .admin .adm-xd *, .admin .adm-xd-hero { transition: none !important; }
   .admin .adm-xd { animation: none; }
 }
+
+/* managers: entries are read-only once added */
+.admin .adm-exp-table tr.locked { cursor: default; }
+.admin .adm-exp-lock { display: inline-grid; place-items: center; width: 36px; height: 36px; color: #6b7075; border-radius: 50%; background: #f1f2f2; }

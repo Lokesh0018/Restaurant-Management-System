@@ -64,7 +64,13 @@ expensesApi.post('/', wrap(async (req) => {
   return shape(await db.one(`${SELECT} WHERE e.id = $1`, [ins.insertId]));
 }));
 
-expensesApi.patch('/:id', wrap(async (req) => {
+// managers add and view expenses; changing or removing one is for admins and the super admin
+const OWNERS = ['ADMIN', 'SUPER_ADMIN'];
+const ownerOnly = (req, res, next) => (OWNERS.includes(req.user?.role)
+  ? next()
+  : res.status(403).json({ error: 'Only an admin can edit or remove an expense. Managers can add expenses.' }));
+
+expensesApi.patch('/:id', ownerOnly, wrap(async (req) => {
   const id = Number(req.params.id);
   const f = input(req.body || {}, true);
   const cols = Object.keys(f);
@@ -76,7 +82,7 @@ expensesApi.patch('/:id', wrap(async (req) => {
   return shape(await db.one(`${SELECT} WHERE e.id = $1`, [id]));
 }));
 
-expensesApi.delete('/:id', wrap(async (req) => {
+expensesApi.delete('/:id', ownerOnly, wrap(async (req) => {
   const e = await db.one(`${SELECT} WHERE e.id = $1`, [Number(req.params.id)]);
   if (!e) throw new HttpError(404, 'Expense not found');
   await db.query('DELETE FROM expenses WHERE id = $1', [e.id]);
