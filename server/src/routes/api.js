@@ -730,7 +730,7 @@ api.delete('/admin/offers/:id', requireRole(ROLES.manager), wrap(async (req) => 
 
 // ---- reports ----
 api.get('/admin/waiters/performance', requireRole(ROLES.manager), wrap((req) => waiterPerformance(Number(req.query.days || 7))));
-api.get('/admin/reports', requireRole(ROLES.manager), wrap((req) => buildReport({ from: String(req.query.from || ''), to: String(req.query.to || '') })));
+api.get('/admin/reports', requireRole(ROLES.manager), wrap((req) => buildReport({ from: String(req.query.from || ''), to: String(req.query.to || ''), detail: req.query.detail === '1' })));
 // daily / weekly / monthly / yearly sales with the period before each
 api.get('/admin/sales', requireRole(ROLES.manager), wrap((req) => salesTrends(String(req.query.by || 'day'))));
 

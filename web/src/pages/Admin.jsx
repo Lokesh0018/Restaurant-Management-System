@@ -2,9 +2,10 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import {
   api, useInfo, useSocket, useToasts, useNow, minutesSince, money, clock, menuImageUrl, shrinkImage, uploadMenuImage,
 } from '../lib.js';
-import { Brand, Logo, TableIcon, Sprig } from '../icons.jsx';
+import { Brand, TableIcon, Sprig } from '../icons.jsx';
 import { Toasts, StatusPill, ConfirmDialog, Switch } from '../components.jsx';
-import { SettingsTab, OffersTab, ReportsTab, OptionsEditor } from './AdminExtras.jsx';
+import { SettingsTab, OffersTab, OptionsEditor } from './AdminExtras.jsx';
+import { ReportsTab } from './AdminReports.jsx'; // sales, money left, what sells, team and guests for a date range
 import { PaymentForm, payLabel } from './AdminPay.jsx';
 import { ExpensesTab } from './AdminExpenses.jsx'; // what the restaurant spends; Reports subtract it from sales
 import { BillsTab } from './AdminBills.jsx'; // every bill made: view, PDF, print, record payment
@@ -150,7 +151,7 @@ export default function Admin({ auth, logout }) {
         <div className="adm-brand">
           <h1 className="sr-only">{info.restaurantName || 'Euphoria'} Admin</h1>
           <button type="button" className="adm-brand-btn" aria-expanded={sideOpen} aria-controls="adm-side" aria-label="Expand the menu" title="Expand the menu" onClick={() => setSideOpen(true)}>
-            <Logo size={46} className="adm-emblem" />
+            <img className="adm-emblem adm-emblem-icon" src="/icon-64.png" width={64} height={64} alt="" aria-hidden="true" decoding="async" />
           </button>
           <Brand name={info.restaurantName} className="adm-logo" />
           <button type="button" className="adm-side-close" aria-expanded={sideOpen} aria-controls="adm-side" aria-label="Collapse the menu" title="Collapse the menu" onClick={() => setSideOpen(false)}>

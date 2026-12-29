@@ -1,48 +1,69 @@
-/* ============================================================================
-   Admin → Reports. Its own file (loaded from main.jsx after the other admin styles), scoped to
-   .adm-reports-page so nothing here reaches the Overview or other tabs.
-   ============================================================================ */
+/* Reports page (AdminReports.jsx) */
+.admin .rp .adm-report > .adm-panel, .admin .rp .adm-report > section { margin-top: 18px; }
+.admin .rp .adm-rep-grid.d { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.admin .rp .adm-rep-grid.e { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
+.admin .rp .adm-rep-grid.c { align-items: start; }
 
-/* ---------------------------------------------------------------- KPI tiles: same build as the Overview tiles */
-/* the trend line sits under the figure across the tile, instead of squeezing in beside it and running into it */
-.admin .adm-reports-page .adm-kpi { display: flex; flex-direction: column; container-type: inline-size; min-width: 0; }
-.admin .adm-reports-page .adm-kpi-body { flex: 1; flex-direction: column; align-items: stretch; gap: 8px; }
-.admin .adm-reports-page .adm-kpi-value {
-  max-width: 100%; overflow: visible; white-space: nowrap; font-family: var(--font-num); font-size: clamp(24px, 13cqi, 38px);
-  font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums;
+/* at a glance: eight small answer cards */
+.admin .rp-glance { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.admin .rp-glance li { display: flex; align-items: flex-start; gap: 12px; min-width: 0; padding: 14px; border-radius: 18px; background: #f5f6f6; }
+.admin .rp-glance li.warn { background: #fff4e5; }
+.admin .rp-glance-ico { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 50%; color: var(--sun); background: var(--black); }
+.admin .rp-glance li.warn .rp-glance-ico { color: #fff; background: #b85c00; }
+.admin .rp-glance-txt { display: grid; gap: 2px; min-width: 0; }
+.admin .rp-glance-txt small { font-size: 12.5px; font-weight: 600; color: var(--ink-2); }
+.admin .rp-glance-txt b { overflow: hidden; font-size: 16px; font-weight: 700; letter-spacing: -.01em; white-space: nowrap; text-overflow: ellipsis; color: var(--ink); }
+.admin .rp-glance-txt em { overflow: hidden; font-size: 13px; font-style: normal; white-space: nowrap; text-overflow: ellipsis; color: var(--ink-2); }
+
+/* where the money went */
+.admin .rp-flow { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.admin .rp-flow li {
+  display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; grid-template-rows: auto 6px; align-items: center;
+  column-gap: 8px; row-gap: 6px; padding: 9px 10px; border-radius: 14px;
 }
-.admin .adm-reports-page .adm-kpi .spark { width: 100%; max-width: none; height: 40px; margin-top: auto; }
-.admin .adm-reports-page .adm-kpi .spark svg { width: 100%; height: 100%; }
-.admin .adm-reports-page .adm-kpi-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-@media (max-width: 600px) { .admin .adm-reports-page .adm-kpi .spark { display: none; } }
+.admin .rp-flow-sign { grid-row: 1 / 3; align-self: start; font-weight: 700; color: var(--ink-2); text-align: center; }
+.admin .rp-flow-l { font-size: 14.5px; font-weight: 600; color: var(--ink); }
+.admin .rp-flow li > b { font-family: var(--font-num); font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.admin .rp-flow-bar { grid-column: 2 / 4; height: 6px; overflow: hidden; border-radius: 6px; background: #eceeee; }
+.admin .rp-flow-bar i { display: block; height: 100%; border-radius: 6px; background: #59625f; }
+.admin .rp-flow li.minus .rp-flow-bar i { background: #d9534f; }
+.admin .rp-flow li.minus > b { color: #a3261c; }
+.admin .rp-flow li.plus .rp-flow-bar i { background: #8a9490; }
+.admin .rp-flow li.total { background: #f5f6f6; }
+.admin .rp-flow li.total .rp-flow-bar i { background: var(--black); }
+.admin .rp-flow li.good { background: #eef7e6; }
+.admin .rp-flow li.good .rp-flow-bar i { background: #3f8f2f; }
+.admin .rp-flow li.good > b { color: #2b6b1f; }
+.admin .rp-flow li.bad { background: #fdecea; }
+.admin .rp-flow li.bad .rp-flow-bar i { background: #b3261e; }
+.admin .rp-flow li.bad > b { color: #a3261c; }
+.admin .rp-foot { margin: 12px 2px 0; font-size: 13px; line-height: 1.5; color: var(--ink-2); }
 
-/* ---------------------------------------------------------------- revenue by day */
-/* only the best day keeps its figure on the bar; the others show theirs on hover or focus (and in the tooltip),
-   so the labels no longer collide with the neighbouring "previous period" bars */
-.admin .adm-reports-page .viz-cols.pair .viz-col-cap:not(.best) { opacity: 0; transition: opacity .15s; }
-.admin .adm-reports-page .viz-cols.pair .viz-col.on .viz-col-cap { opacity: 1; }
-.admin .adm-reports-page .viz-cols.pair .viz-col.on .viz-col-cap.best { opacity: 1; }
-/* the figure is drawn above the taller grey "previous period" bar beside it */
-.admin .adm-reports-page .viz-cols.pair .viz-col-bar:not(.prev) { z-index: 2; }
-.admin .adm-reports-page .viz-cols.pair .viz-col-cap { z-index: 3; white-space: nowrap; }
+.admin .rp-donut { display: grid; justify-items: center; gap: 14px; }
+.admin .rp-donut .viz-parts { width: 100%; }
+.admin .rp-more { width: 100%; margin-top: 12px; min-height: 44px; }
+.admin .rp-team td, .admin .rp-team th { white-space: nowrap; }
 
-/* ---------------------------------------------------------------- waiter performance: fits without a sideways scroll */
-.admin .adm-reports-page .adm-table.perf th, .admin .adm-reports-page .adm-table.perf td { padding-left: 8px; padding-right: 8px; white-space: nowrap; }
-.admin .adm-reports-page .adm-table.perf .cellbar { min-width: 72px; }
-.admin .adm-reports-page .adm-table.perf .adm-who-sm { gap: 8px; }
+@media (max-width: 1280px) {
+  .admin .rp-glance { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 1100px) {
+  .admin .rp .adm-rep-grid.d, .admin .rp .adm-rep-grid.e { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 520px) {
+  .admin .rp-glance { grid-template-columns: minmax(0, 1fr); }
+}
 
-/* ---------------------------------------------------------------- best sellers / slowest movers: the category on its own small line */
-.admin .adm-reports-page .adm-table.compact td:first-child > .muted.small { display: block; margin-top: 1px; font-size: 12.5px; line-height: 1.3; }
-.admin .adm-reports-page .adm-table.compact td:first-child { min-width: 0; }
+.admin .rp-export { display: flex; gap: 8px; flex-wrap: wrap; }
+.admin .rp-export .btn[disabled] { opacity: .6; cursor: progress; }
 
-/* ---------------------------------------------------------------- what guests said */
-/* every card reads the same way: stars, the comment, then who and when at the foot */
-.admin .adm-reports-page .adm-comment { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; }
-.admin .adm-reports-page .adm-comment > .row { display: contents; }
-.admin .adm-reports-page .adm-comment .adm-stars { order: 0; font-size: 17px; }
-.admin .adm-reports-page .adm-comment > p { order: 1; margin: 0; font-size: 15px; line-height: 1.5; color: var(--ink); }
-.admin .adm-reports-page .adm-comment > .row > .muted { order: 2; margin-top: auto; padding-top: 4px; }
-.admin .adm-reports-page .adm-comment.low { box-shadow: inset 3px 0 0 #e0914a; }
-
-/* ---------------------------------------------------------------- kitchen & service */
-.admin .adm-reports-page .adm-metrics .warn dt .ico { color: var(--orange); }
+/* headline cards: everything stays inside the card. The figure scales with the card width and the trend line sits
+   under it at full width, instead of beside it, where a long amount pushed it past the card's edge. */
+.admin .rp-kpis .adm-kpi { display: flex; flex-direction: column; min-width: 0; overflow: hidden; container-type: inline-size; }
+.admin .rp-kpis .adm-kpi-head, .admin .rp-kpis .adm-kpi-body, .admin .rp-kpis .adm-kpi-main { min-width: 0; max-width: 100%; }
+.admin .rp-kpis .adm-kpi-body { flex: 1 1 auto; display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
+.admin .rp-kpis .adm-kpi-value { overflow: hidden; font-size: clamp(22px, 13cqi, 40px); white-space: nowrap; text-overflow: ellipsis; }
+.admin .rp-kpis .adm-kpi-foot { flex-wrap: wrap; min-width: 0; }
+.admin .rp-kpis .adm-kpi-sub { overflow-wrap: anywhere; }
+.admin .rp-kpis .adm-kpi .spark { display: block; width: 100%; max-width: none; height: 40px; margin-top: auto; overflow: hidden; }
+.admin .rp-kpis .adm-kpi .spark svg { overflow: hidden; }

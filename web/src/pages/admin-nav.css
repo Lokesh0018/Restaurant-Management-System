@@ -59,3 +59,13 @@
 @media (prefers-reduced-motion: reduce) {
   .admin.adm .adm-nav button, .admin.adm .adm-nav button .ico { transition: none; }
 }
+
+/* brand row: logo and close button share one centre line; the collapsed rail shows the round app icon */
+@media (min-width: 768px) {
+  .admin.adm.side-open .adm-brand { display: flex; align-items: center; height: 60px; padding-top: 0; padding-bottom: 0; }
+  .admin.adm.side-open .adm-brand .adm-logo { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; height: 100%; margin: 0; padding: 0; line-height: 0; }
+  .admin.adm.side-open .adm-brand .adm-logo .brand-logo { display: block; margin: 0; }
+  .admin.adm.side-open .adm-brand .adm-logo > :not(.brand-logo) { display: none; }
+  .admin.adm.side-open .adm-side-close { align-self: center; margin: 0; }
+  .admin.adm .adm-emblem.adm-emblem-icon { display: block; width: 46px; height: 46px; padding: 0; object-fit: contain; background: none; border-radius: 50%; }
+}

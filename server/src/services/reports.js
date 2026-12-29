@@ -4,7 +4,7 @@ import { HttpError, getSettings, tzOffsetMinutes, paymentSplit } from './common.
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
-export async function buildReport({ from, to }) {
+export async function buildReport({ from, to, detail = false }) {
   if (!DAY.test(from || '') || !DAY.test(to || '')) throw new HttpError(400, 'Pick a start and end date');
   if (from > to) throw new HttpError(400, 'The start date is after the end date');
   if ((new Date(to) - new Date(from)) / 86400000 > 370) throw new HttpError(400, 'Pick at most one year');
@@ -48,6 +48,12 @@ export async function buildReport({ from, to }) {
     }
   }
   const payments = [...pay.values()].sort((x, y) => y.amount - x.amount);
+  // dine-in against takeaway
+  const channels = (await db.many(
+    `SELECT ts.kind, COUNT(*) AS bills, SUM(b.total) AS revenue
+     FROM bills b JOIN table_sessions ts ON ts.id = b.table_session_id
+     WHERE b.status = 'PAID' AND ${inRange('b.paid_at')} GROUP BY ts.kind`, p))
+    .map((c) => ({ kind: c.kind, bills: Number(c.bills), revenue: Number(c.revenue) }));
   const days = await db.many(
     `SELECT DATE_FORMAT(${local('paid_at')}, '%Y-%m-%d') AS "day", COUNT(*) AS bills, SUM(total) AS revenue
      FROM bills WHERE status = 'PAID' AND ${inRange('paid_at')} GROUP BY 1 ORDER BY 1`, p);
@@ -113,5 +119,37 @@ export async function buildReport({ from, to }) {
     profit: Math.round((Number(summary.revenue) - spent) * 100) / 100,
   };
 
-  return { from, to, currency: st.currency, summary: { ...summary, ...orderStats }, payments, days, hours, dishes, waiters, kitchen, ratings, comments, expenses };
+  // the export (Excel) also gets every paid bill, every expense and each day's best-selling dish
+  let details;
+  if (detail) {
+    const bills = await db.many(
+      `SELECT b.bill_no, DATE_FORMAT(${local('b.paid_at')}, '%Y-%m-%d') AS "day", DATE_FORMAT(${local('b.paid_at')}, '%H:%i') AS "time",
+              ts.kind, t.table_no, ts.parcel_no, b.subtotal, b.discount, b.tax, b.total, b.payment_method, b.payment_split, b.payment_ref,
+              s.name AS recorded_by, w.name AS waiter
+       FROM bills b JOIN table_sessions ts ON ts.id = b.table_session_id
+       LEFT JOIN restaurant_tables t ON t.id = ts.table_id
+       LEFT JOIN staff s ON s.id = b.paid_recorded_by LEFT JOIN staff w ON w.id = ts.waiter_id
+       WHERE b.status = 'PAID' AND ${inRange('b.paid_at')} ORDER BY b.paid_at LIMIT 20000`, p);
+    const expenseList = await db.many(
+      `SELECT DATE_FORMAT(e.spent_on, '%Y-%m-%d') AS "day", e.category, e.amount, e.method, e.paid_by, e.paid_to, e.note, s.name AS added_by
+       FROM expenses e LEFT JOIN staff s ON s.id = e.created_by
+       WHERE e.spent_on BETWEEN $1 AND $2 ORDER BY e.spent_on, e.id`, p);
+    const dayDish = await db.many(
+      `SELECT DATE_FORMAT(${local('o.created_at')}, '%Y-%m-%d') AS "day", m.name, SUM(oi.qty) AS qty
+       FROM order_items oi JOIN orders o ON o.id = oi.order_id JOIN menu_items m ON m.id = oi.menu_item_id
+       WHERE o.status = 'SERVED' AND ${inRange('o.created_at')} GROUP BY 1, m.id ORDER BY 1, qty DESC, m.name`, p);
+    const topDish = {};
+    for (const d of dayDish) if (!topDish[d.day]) topDish[d.day] = { name: d.name, qty: Number(d.qty) };
+    details = {
+      restaurant: st.restaurant_name,
+      bills: bills.map((b) => ({
+        ...b, subtotal: Number(b.subtotal), discount: Number(b.discount), tax: Number(b.tax), total: Number(b.total),
+        payment_split: paymentSplit(b.payment_split),
+      })),
+      expenseList: expenseList.map((e) => ({ ...e, amount: Number(e.amount) })),
+      topDish,
+    };
+  }
+
+  return { from, to, currency: st.currency, ...(details ? { details } : {}), summary: { ...summary, ...orderStats }, payments, channels, days, hours, dishes, waiters, kitchen, ratings, comments, expenses };
 }

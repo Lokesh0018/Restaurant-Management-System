@@ -7,7 +7,6 @@ import { Sprig } from '../icons.jsx';
 import { Switch } from '../components.jsx';
 import './admin-settings.css';
 import './admin-offers.css';
-import { SalesTrends } from './AdminSales.jsx'; // daily / weekly / monthly / yearly sales
 import { catInfo } from './AdminExpenses.jsx'; // expense categories: label, icon, colour
 import {
   Icon, PageHead, Panel, StatTile, AreaChart, ColumnChart, PairColumns, PaymentBreakdown, TableView, CellBar, Empty, Delta, Legend,
@@ -589,7 +588,7 @@ export function OptionsEditor({ value, onChange, cur }) {
 
 // ---------------------------------------------------------------- reports
 /** Sales against what was spent in the same dates (Admin → Expenses), and where the money went. */
-function ExpensesPanel({ r, prev, m, cur, vs, rangeText }) {
+export function ExpensesPanel({ r, prev, m, cur, vs, rangeText }) {
   const ex = r.expenses;
   if (!ex) return null;
   const sales = Number(r.summary.revenue);
@@ -619,7 +618,7 @@ function ExpensesPanel({ r, prev, m, cur, vs, rangeText }) {
   );
 }
 
-function rangeFor(kind) {
+export function rangeFor(kind) {
   const end = new Date();
   const start = new Date();
   if (kind === '7d') start.setDate(end.getDate() - 6);
@@ -630,7 +629,7 @@ function rangeFor(kind) {
 const RANGES = [['today', 'Today'], ['7d', 'Last 7 days'], ['30d', 'Last 30 days'], ['month', 'This month']];
 
 /** The date range as one button; its panel holds the presets and the two date inputs. */
-function RangePicker({ range, dates, onPreset, onDates }) {
+export function RangePicker({ range, dates, onPreset, onDates }) {
   const ref = useRef(null);
   useEffect(() => {
     const close = (e) => { const d = ref.current; if (d?.open && (e.type === 'keydown' ? e.key === 'Escape' : !d.contains(e.target))) d.open = false; };
@@ -655,176 +654,7 @@ function RangePicker({ range, dates, onPreset, onDates }) {
   );
 }
 
-export function ReportsTab({ token, push, cur, tableCount }) {
-  const [range, setRange] = useState('7d');
-  const [dates, setDates] = useState(rangeFor('7d'));
-  const [r, setR] = useState(null);
-  const [prev, setPrev] = useState(null);
-  const [loading, setLoading] = useState(false);
-  const span = daysBetween(dates.from, dates.to) + 1;
-  const prevDates = useMemo(() => ({ from: addDays(dates.from, -span), to: addDays(dates.from, -1) }), [dates, span]);
-  useEffect(() => {
-    let live = true;
-    setLoading(true);
-    Promise.all([
-      api(`/admin/reports?from=${dates.from}&to=${dates.to}`, { token }),
-      api(`/admin/reports?from=${prevDates.from}&to=${prevDates.to}`, { token }).catch(() => null),
-    ]).then(([d, p]) => { if (live) { setR(d); setPrev(p); } }, (e) => push(e.message, 'error'))
-      .finally(() => live && setLoading(false));
-    return () => { live = false; };
-  }, [dates, prevDates, token, push]);
-  const m = (n) => money(n, cur);
-  const s = r?.summary;
-  const ps = prev?.summary;
-  const hours = useMemo(() => fillHours(r), [r]);
-  const days = useMemo(() => fillDays(r), [r]);
-  const pdays = useMemo(() => fillDays(prev), [prev]);
-  const sold = r ? r.dishes.filter((d) => d.qty > 0) : [];
-  const slow = r ? [...r.dishes].sort((a, b) => a.qty - b.qty || a.name.localeCompare(b.name)).slice(0, 8) : [];
-  const maxSold = Math.max(1, ...sold.map((d) => Number(d.qty)));
-  const maxStaff = r ? Math.max(1, ...r.waiters.map((w) => Number(w.revenue))) : 1;
-  const peak = hours.reduce((b, h) => (h.orders > (b?.orders ?? 0) ? h : b), null);
-  const today = ymd(new Date());
-  const rangeText = r && (r.from === r.to ? longDay(r.from) : `${shortDay(r.from)} – ${longDay(r.to)}`);
-  const vs = span === 1 ? 'vs. previous day' : `vs. previous ${span} days`;
-  const turnover = (sum) => (sum && tableCount ? Number(sum.bills) / tableCount / span : null);
-  const turn = turnover(s);
-  const pturn = turnover(ps);
-
-  return (
-    <div className="adm-reports-page">
-      <PageHead title="Reports" sub="Business performance, sales insights and team productivity.">
-        <RangePicker range={range} dates={dates} onPreset={(k) => { setRange(k); setDates(rangeFor(k)); }} onDates={(d) => { setRange(''); setDates(d); }} />
-        <button type="button" className="btn btn-primary btn-big" disabled={!r} onClick={() => downloadExcel(r)}><Icon name="download" size={20} />Export CSV</button>
-      </PageHead>
-      {!r && (loading ? <div className="adm-loading" aria-busy="true"><span className="skel skel-kpis" /><span className="skel skel-chart" /></div> : <p className="muted pad">No data</p>)}
-      {r && (
-        <div className={`adm-report ${loading ? 'dim' : ''}`} aria-busy={loading}>
-          <div className="adm-kpis">
-            <StatTile icon="wallet" label="Total sales" value={m(s.revenue)}
-              delta={ps && <Delta value={change(Number(s.revenue), Number(ps.revenue))} vs={vs} />} sub={!ps || !Number(ps.revenue) ? 'from paid bills' : null}
-              spark={days.length > 2 ? days.map((d) => d.revenue) : null} />
-            <StatTile icon="concierge" label="Orders" value={Number(s.orders).toLocaleString('en-IN')}
-              delta={ps && <Delta value={change(Number(s.orders), Number(ps.orders))} vs={vs} />} sub={`${plural(s.items_sold, 'dish', 'dishes')} served`} />
-            <StatTile icon="receipt" label="Avg order value" value={s.bills ? m(Math.round(s.avg_bill)) : '–'}
-              delta={ps && s.bills > 0 && <Delta value={change(Number(s.avg_bill), Number(ps.avg_bill))} vs={vs} />} sub={plural(s.bills, 'paid bill')} />
-            <StatTile icon="tables" label="Table turnover" value={turn != null ? `${turn.toFixed(1)}x` : '–'}
-              delta={turn != null && pturn > 0 && <Delta value={change(turn, pturn)} vs={vs} />} sub="bills per table per day" />
-          </div>
-
-          <SalesTrends token={token} cur={cur} push={push} />
-
-          <ExpensesPanel r={r} prev={prev} m={m} cur={cur} vs={vs} rangeText={rangeText} />
-
-          <div className="adm-rep-grid a">
-            <Panel title="Revenue by day" sub={`Daily sales revenue, ${rangeText}.`}
-              tools={<Legend items={[{ key: 'c', label: 'Revenue', color: 'var(--viz-1)' }, { key: 'p', label: span === 1 ? 'Previous day' : `Previous ${span} days`, color: 'var(--viz-soft)', kind: days.length > 14 ? 'dash' : 'box' }]} />}>
-              {days.length > 14 ? (
-                <AreaChart name="Revenue by day" fmt={m} tickFmt={tickMoney(cur, Math.max(...days.map((d) => d.revenue), ...pdays.map((d) => d.revenue)))} partialLast={r.to >= today}
-                  prevName={`Previous ${span} days`}
-                  rows={days.map((d, i) => ({ key: d.day, label: shortDay(d.day), value: d.revenue, title: d.day === today ? 'Today, so far' : longDay(d.day), extra: plural(d.bills, 'paid bill'), prev: pdays[i]?.revenue ?? 0, prevTitle: pdays[i] ? shortDay(pdays[i].day) : '' }))} />
-              ) : (
-                <PairColumns name="Revenue by day against the previous period" fmt={m} prevName={span === 1 ? 'Previous day' : `Previous ${span} days`}
-                  tickFmt={tickMoney(cur, Math.max(...days.map((d) => d.revenue), ...pdays.map((d) => d.revenue)))}
-                  rows={days.map((d, i) => ({ key: d.day, label: d.day === today ? 'Today' : shortDay(d.day), title: d.day === today ? 'Today, so far' : longDay(d.day), value: d.revenue, prev: pdays[i]?.revenue ?? 0, prevTitle: pdays[i] ? shortDay(pdays[i].day) : '' }))} />
-              )}
-              <TableView caption="Revenue by day" cols={[{ label: 'Date' }, { label: 'Paid bills', num: true }, { label: 'Revenue', num: true }, { label: 'Previous period', num: true }]}
-                rows={days.map((d, i) => [longDay(d.day), d.bills, m(d.revenue), pdays[i] ? m(pdays[i].revenue) : '–'])} />
-            </Panel>
-            <Panel title="Payment breakdown" sub={`Sales by payment method, ${rangeText}.`}>
-              <PaymentBreakdown payments={r.payments} m={m} cur={cur} />
-              {Number(s.discounts) > 0 && <p className="adm-status-foot">{m(s.discounts)} given as offers ({Number(s.food) ? pctText(s.discounts / s.food) : '0%'} of food sales).</p>}
-            </Panel>
-          </div>
-
-          <div className="adm-rep-grid b">
-            <Panel title="Peak hours" sub={`Orders by hour${peak ? `. Busiest: ${hourLabel(peak.hour)}–${hourLabel(peak.hour + 1)}` : ''}.`}>
-              <ColumnChart highlight={peak?.hour} callout={(row) => plural(row.value, 'order')}
-                rows={hours.map((h) => ({ key: h.hour, label: hourLabel(h.hour, true), value: h.orders, tip: `${plural(h.orders, 'order')} · ${m(h.sales)}`, title: `${hourLabel(h.hour)}–${hourLabel(h.hour + 1)}` }))} />
-              <TableView caption="Orders by hour" cols={[{ label: 'Hour' }, { label: 'Orders', num: true }, { label: 'Sales served', num: true }]}
-                rows={hours.filter((h) => h.orders).map((h) => [`${hourLabel(h.hour)}–${hourLabel(h.hour + 1)}`, h.orders, m(h.sales)])} />
-            </Panel>
-            <Panel title="Waiter performance" sub="Sales and service for the selected period.">
-              {!r.waiters.length ? <Empty icon="users" text="No waiter served a table in this period." /> : (
-                <div className="adm-scroll">
-                  <table className="adm-table perf">
-                    <thead><tr><th>Waiter</th><th className="num">Tables</th><th className="num">Orders</th><th className="num">Sales ({cur})</th><th className="num">Avg table ({cur})</th><th className="num">Rating</th></tr></thead>
-                    <tbody>
-                      {[...r.waiters].sort((a, b) => b.revenue - a.revenue).map((w) => (
-                        <tr key={w.id}>
-                          <td><span className="adm-who-sm"><Icon name="person" size={18} />{w.name}</span></td>
-                          <td className="num">{w.tables}</td>
-                          <td className="num">{w.orders_served ?? 0}</td>
-                          <td className="num"><CellBar value={Number(w.revenue)} max={maxStaff}><b>{Number(w.revenue).toLocaleString('en-IN')}</b></CellBar></td>
-                          <td className="num">{w.tables ? Math.round(Number(w.revenue) / w.tables).toLocaleString('en-IN') : '–'}</td>
-                          <td className="num">{w.rating != null ? <span className="adm-soft-pill">{w.rating}★</span> : '–'}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </Panel>
-          </div>
-
-          <div className="adm-rep-grid c">
-            <Panel title="Kitchen & service" sub="Orders in this period.">
-              <dl className="adm-metrics">
-                <div><dt><Icon name="timer" size={18} />Average cooking time</dt><dd>{r.kitchen.avg_prep_min ?? '–'}<small> min</small></dd></div>
-                <div><dt><Icon name="wait" size={18} />Wait before cooking starts</dt><dd>{r.kitchen.avg_start_min ?? '–'}<small> min</small></dd></div>
-                <div className={r.kitchen.late_in_kitchen ? 'warn' : ''}><dt><Icon name="chef" size={18} />Late in the kitchen</dt><dd>{r.kitchen.late_in_kitchen}</dd></div>
-                <div className={s.late ? 'warn' : ''}><dt><Icon name="clock" size={18} />Ran late (any step)</dt><dd>{s.late}</dd></div>
-                <div className={s.cancelled ? 'warn' : ''}><dt><Icon name="x" size={18} />Cancelled</dt><dd>{s.cancelled}</dd></div>
-                <div className={s.rejected ? 'warn' : ''}><dt><Icon name="cross" size={18} />Rejected by kitchen</dt><dd>{s.rejected}</dd></div>
-                <div><dt><Icon name="star" size={18} />Guest rating</dt><dd>{r.ratings.count ? <>{r.ratings.avg}<small>★ · {plural(r.ratings.count, 'rating')}</small></> : '–'}</dd></div>
-              </dl>
-            </Panel>
-            <Panel title="Best sellers" sub="Top 10 by dishes served.">
-              <DishTable rows={sold.slice(0, 10)} m={m} max={maxSold} empty="No dishes served in this period." />
-            </Panel>
-            <Panel title="Slowest movers" sub="Fewest served: consider a special or a menu change.">
-              <DishTable rows={slow} m={m} max={maxSold} empty="No dishes on the menu." />
-            </Panel>
-          </div>
-
-          <Panel title="Staff service times" sub="How quickly each waiter confirms orders and collects food, for the selected period.">
-            <div className="adm-scroll">
-              <table className="adm-table">
-                <thead><tr><th>Waiter</th><th className="num">Confirms in</th><th className="num">Picks up food in</th><th className="num">Late orders</th></tr></thead>
-                <tbody>
-                  {r.waiters.map((w) => (
-                    <tr key={w.id}>
-                      <td><span className="adm-who"><span className="adm-avatar sm" aria-hidden="true">{initials(w.name)}</span><b>{w.name}</b></span></td>
-                      <td className="num">{w.avg_confirm_min != null ? `${w.avg_confirm_min} min` : '–'}</td>
-                      <td className="num">{w.avg_pickup_min != null ? `${w.avg_pickup_min} min` : '–'}</td>
-                      <td className={`num ${w.late_orders ? 'adm-warn-txt' : ''}`}>{w.late_orders}</td>
-                    </tr>
-                  ))}
-                  {!r.waiters.length && <tr><td colSpan={4} className="muted">No waiter served a table in this period.</td></tr>}
-                </tbody>
-              </table>
-            </div>
-          </Panel>
-
-          <Panel title="What guests said" sub={`${plural(r.comments.length, 'comment')}${r.comments.length >= 50 ? ' (latest 50)' : ''}`}>
-            {!r.comments.length && <Empty icon="star" text="No ratings in this period yet. Guests rate their visit on the thank-you screen." />}
-            <div className="adm-comments">
-              {r.comments.map((c, i) => (
-                <div key={i} className={`adm-comment ${c.stars <= 2 ? 'low' : ''}`}>
-                  <div className="row between gap wrap"><span className="adm-stars" aria-label={`${c.stars} of 5 stars`}>{'★'.repeat(c.stars)}<span>{'★'.repeat(5 - c.stars)}</span></span>
-                    <span className="muted small">Table {c.table_no}{c.waiter_name ? ` · ${c.waiter_name}` : ''} · {new Date(c.created_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</span></div>
-                  {c.comment && <p>{c.comment}</p>}
-                </div>
-              ))}
-            </div>
-          </Panel>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function DishTable({ rows, m, max, empty }) {
+export function DishTable({ rows, m, max, empty }) {
   if (!rows.length) return <Empty icon="utensils" text={empty} />;
   return (
     <table className="adm-table compact">
@@ -840,44 +670,3 @@ function DishTable({ rows, m, max, empty }) {
   );
 }
 
-// CSV with a byte-order mark, so Excel opens ₹ and Indian characters correctly.
-export function downloadExcel(r) {
-  const esc = (v) => {
-    const t = v == null ? '' : String(v);
-    return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
-  };
-  const rows = [];
-  const add = (...cells) => rows.push(cells.map(esc).join(','));
-  add(`Report ${r.from} to ${r.to}`);
-  add();
-  add('Summary');
-  add('Revenue', r.summary.revenue); add('Paid bills', r.summary.bills); add('Average bill', r.summary.avg_bill.toFixed(2));
-  add('Food total', r.summary.food); add('Discounts', r.summary.discounts); add('Tax', r.summary.tax);
-  add('Orders', r.summary.orders); add('Dishes served', r.summary.items_sold); add('Cancelled', r.summary.cancelled); add('Rejected', r.summary.rejected);
-  add('Average rating', r.ratings.avg ?? ''); add('Ratings', r.ratings.count);
-  add(); add('Revenue by day'); add('Date', 'Bills', 'Revenue');
-  r.days.forEach((d) => add(d.day, d.bills, d.revenue));
-  add(); add('Payments'); add('Method', 'Bills', 'Amount');
-  r.payments.forEach((p) => add(p.method, p.bills, p.amount));
-  if (r.expenses) {
-    add(); add('Expenses'); add('Total spent', r.expenses.total); add('Sales', r.summary.revenue); add('Money left (sales minus expenses)', r.expenses.profit);
-    add('Category', 'Entries', 'Amount');
-    r.expenses.categories.forEach((c) => add(catInfo(c.category)[0], c.entries, c.amount));
-  }
-  add(); add('Orders by hour'); add('Hour', 'Orders', 'Sales');
-  r.hours.forEach((h) => add(`${String(h.hour).padStart(2, '0')}:00`, h.orders, h.sales));
-  add(); add('Dishes'); add('Dish', 'Category', 'Sold', 'Sales', 'Average cook time (min)');
-  r.dishes.forEach((d) => add(d.name, d.category, d.qty, d.sales, d.avg_prep_min ?? ''));
-  add(); add('Staff'); add('Waiter', 'Tables', 'Orders served', 'Confirms in (min)', 'Picks up food in (min)', 'Late orders', 'Rating', 'Revenue');
-  r.waiters.forEach((w) => add(w.name, w.tables, w.orders_served, w.avg_confirm_min ?? '', w.avg_pickup_min ?? '', w.late_orders, w.rating ?? '', w.revenue));
-  add(); add('Guest comments'); add('Date', 'Table', 'Waiter', 'Stars', 'Comment');
-  r.comments.forEach((c) => add(new Date(c.created_at).toLocaleString('en-IN'), c.table_no, c.waiter_name || '', c.stars, c.comment || ''));
-  const blob = new Blob(['﻿' + rows.join('\r\n')], { type: 'text/csv;charset=utf-8' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `restaurant-report-${r.from}-to-${r.to}.csv`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-}

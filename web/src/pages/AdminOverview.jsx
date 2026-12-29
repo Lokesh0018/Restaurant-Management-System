@@ -10,7 +10,7 @@ import {
   Icon, BlockColumns, Empty, TableView, Delta, change, fillDays, fillHours, ymd, daysAgo, shortDay, longDay,
   hourLabel, initials, plural, pad2, pctText,
 } from './AdminCharts.jsx';
-import { downloadExcel } from './AdminExtras.jsx';
+import { downloadReport } from '../reportExport.js'; // today's report as a styled Excel workbook
 import { SalesTrends } from './AdminSales.jsx'; // daily / weekly / monthly / yearly sales
 
 /**
@@ -190,7 +190,7 @@ export function OverviewTab({ data, token, push, cur, now, onTab, onOpenTable })
           <button type="button" className="ov-round" onClick={load} disabled={busy} aria-label="Refresh the numbers" title="Refresh">
             <Icon name="refresh" size={19} className={busy ? 'spin' : ''} />
           </button>
-          <button type="button" className="ov-round dark" disabled={!t} onClick={() => downloadExcel(t)} aria-label="Download today’s report (Excel)" title="Download today’s report">
+          <button type="button" className="ov-round dark" disabled={!t} onClick={() => downloadReport({ token, from: t.from, to: t.to, cur }).catch((e) => push(e.message || 'Could not make the file', 'error'))} aria-label="Download today’s report (Excel)" title="Download today’s report">
             <Icon name="download" size={19} />
           </button>
         </div>
