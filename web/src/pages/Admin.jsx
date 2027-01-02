@@ -565,7 +565,7 @@ function TableDetail({ t, data, now, cur, call, setAsk, token, push, onPay }) {
                 {['PENDING', 'ACCEPTED', 'PREPARING', 'PREPARED', 'READY'].includes(o.status) && (
                   <button type="button" className={`btn btn-sm adm-serve${o.status === 'READY' ? ' ready' : ''}`} onClick={() => {
                     const serve = () => call(`/orders/${o.id}/serve`, null, (r) => (r.billed
-                      ? `Order #${o.order_no} served. Bill #${r.billNo} is ready${r.printed ? ' and printed' : r.printed === false ? ' (printer did not answer)' : ''}`
+                      ? `Order #${o.order_no} served. Bill #${r.billNo} is ready`
                       : `Order #${o.order_no} served`));
                     if (o.status === 'READY') return serve();
                     return setAsk({

@@ -234,12 +234,12 @@ api.post('/orders/:id/serve', requireRole(ROLES.waiter), wrap(async (req) => {
   o = await changeStatus(o.id, 'SERVED', req.user, { expectedFrom: 'READY' });
   if (!boss) return o;
   // a manager serving the table's last open order gets the bill made straight away
+  // (never printed here, even with "Print every new bill" on: they press Print on the bill)
   const s = await sessionById(o.table_session_id);
   const waiting = s.orders.some((x) => ACTIVE_STATUSES.includes(x.status));
   if (waiting || !['ACTIVE', 'BILL_REQUESTED'].includes(s.status) || s.bill?.status === 'PAID') return { ...o, billed: false };
   const after = await issueBill(s.id, req.user);
-  const printed = await autoPrintBill(s.id);
-  return { ...o, billed: true, billNo: after.bill?.bill_no, printed };
+  return { ...o, billed: true, billNo: after.bill?.bill_no };
 }));
 // the bill laid out for the PDF / printed receipt (42 columns, like an 80 mm slip)
 api.get('/sessions/:id/receipt', requireRole(ROLES.waiter), wrap(async (req) => {
