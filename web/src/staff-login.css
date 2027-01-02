@@ -150,7 +150,7 @@ body:has(.signin) { min-height: 0; background: #eef0ea; }
   display: grid; place-items: center; flex: none; width: 2.9em; height: 2.9em; border-radius: 50%;
   background: radial-gradient(circle at 30% 25%, #24603f, var(--forest-deep)); box-shadow: 0 6px 14px rgb(13 48 30 / .25);
 }
-.signin-mark img { width: 72%; height: 72%; object-fit: contain; }
+.signin-mark img { width: 100%; height: 100%; object-fit: contain; }
 .signin-card-brand { display: grid; min-width: 0; line-height: 1.2; }
 .signin-card-brand b { overflow: hidden; font-size: 1em; font-weight: 700; color: var(--ink); white-space: nowrap; text-overflow: ellipsis; }
 .signin-card-brand small { font-size: .8em; color: var(--muted); }
