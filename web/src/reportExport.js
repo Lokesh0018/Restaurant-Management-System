@@ -293,7 +293,7 @@ export function exportCsv(r, cur) {
 
 /** Fetches the full report (with every bill and expense) for the dates and saves it as Excel or CSV. */
 export async function downloadReport({ token, from, to, cur, kind = 'xlsx' }) {
-  const r = await api(`/admin/reports?from=${from}&to=${to}&detail=1`, { token });
+  const r = await api(`/admin/reports?from=${from}&to=${to}&detail=1&export=${kind === 'csv' ? 'csv' : 'xlsx'}`, { token });
   if (kind === 'csv') exportCsv(r, cur);
   else await exportXlsx(r, cur);
 }

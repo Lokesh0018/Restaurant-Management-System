@@ -277,9 +277,9 @@ function StaffDialog({ person, me, save, onClose }) {
 }
 
 // ---------------------------------------------------------------- activity log
-const KINDS = [['all', 'Everything'], ['staff', 'Staff actions'], ['logins', 'Sign-ins'], ['failed', 'Failed & refused'], ['guests', 'Guests'], ['super', 'Super admin']];
+const KINDS = [['all', 'Everything'], ['team', 'Admins & managers'], ['staff', 'All staff'], ['logins', 'Sign-ins'], ['failed', 'Failed & refused'], ['guests', 'Guests'], ['super', 'Super admin']];
 const localDay = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-const ACTION_ICON = { login: 'login', login_failed: 'alert', guest: 'utensils', change: 'edit', 'staff.add': 'plus', 'staff.edit': 'person', signout: 'logout', backup: 'download' };
+const ACTION_ICON = { login: 'login', login_failed: 'alert', guest: 'utensils', change: 'edit', 'staff.add': 'plus', 'staff.edit': 'person', signout: 'logout', logout: 'logout', export: 'download', backup: 'download', bill_edit: 'edit', bill_payment: 'edit', bill_unpaid: 'edit', bill_delete: 'trash' };
 const BOM = String.fromCharCode(0xfeff); // so Excel reads the CSV as UTF-8 (₹, names)
 
 function ActivitySection({ call }) {

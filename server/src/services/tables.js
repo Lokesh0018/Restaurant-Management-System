@@ -141,6 +141,7 @@ export async function recordPayment(sessionId, body, user) {
        WHERE table_session_id = $1`, [sessionId, pay.method, pay.ref, user.id, pay.split]);
     await q.query(`UPDATE table_sessions SET status = 'PAID', paid_at = now(), upi_claimed_at = NULL WHERE id = $1`, [sessionId]);
   });
+  emit('bill.changed', { sessionId: s.id }, ['admin']); // Reports reload with the new sale
   broadcastTable(s.table_no, s.waiter_id);
   return sessionById(sessionId);
 }
@@ -315,6 +316,7 @@ export async function billReceipt(sessionId) {
     place: s.kind === 'parcel' ? `Parcel #${s.parcel_no}` : `Table ${s.table_no}`,
     issuedBy: by?.name || s.waiter_name || null,
     issuedAt: `${parts.day}-${parts.month}-${parts.year} ${parts.hour}:${parts.minute}:${parts.second}`,
+    issuedAtIso: issued.toISOString(),
     status: s.bill.status,
     paymentMethod: s.bill.payment_method,
     paymentSplit: s.bill.payment_split || null,

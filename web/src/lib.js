@@ -134,6 +134,11 @@ export function useStaffAuth() {
     }
   });
   const logout = useCallback(() => {
+    // tell the server first so the sign-out shows in the activity log (an expired token is just refused)
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(STAFF_KEY) || localStorage.getItem(STAFF_KEY));
+      if (saved?.token) fetch('/api/auth/logout', { method: 'POST', keepalive: true, headers: { Authorization: `Bearer ${saved.token}` } }).catch(() => {});
+    } catch { /* nothing saved */ }
     sessionStorage.removeItem(STAFF_KEY);
     localStorage.removeItem(STAFF_KEY);
     setAuth(null);

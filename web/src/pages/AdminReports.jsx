@@ -1,6 +1,6 @@
 // Reports: the figures an owner looks at first (sales, money left, average bill), then where the money comes from
 // and goes, what sells, when it is busy, and how the team and kitchen did. Everything follows the chosen dates.
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, money } from '../lib.js';
 import { catInfo } from './AdminExpenses.jsx';
 import { ExpensesPanel, RangePicker, rangeFor, DishTable } from './AdminExtras.jsx';
@@ -85,10 +85,11 @@ function MoneyFlow({ s, ex, m }) {
   );
 }
 
-export function ReportsTab({ token, push, cur, tableCount }) {
+export function ReportsTab({ token, push, cur, tableCount, tick = 0 }) {
   const [range, setRange] = useState('7d');
   const [dates, setDates] = useState(rangeFor('7d'));
   const [r, setR] = useState(null);
+  const seenTick = useRef(tick);
   const [prev, setPrev] = useState(null);
   const [loading, setLoading] = useState(false);
   const [allComments, setAllComments] = useState(false);
@@ -108,14 +109,16 @@ export function ReportsTab({ token, push, cur, tableCount }) {
   const prevDates = useMemo(() => ({ from: addDays(dates.from, -span), to: addDays(dates.from, -1) }), [dates, span]);
   useEffect(() => {
     let live = true;
-    setLoading(true);
+    // a reload after a bill change keeps the figures on screen until the new ones arrive; new dates show loading
+    if (seenTick.current === tick) setLoading(true);
+    seenTick.current = tick;
     Promise.all([
       api(`/admin/reports?from=${dates.from}&to=${dates.to}`, { token }),
       api(`/admin/reports?from=${prevDates.from}&to=${prevDates.to}`, { token }).catch(() => null),
     ]).then(([d, p]) => { if (live) { setR(d); setPrev(p); } }, (e) => push(e.message, 'error'))
       .finally(() => live && setLoading(false));
     return () => { live = false; };
-  }, [dates, prevDates, token, push]);
+  }, [dates, prevDates, token, push, tick]);
 
   const m = (n) => money(n, cur);
   const cm = compactMoney(cur);

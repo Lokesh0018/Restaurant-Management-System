@@ -75,6 +75,7 @@ export default function Admin({ auth, logout }) {
   const [alerts, setAlerts] = useState([]);
   const [seen, setSeen] = useState(0);
   const [menuTick, setMenuTick] = useState(0);
+  const [billTick, setBillTick] = useState(0); // a bill was paid or changed: Reports reload
   const { toasts, push, dismiss } = useToasts();
   const [ask, setAsk] = useState(null); // open "are you sure?" dialog
   const now = useNow(10000);
@@ -109,6 +110,7 @@ export default function Admin({ auth, logout }) {
   const connected = useSocket(auth ? { token: auth.token } : null, (name, p) => {
     if (name === 'auth_error') { logout(); return; }
     if (name === 'menu.changed') { setMenuTick((n) => n + 1); return; }
+    if (name === 'bill.changed') setBillTick((n) => n + 1);
     if (name === 'alert') addAlert(p.text, p.tableNo);
     if (name === 'table.bill_requested') addAlert(`Table ${p.tableNo} requested the bill`, p.tableNo);
     if (name === 'table.upi_paid') addAlert(`Table ${p.tableNo} says they paid ${money(p.amount, data?.currency || '₹')} by UPI. Waiter to check and confirm.`, p.tableNo);
@@ -197,7 +199,7 @@ export default function Admin({ auth, logout }) {
             : <><PageHead title="Waiter management" sub="Track shifts and keep service running smoothly." />{loading}</>)}
           {tab === 'menu' && <MenuTab role={auth.user.role} token={auth.token} cur={cur} push={push} tick={menuTick} setAsk={setAsk} />}
           {tab === 'offers' && <OffersTab token={auth.token} push={push} cur={cur} setAsk={setAsk} />}
-          {tab === 'reports' && <ReportsTab token={auth.token} push={push} cur={cur} tableCount={data?.tables.length || 0} />}
+          {tab === 'reports' && <ReportsTab token={auth.token} push={push} cur={cur} tableCount={data?.tables.length || 0} tick={billTick} />}
           {tab === 'parcels' && <ParcelsTab token={auth.token} cur={cur} push={push} setAsk={setAsk} refreshKey={data} role={auth.user.role} />}
           {tab === 'bills' && <BillsTab token={auth.token} cur={cur} push={push} setAsk={setAsk} refreshKey={data} role={auth.user.role} />}
           {tab === 'expenses' && <ExpensesTab token={auth.token} cur={cur} push={push} setAsk={setAsk} me={auth.user} />}

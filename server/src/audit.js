@@ -93,12 +93,20 @@ function bodySummary(body) {
 }
 
 // Requests that are not changes by a person, or that log themselves.
-const SKIP = [/^\/auth\/login/, /^\/print-agent\//, /^\/super\//];
+const SKIP = [/^\/auth\//, /^\/print-agent\//, /^\/super\//];
 
 /** Express middleware for /api: after each change is answered, log who made it and how it went. */
 export function auditTrail(req, res, next) {
-  if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') return next();
   const path = req.path; // without the query string (a table's QR key stays out of the log)
+  if (req.method === 'GET' || req.method === 'HEAD') {
+    // reads are not logged, except a signed-in person opening something their role may not see
+    res.on('finish', () => {
+      if (res.statusCode !== 403 || !req.user) return;
+      logActivity({ staffId: req.user.id, action: 'change', detail: `Tried to open ${'/api' + path} (refused)`, ip: req.ip, method: req.method, path: '/api' + path, status: 403 });
+    });
+    return next();
+  }
+  if (req.method === 'OPTIONS') return next();
   if (SKIP.some((re) => re.test(path))) return next();
   const body = bodySummary(req.body);
   res.on('finish', () => {

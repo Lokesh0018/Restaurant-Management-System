@@ -13,7 +13,7 @@ import { requireRole, ROLES, ALL_ROLES, setCutoff } from '../auth.js';
 import { HttpError } from '../services/common.js';
 import { logActivity } from '../audit.js';
 import { getSettings } from '../services/common.js';
-import { billEditPreview, changeBillDiscount, setBillPayment, unpayBill, deleteBill } from '../services/bill-admin.js';
+import { billEditPreview, changeBillDiscount, setBillPayment, unpayBill, deleteBill, setBillDate, setBillStatus, billItems, changeBillItems } from '../services/bill-admin.js';
 
 export const superApi = express.Router();
 superApi.use(requireRole(ROLES.super));
@@ -152,11 +152,14 @@ superApi.post('/signout-all', wrap(async (req) => {
 
 // ---- activity log: every sign-in and every change, by anyone
 const KINDS = {
-  logins: "a.action IN ('login','login_failed')",
+  logins: "a.action IN ('login','login_failed','logout')",
   failed: "(a.action = 'login_failed' OR a.status >= 400)",
   staff: "a.staff_id IS NOT NULL AND a.action NOT IN ('login','login_failed')",
   guests: "a.action = 'guest'",
-  super: "a.action IN ('staff.add','staff.edit','signout','backup')",
+  super: "a.action IN ('staff.add','staff.edit','signout','backup','bill_edit','bill_payment','bill_unpaid','bill_delete')",
+  team: "s.role IN ('ADMIN','MANAGER')",
+  admins: "s.role = 'ADMIN'",
+  managers: "s.role = 'MANAGER'",
 };
 superApi.get('/activity', wrap(async (req) => {
   const limit = Math.min(Math.max(Number(req.query.limit) || 300, 1), 2000);
@@ -239,6 +242,24 @@ superApi.post('/bills/:sessionId/payment', wrap(async (req) => {
 superApi.post('/bills/:sessionId/unpay', wrap(async (req) => {
   const r = await unpayBill(req.params.sessionId);
   audit(req, 'bill_unpaid', `Marked bill #${r.billNo} as unpaid`);
+  return r;
+}));
+superApi.patch('/bills/:sessionId/date', wrap(async (req) => {
+  const r = await setBillDate(req.params.sessionId, req.body?.issuedAt);
+  const fmt = (d) => d.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  audit(req, 'bill_edit', `Changed the date of bill #${r.billNo}: ${fmt(r.before)} → ${fmt(r.after)}`);
+  return r;
+}));
+superApi.post('/bills/:sessionId/status', wrap(async (req) => {
+  const r = await setBillStatus(req.params.sessionId, req.body || {}, req.user);
+  audit(req, r.status === 'PAID' ? 'bill_payment' : 'bill_unpaid',
+    r.status === 'PAID' ? `Set bill #${r.billNo} to paid (${r.method})` : `Set bill #${r.billNo} to unpaid`);
+  return r;
+}));
+superApi.get('/bills/:sessionId/items', wrap(async (req) => billItems(req.params.sessionId)));
+superApi.put('/bills/:sessionId/items', wrap(async (req) => {
+  const r = await changeBillItems(req.params.sessionId, req.body || {}, await taxNow());
+  audit(req, 'bill_edit', `Changed the dishes on bill #${r.billNo} (${r.what.join(', ')}): total ${r.before} → ${r.after}`);
   return r;
 }));
 superApi.delete('/bills/:sessionId', wrap(async (req) => {

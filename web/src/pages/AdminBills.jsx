@@ -8,6 +8,7 @@ import { downloadReceiptPdf, kitchenSlipFromReceipt } from '../receiptPdf.js';
 import { printBill, printKitchen } from '../printing.js'; // straight to the bill / kitchen printer through the print agent
 import { BillDiscountDialog } from './AdminBillDiscount.jsx';
 import { PaymentForm, payLabel } from './AdminPay.jsx';
+import { BillItemsDialog, BillDateDialog } from './AdminBillEdit.jsx';
 import payQrUrl from '../assets/pay-qr.png';
 import billLogoUrl from '../assets/bill-logo.webp';
 import './admin-settings.css';
@@ -92,6 +93,8 @@ export function BillDialog({ sessionId, token, cur, printer, onClose, onChanged,
   const [disc, setDisc] = useState(false);
   const [ownerDisc, setOwnerDisc] = useState(false);
   const [ownerPay, setOwnerPay] = useState(false);
+  const [ownerItems, setOwnerItems] = useState(false);
+  const [ownerDate, setOwnerDate] = useState(false);
   const load = useCallback(() => api(`/sessions/${sessionId}/receipt`, { token }).then(setR).catch((e) => setError(e.message)), [sessionId, token]);
   useEffect(() => { load(); }, [load]);
   useEffect(() => {
@@ -183,21 +186,28 @@ export function BillDialog({ sessionId, token, cur, printer, onClose, onChanged,
             {owner && (
               <div className="adm-billdlg-owner" role="group" aria-label="Super admin">
                 <p className="adm-billdlg-owner-head"><Icon name="crown" size={15} />Super admin</p>
+                <div className="adm-billdlg-status">
+                  <span id="adm-billdlg-st">Status</span>
+                  <div className="adm-seg" role="group" aria-labelledby="adm-billdlg-st">
+                    <button type="button" aria-pressed={r.status !== 'PAID'} disabled={busy === 'unpay'} onClick={() => r.status === 'PAID' && setAsk({
+                      icon: 'wallet',
+                      title: `Set bill #${r.billNo} to unpaid?`,
+                      text: open ? 'The payment is cleared and the table waits for payment again.' : 'The payment is cleared. It leaves the sales figures until a payment is recorded again.',
+                      keepLabel: 'No, keep it paid',
+                      confirmLabel: 'Yes, set unpaid',
+                      onConfirm: () => ownerAct('unpay', 'POST', '/status', { status: 'ISSUED' }, `Bill #${r.billNo} is unpaid`),
+                    })}>Unpaid</button>
+                    <button type="button" aria-pressed={r.status === 'PAID'} onClick={() => r.status !== 'PAID' && setOwnerPay(true)}>Paid</button>
+                  </div>
+                  {r.status === 'PAID' && r.paymentMethod && <span className="muted small">{payLabel(r, cur)}</span>}
+                </div>
                 {!ownerPay ? (
                   <div className="adm-billdlg-row">
+                    <button type="button" className="btn btn-ghost adm-outline" onClick={() => setOwnerItems(true)}><Icon name="edit" size={17} />Edit dishes</button>
+                    <button type="button" className="btn btn-ghost adm-outline" onClick={() => setOwnerDate(true)}><Icon name="calendar" size={17} />Change date</button>
                     <button type="button" className="btn btn-ghost adm-outline" onClick={() => setOwnerDisc(true)}><Icon name="tag" size={17} />Change discount</button>
-                    <button type="button" className="btn btn-ghost adm-outline" onClick={() => setOwnerPay(true)}>
-                      <Icon name="wallet" size={17} />{r.status === 'PAID' ? 'Change payment' : 'Record payment'}
-                    </button>
                     {r.status === 'PAID' && (
-                      <button type="button" className="btn btn-ghost adm-outline" disabled={busy === 'unpay'} onClick={() => setAsk({
-                        icon: 'wallet',
-                        title: `Mark bill #${r.billNo} as unpaid?`,
-                        text: open ? 'The payment is cleared and the table waits for payment again.' : 'The payment is cleared. It leaves the sales figures until a payment is recorded again.',
-                        keepLabel: 'No, keep it paid',
-                        confirmLabel: 'Yes, mark unpaid',
-                        onConfirm: () => ownerAct('unpay', 'POST', '/unpay', null, `Bill #${r.billNo} is unpaid again`),
-                      })}><Icon name="refresh" size={17} />Mark unpaid</button>
+                      <button type="button" className="btn btn-ghost adm-outline" onClick={() => setOwnerPay(true)}><Icon name="wallet" size={17} />Change payment</button>
                     )}
                     <button type="button" className="btn btn-ghost adm-outline danger" disabled={busy === 'del'} onClick={() => setAsk({
                       icon: 'trash',
@@ -212,6 +222,14 @@ export function BillDialog({ sessionId, token, cur, printer, onClose, onChanged,
                   <PaymentForm total={r.total} cur={cur} busy={busy === 'opay'} submitLabel={r.status === 'PAID' ? 'Save payment' : 'Confirm payment'}
                     initialMethod={r.paymentMethod && r.paymentMethod !== 'split' ? r.paymentMethod : 'cash'} onCancel={() => setOwnerPay(false)}
                     onSubmit={async (body) => { if (await ownerAct('opay', 'POST', '/payment', body, `Payment of bill #${r.billNo} saved`)) setOwnerPay(false); }} />
+                )}
+                {ownerItems && (
+                  <BillItemsDialog sessionId={sessionId} token={token} cur={cur} onClose={() => setOwnerItems(false)}
+                    onSubmit={(body) => ownerAct('oitems', 'PUT', '/items', body, `Dishes on bill #${r.billNo} updated`)} />
+                )}
+                {ownerDate && (
+                  <BillDateDialog bill={r} onClose={() => setOwnerDate(false)}
+                    onSubmit={(body) => ownerAct('odate', 'PATCH', '/date', body, `Bill #${r.billNo} moved to ${new Date(body.issuedAt).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}`)} />
                 )}
                 {ownerDisc && (
                   <BillDiscountDialog sessionId={sessionId} token={token} cur={cur} editing previewPath={`/super/bills/${sessionId}/preview`}

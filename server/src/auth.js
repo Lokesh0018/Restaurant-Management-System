@@ -63,8 +63,8 @@ export function requireRole(allowed) {
     const h = req.headers.authorization || '';
     const user = verifyStaffToken(h.startsWith('Bearer ') ? h.slice(7) : '');
     if (!user) return res.status(401).json({ error: 'Please log in' });
+    req.user = user; // set first, so a refused attempt still shows who tried it in the activity log
     if (!allowed.includes(user.role)) return res.status(403).json({ error: 'Not allowed for your role' });
-    req.user = user;
     next();
   };
 }

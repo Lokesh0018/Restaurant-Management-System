@@ -189,6 +189,12 @@ api.post('/auth/login', wrap(async (req) => {
   return { token: signStaff(s), user: { id: s.id, name: s.name, role: s.role } };
 }));
 
+// sign-out: only logged, the token simply stops being used by the browser
+api.post('/auth/logout', requireRole(ROLES.staff), wrap(async (req) => {
+  logActivity({ staffId: req.user.id, action: 'logout', detail: `Signed out on ${deviceName(req.headers['user-agent'])}`, ip: req.ip, method: 'POST', path: '/api/auth/logout', status: 200 });
+  return { ok: true };
+}));
+
 // ================= kitchen (KDS) =================
 api.get('/kitchen/orders', requireRole(ROLES.kitchen), wrap(() =>
   ordersWhere('o.status IN ($1)', [ACTIVE_STATUSES])));
@@ -730,7 +736,16 @@ api.delete('/admin/offers/:id', requireRole(ROLES.manager), wrap(async (req) => 
 
 // ---- reports ----
 api.get('/admin/waiters/performance', requireRole(ROLES.manager), wrap((req) => waiterPerformance(Number(req.query.days || 7))));
-api.get('/admin/reports', requireRole(ROLES.manager), wrap((req) => buildReport({ from: String(req.query.from || ''), to: String(req.query.to || ''), detail: req.query.detail === '1' })));
+api.get('/admin/reports', requireRole(ROLES.manager), wrap(async (req) => {
+  const from = String(req.query.from || ''); const to = String(req.query.to || '');
+  const r = await buildReport({ from, to, detail: req.query.detail === '1' });
+  // an export carries every bill and expense, so the super admin sees who took one
+  if (req.query.detail === '1') {
+    const kind = req.query.export === 'csv' ? 'CSV' : 'Excel';
+    logActivity({ staffId: req.user.id, action: 'export', detail: `Exported the report as ${kind} (${from || 'start'} to ${to || 'today'})`, ip: req.ip, method: 'GET', path: '/api/admin/reports', status: 200 });
+  }
+  return r;
+}));
 // daily / weekly / monthly / yearly sales with the period before each
 api.get('/admin/sales', requireRole(ROLES.manager), wrap((req) => salesTrends(String(req.query.by || 'day'))));
 
